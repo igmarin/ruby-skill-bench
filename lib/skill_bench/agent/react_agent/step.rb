@@ -24,50 +24,20 @@ module SkillBench
           )
           usage = client_result[:usage] || {}
 
-          unless client_result[:success]
-            error_msg = client_result.dig(:response, :error, :message) || 'Unknown error'
-            return {
-              continue: false,
-              result: client_result,
-              usage: usage,
-              iteration: build_iteration(thought: '', tools_used: [], observation_summary: error_msg)
-            }
-          end
+          return client_failure(client_result, usage) unless client_result[:success]
 
           response_msg = client_result.dig(:response, :message)
-          unless response_msg
-            return {
-              continue: false,
-              result: { success: false, response: { error: { message: 'Empty response from LLM' } } },
-              usage: usage,
-              iteration: build_iteration(thought: '', tools_used: [], observation_summary: 'Empty response from LLM')
-            }
-          end
+          return empty_reply('Empty response from LLM', usage) unless response_msg
 
           messages << response_msg
 
           tool_calls = response_msg['tool_calls']
-          content = response_msg['content']
+          # Symbol key: the parser's fallback for a non-JSON content type.
+          content = response_msg.values_at('content', :content).compact.first
           tool_calls_array = Array(tool_calls)
           thought = content.to_s
 
-          if tool_calls_array.empty? && thought.strip.empty?
-            return {
-              continue: false,
-              result: { success: false, response: { error: { message: 'Empty reply from LLM' } } },
-              usage: usage,
-              iteration: build_iteration(thought: '', tools_used: [], observation_summary: 'Empty reply from LLM')
-            }
-          end
-
-          if tool_calls_array.empty?
-            return {
-              continue: false,
-              result: { success: true, response: { content: content } },
-              usage: usage,
-              iteration: build_iteration(thought: thought, tools_used: [], observation_summary: '')
-            }
-          end
+          return final_reply(content, usage) if tool_calls_array.empty?
 
           if thought.strip.length.positive?
             warn "\n=== Agent Thought ==="
@@ -87,6 +57,55 @@ module SkillBench
             iteration: build_iteration(thought: thought, tools_used: tools_used, observation_summary: observation_summary)
           }
         end
+
+        # The step outcome for a reply that carries nothing to act on.
+        #
+        # @param message [String] What was missing.
+        # @param usage [Hash] Token usage for this step.
+        # @return [Hash] A failed, final step outcome.
+        def self.empty_reply(message, usage)
+          {
+            continue: false,
+            result: { success: false, response: { error: { message: message } } },
+            usage: usage,
+            iteration: build_iteration(thought: '', tools_used: [], observation_summary: message)
+          }
+        end
+        private_class_method :empty_reply
+
+        # The step outcome for a reply with no tool calls, which ends the loop.
+        #
+        # @param content [String, nil] The reply text.
+        # @param usage [Hash] Token usage for this step.
+        # @return [Hash] A final step outcome; failed when the reply is blank.
+        def self.final_reply(content, usage)
+          text = content.to_s
+          return empty_reply('Empty reply from LLM', usage) if text.strip.empty?
+
+          {
+            continue: false,
+            result: { success: true, response: { content: content } },
+            usage: usage,
+            iteration: build_iteration(thought: text, tools_used: [], observation_summary: '')
+          }
+        end
+        private_class_method :final_reply
+
+        # The step outcome for a failed client call.
+        #
+        # @param client_result [Hash] The failed client result.
+        # @param usage [Hash] Token usage for this step.
+        # @return [Hash] A final step outcome carrying the client's error.
+        def self.client_failure(client_result, usage)
+          error_msg = client_result.dig(:response, :error, :message) || 'Unknown error'
+          {
+            continue: false,
+            result: client_result,
+            usage: usage,
+            iteration: build_iteration(thought: '', tools_used: [], observation_summary: error_msg)
+          }
+        end
+        private_class_method :client_failure
 
         # Builds an iteration metadata hash.
         #
