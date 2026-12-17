@@ -52,6 +52,18 @@ module SkillBench
         assert_equal 'Final Answer', result[:result][:response][:content]
       end
 
+      def test_call_fails_on_an_empty_reply
+        Client.expects(:call).returns(
+          { success: true, response: { message: { 'content' => " \n", 'tool_calls' => [] } } }
+        )
+
+        result = Agent::ReactAgent::Step.call(@messages, @config)
+
+        refute result[:continue]
+        refute result[:result][:success]
+        assert_equal 'Empty reply from LLM', result[:result][:response][:error][:message]
+      end
+
       def test_call_returns_continue_true_and_executes_tools
         Client.expects(:call).returns(
           {

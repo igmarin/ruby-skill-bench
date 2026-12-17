@@ -185,6 +185,62 @@ module SkillBench
         assert_equal 'result', content[0][:content]
       end
 
+      def test_default_model_is_current_sonnet
+        assert_equal 'claude-sonnet-5-5', Config::Defaults.config.dig(:llm_providers_config, :anthropic, :model)
+      end
+
+      def test_replays_assistant_thinking_blocks_unchanged
+        blocks = [
+          { 'type' => 'thinking', 'thinking' => '', 'signature' => 'sig' },
+          { 'type' => 'tool_use', 'id' => 't1', 'name' => 'f', 'input' => {} }
+        ]
+        stub_request(:post, 'https://api.anthropic.com/v1/messages')
+          .to_return(status: 200, body: { content: blocks }.to_json, headers: { 'Content-Type' => 'application/json' })
+        message = Providers::Anthropic.call(api_key: 'k', system_prompt: 'S', messages: [])[:response][:message]
+
+        client = Providers::Anthropic.new(system_prompt: 'S', messages: [message], api_key: 'k')
+
+        assert_equal blocks, client.send(:request_body)[:messages][0][:content]
+      end
+
+      def test_call_fails_when_the_reply_is_cut_off_or_refused
+        %w[max_tokens refusal model_context_window_exceeded].each do |stop_reason|
+          body = { content: [{ type: 'text', text: 'partial' }], stop_reason: stop_reason,
+                   usage: { input_tokens: 3, output_tokens: 4 } }
+          stub_request(:post, 'https://api.anthropic.com/v1/messages')
+            .to_return(status: 200, body: body.to_json, headers: { 'Content-Type' => 'application/json' })
+
+          result = Providers::Anthropic.call(api_key: 'k', system_prompt: 'S', messages: [])
+
+          refute result[:success], stop_reason
+          assert_equal "Model stopped: #{stop_reason}", result[:response][:error][:message]
+          assert_equal 7, result[:usage][:total_tokens]
+        end
+      end
+
+      def test_parallel_tool_results_share_one_user_turn
+        client = Providers::Anthropic.new(
+          system_prompt: 'S', api_key: 'k',
+          messages: [
+            { role: 'user', content: 'Go' },
+            { role: 'tool', tool_call_id: 'a', content: '1' },
+            { role: 'tool', tool_call_id: 'b', content: '2' }
+          ]
+        )
+
+        messages = client.send(:request_body)[:messages]
+
+        assert_equal 2, messages.size
+        assert_equal 'Go', messages[0][:content]
+        assert_equal(%w[a b], messages[1][:content].map { |block| block[:tool_use_id] })
+      end
+
+      def test_max_tokens_leaves_room_for_thinking
+        client = Providers::Anthropic.new(system_prompt: 'S', messages: [], api_key: 'k')
+
+        assert_equal 16_000, client.send(:request_body)[:max_tokens]
+      end
+
       def test_valid_config_missing_api_key
         client = Providers::Anthropic.new(
           system_prompt: 'System',

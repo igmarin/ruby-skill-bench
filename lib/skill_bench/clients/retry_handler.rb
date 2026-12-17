@@ -43,7 +43,11 @@ module SkillBench
 
         loop do
           attempt += 1
-          return @block.call
+          response = @block.call
+          # Without raise_error middleware an HTTP error is a normal return value.
+          return response unless response.respond_to?(:status) && retryable?(response.status, attempt)
+
+          wait(compute_delay(attempt))
         rescue Faraday::Error => e
           status = extract_status(e)
           raise e unless retryable?(status, attempt)
