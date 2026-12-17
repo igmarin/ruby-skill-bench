@@ -143,7 +143,16 @@ module SkillBench
         # @param messages [Array<Hash>] List of standardized messages.
         # @return [Array<Hash>] List of messages formatted for Anthropic.
         def translate_messages(messages)
-          messages.map { |msg| translate_single_message(msg) }
+          turns = messages.map { |msg| translate_single_message(msg) }
+          merged = turns.chunk_while { |first, second| tool_results?(first) && tool_results?(second) }
+          merged.map do |group|
+            group.size == 1 ? group.first : { role: 'user', content: group.flat_map { |turn| turn[:content] } }
+          end
+        end
+
+        def tool_results?(turn)
+          content = turn[:content]
+          turn[:role] == 'user' && content.is_a?(Array) && content.all? { |block| block[:type] == 'tool_result' }
         end
 
         # Translates a single message to Anthropic format.

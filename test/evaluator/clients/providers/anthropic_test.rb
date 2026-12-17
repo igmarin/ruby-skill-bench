@@ -218,6 +218,23 @@ module SkillBench
         end
       end
 
+      def test_parallel_tool_results_share_one_user_turn
+        client = Providers::Anthropic.new(
+          system_prompt: 'S', api_key: 'k',
+          messages: [
+            { role: 'user', content: 'Go' },
+            { role: 'tool', tool_call_id: 'a', content: '1' },
+            { role: 'tool', tool_call_id: 'b', content: '2' }
+          ]
+        )
+
+        messages = client.send(:request_body)[:messages]
+
+        assert_equal 2, messages.size
+        assert_equal 'Go', messages[0][:content]
+        assert_equal(%w[a b], messages[1][:content].map { |block| block[:tool_use_id] })
+      end
+
       def test_valid_config_missing_api_key
         client = Providers::Anthropic.new(
           system_prompt: 'System',
