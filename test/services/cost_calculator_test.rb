@@ -41,8 +41,16 @@ module SkillBench
 
         # claude-sonnet-4: 1K * $0.003 + 1K * $0.015 = 0.018
         assert_in_delta 0.018, sonnet_cost, 1e-6
-        # claude-opus-4: 1K * $0.015 + 1K * $0.075 = 0.090
-        assert_in_delta 0.090, opus_cost, 1e-6
+        # claude-opus-4-7: 1K * $0.005 + 1K * $0.025 = 0.030
+        assert_in_delta 0.030, opus_cost, 1e-6
+      end
+
+      def test_newer_opus_models_do_not_inherit_the_opus_4_price
+        usage = { prompt_tokens: 1000, completion_tokens: 1000, total_tokens: 2000 }
+
+        { 'claude-opus-4-6' => 0.030, 'claude-opus-4-8' => 0.030, 'claude-opus-5-5' => 0.024 }.each do |model, cost|
+          assert_in_delta cost, CostCalculator.call(usage: usage, model: model), 1e-6, model
+        end
       end
 
       def test_prices_default_anthropic_model
