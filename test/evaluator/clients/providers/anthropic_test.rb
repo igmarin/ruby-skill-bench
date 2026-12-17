@@ -185,6 +185,24 @@ module SkillBench
         assert_equal 'result', content[0][:content]
       end
 
+      def test_default_model_is_current_sonnet
+        assert_equal 'claude-sonnet-5-5', Config::Defaults.config.dig(:llm_providers_config, :anthropic, :model)
+      end
+
+      def test_replays_assistant_thinking_blocks_unchanged
+        blocks = [
+          { 'type' => 'thinking', 'thinking' => '', 'signature' => 'sig' },
+          { 'type' => 'tool_use', 'id' => 't1', 'name' => 'f', 'input' => {} }
+        ]
+        stub_request(:post, 'https://api.anthropic.com/v1/messages')
+          .to_return(status: 200, body: { content: blocks }.to_json, headers: { 'Content-Type' => 'application/json' })
+        message = Providers::Anthropic.call(api_key: 'k', system_prompt: 'S', messages: [])[:response][:message]
+
+        client = Providers::Anthropic.new(system_prompt: 'S', messages: [message], api_key: 'k')
+
+        assert_equal blocks, client.send(:request_body)[:messages][0][:content]
+      end
+
       def test_valid_config_missing_api_key
         client = Providers::Anthropic.new(
           system_prompt: 'System',

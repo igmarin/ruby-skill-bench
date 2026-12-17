@@ -70,6 +70,8 @@ module SkillBench
           grouped = content_blocks.group_by { |block| block_type(block) }
           message = build_base_message(grouped)
           add_tool_calls(message, grouped) if grouped['tool_use']&.any?
+          # Replayed as-is: thinking blocks must go back unchanged.
+          message['content_blocks'] = content_blocks
           message
         end
 
@@ -164,6 +166,9 @@ module SkillBench
           # @param msg [Hash] The assistant message.
           # @return [Hash] Translated message for Anthropic.
           def translate_assistant_message(msg)
+            raw = msg[:content_blocks] || msg['content_blocks']
+            return { role: 'assistant', content: raw } if raw
+
             content = []
             text = msg[:content] || msg['content']
             content << { type: 'text', text: text } if text && !text.empty?

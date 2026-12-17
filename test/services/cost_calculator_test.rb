@@ -45,6 +45,13 @@ module SkillBench
         assert_in_delta 0.090, opus_cost, 1e-6
       end
 
+      def test_prices_default_anthropic_model
+        usage = { prompt_tokens: 1000, completion_tokens: 1000, total_tokens: 2000 }
+
+        # claude-sonnet-5-5: 1K * $0.002 + 1K * $0.010 = 0.012
+        assert_in_delta 0.012, CostCalculator.call(usage: usage, model: 'claude-sonnet-5-5'), 1e-6
+      end
+
       def test_prefers_longest_matching_prefix
         usage = { prompt_tokens: 1000, completion_tokens: 0, total_tokens: 1000 }
 
