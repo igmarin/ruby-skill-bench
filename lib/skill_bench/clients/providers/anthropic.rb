@@ -63,6 +63,18 @@ module SkillBench
 
         private
 
+        # A 200 can still be a cut-off or refused reply; report it as a failure.
+        def handle_response(response)
+          result = super
+          return result unless result[:success]
+
+          body = result[:response]
+          stop = body[:stop_reason] || body['stop_reason']
+          return result unless %w[refusal max_tokens model_context_window_exceeded].include?(stop)
+
+          ResponseBuilder.error(message: "Model stopped: #{stop}").merge(usage: result[:usage])
+        end
+
         def extract_message(body)
           content_blocks = body[:content] || body['content']
           return default_message unless content_blocks.is_a?(Array)

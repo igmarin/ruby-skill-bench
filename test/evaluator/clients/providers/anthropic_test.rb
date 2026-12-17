@@ -203,6 +203,21 @@ module SkillBench
         assert_equal blocks, client.send(:request_body)[:messages][0][:content]
       end
 
+      def test_call_fails_when_the_reply_is_cut_off_or_refused
+        %w[max_tokens refusal model_context_window_exceeded].each do |stop_reason|
+          body = { content: [{ type: 'text', text: 'partial' }], stop_reason: stop_reason,
+                   usage: { input_tokens: 3, output_tokens: 4 } }
+          stub_request(:post, 'https://api.anthropic.com/v1/messages')
+            .to_return(status: 200, body: body.to_json, headers: { 'Content-Type' => 'application/json' })
+
+          result = Providers::Anthropic.call(api_key: 'k', system_prompt: 'S', messages: [])
+
+          refute result[:success], stop_reason
+          assert_equal "Model stopped: #{stop_reason}", result[:response][:error][:message]
+          assert_equal 7, result[:usage][:total_tokens]
+        end
+      end
+
       def test_valid_config_missing_api_key
         client = Providers::Anthropic.new(
           system_prompt: 'System',
