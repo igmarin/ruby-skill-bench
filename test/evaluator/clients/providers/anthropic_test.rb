@@ -235,6 +235,12 @@ module SkillBench
         assert_equal(%w[a b], messages[1][:content].map { |block| block[:tool_use_id] })
       end
 
+      def test_max_tokens_leaves_room_for_thinking
+        client = Providers::Anthropic.new(system_prompt: 'S', messages: [], api_key: 'k')
+
+        assert_equal 16_000, client.send(:request_body)[:max_tokens]
+      end
+
       def test_valid_config_missing_api_key
         client = Providers::Anthropic.new(
           system_prompt: 'System',

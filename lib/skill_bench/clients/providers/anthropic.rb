@@ -53,7 +53,8 @@ module SkillBench
         def request_body
           body = {
             model: @model,
-            max_tokens: 4096,
+            # Thinking counts against this too. Set for claude-sonnet-5-5, not yet measured.
+            max_tokens: 16_000,
             system: @system_prompt,
             messages: translate_messages(@messages)
           }
