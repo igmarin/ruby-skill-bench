@@ -51,6 +51,15 @@ module SkillBench
           tool_calls_array = Array(tool_calls)
           thought = content.to_s
 
+          if tool_calls_array.empty? && thought.strip.empty?
+            return {
+              continue: false,
+              result: { success: false, response: { error: { message: 'Empty reply from LLM' } } },
+              usage: usage,
+              iteration: build_iteration(thought: '', tools_used: [], observation_summary: 'Empty reply from LLM')
+            }
+          end
+
           if tool_calls_array.empty?
             return {
               continue: false,
