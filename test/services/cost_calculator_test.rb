@@ -48,8 +48,17 @@ module SkillBench
       def test_newer_opus_models_do_not_inherit_the_opus_4_price
         usage = { prompt_tokens: 1000, completion_tokens: 1000, total_tokens: 2000 }
 
-        { 'claude-opus-4-6' => 0.030, 'claude-opus-4-8' => 0.030, 'claude-opus-5-5' => 0.024 }.each do |model, cost|
+        { 'claude-opus-4-5-20251101' => 0.030, 'claude-opus-4-6' => 0.030, 'claude-opus-4-8' => 0.030,
+          'claude-opus-5-5' => 0.024 }.each do |model, cost|
           assert_in_delta cost, CostCalculator.call(usage: usage, model: model), 1e-6, model
+        end
+      end
+
+      def test_opus_4_and_4_1_keep_the_opus_4_price
+        usage = { prompt_tokens: 1000, completion_tokens: 1000, total_tokens: 2000 }
+
+        %w[claude-opus-4-20250514 claude-opus-4-1-20250805].each do |model|
+          assert_in_delta 0.090, CostCalculator.call(usage: usage, model: model), 1e-6, model
         end
       end
 

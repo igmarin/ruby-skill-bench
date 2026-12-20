@@ -5,6 +5,11 @@ All notable changes to `ruby-skill-bench` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- Claude Opus 4.5 is costed at $5/$25 per million tokens, not the Opus 4 price of $15/$75.
+
 ## [2.1.0] - 2026-12-20
 
 ### Added
