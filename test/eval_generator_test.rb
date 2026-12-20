@@ -64,6 +64,14 @@ module SkillBench
       refute_path_exists 'evals/test-skill-reply'
     end
 
+    def test_returns_error_when_the_reply_is_json_but_not_an_object
+      result = generate_from("[]\n```")
+
+      refute result[:success]
+      assert_match(/expected a JSON object/, result[:response][:error][:message])
+      refute_path_exists 'evals/test-skill-reply'
+    end
+
     def test_returns_error_when_skill_missing
       generator = Evaluation::Generator.new(skill_name: 'missing', eval_name: 'test-eval')
 
