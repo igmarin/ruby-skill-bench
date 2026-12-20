@@ -5,11 +5,15 @@ All notable changes to `ruby-skill-bench` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [2.1.0] - 2026-12-20
+
+### Added
+- `Clients::ResponseParser.parse_final_json` parses the JSON object that ends a model reply.
 
 ### Changed
 - Default Anthropic model is `claude-sonnet-5-5`; `claude-sonnet-4-20250514` is retired.
 - Anthropic `max_tokens` is 16000, up from 4096.
+- A run where the model edits files but ends with an empty reply now fails. It used to count as a success.
 
 ### Fixed
 - Anthropic thinking blocks are sent back unchanged, and parallel tool results share one user turn.
