@@ -17,7 +17,7 @@ module SkillBench
       DEFAULT_TIMEOUT = 120
       DEFAULT_MAX_RETRIES = 3
       DEFAULT_RETRY_DELAY = 1
-      RETRYABLE_STATUSES = [429, 503, 529].freeze
+      RETRYABLE_STATUSES = [429, 500, 502, 503, 504, 529].freeze
     end
 
     # Context Hydration Configuration

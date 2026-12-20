@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Every provider now retries HTTP 500, 502 and 504 and failed connections, as it already did 429, 503 and 529. A read timeout is retried once. A numeric `Retry-After` header sets the wait, up to 30 seconds.
+
 ### Fixed
 - Claude Opus 4.5 is costed at $5/$25 per million tokens, not the Opus 4 price of $15/$75.
 - An Anthropic reply with several text blocks keeps all of them. Only the first was read, so a reply whose first block was empty counted as empty.

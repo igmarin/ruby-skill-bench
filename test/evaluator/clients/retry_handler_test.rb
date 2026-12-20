@@ -129,6 +129,69 @@ module SkillBench
         assert_equal 3, attempts
       end
 
+      def test_retries_server_error_responses
+        [500, 502, 504].each do |status|
+          responses = [Struct.new(:status).new(status), Struct.new(:status).new(200)]
+
+          assert_equal 200, RetryHandler.call(base_delay: 0.01) { responses.shift }.status, status
+        end
+      end
+
+      def test_retries_failed_connections_up_to_max_attempts
+        attempts = 0
+
+        assert_raises(Faraday::ConnectionFailed) do
+          RetryHandler.call(max_attempts: 3, base_delay: 0.01) do
+            attempts += 1
+            raise Faraday::ConnectionFailed, 'refused'
+          end
+        end
+
+        assert_equal 3, attempts
+      end
+
+      def test_retries_a_read_timeout_only_once
+        attempts = 0
+
+        assert_raises(Faraday::TimeoutError) do
+          RetryHandler.call(max_attempts: 3, base_delay: 0.01) do
+            attempts += 1
+            raise Faraday::TimeoutError, 'timed out'
+          end
+        end
+
+        assert_equal 2, attempts
+      end
+
+      def test_waits_as_long_as_retry_after_asks_up_to_the_cap
+        delays = []
+        RetryHandler.any_instance.unstub(:wait)
+        RetryHandler.any_instance.stubs(:wait).with { |d| delays << d }
+        response = Struct.new(:status, :headers)
+        responses = [response.new(429, { 'retry-after' => '7' }), response.new(529, { 'retry-after' => '90' }),
+                     response.new(503, { 'retry-after' => 'Wed, 21 Oct 2026 07:28:00 GMT' }), response.new(200, {})]
+
+        RetryHandler.call(max_attempts: 4, base_delay: 1) { responses.shift }
+
+        assert_equal [7, 30, 4], delays
+      end
+
+      def test_reads_retry_after_from_a_raised_error
+        delays = []
+        RetryHandler.any_instance.unstub(:wait)
+        RetryHandler.any_instance.stubs(:wait).with { |d| delays << d }
+        attempts = 0
+
+        RetryHandler.call(max_attempts: 2, base_delay: 1) do
+          attempts += 1
+          raise Faraday::TooManyRequestsError.new('slow down', status: 429, headers: { 'retry-after' => '5' }) if attempts == 1
+
+          'ok'
+        end
+
+        assert_equal [5], delays
+      end
+
       def test_raises_on_invalid_max_attempts
         assert_raises(ArgumentError) { RetryHandler.call(max_attempts: 0) { 'ok' } }
         assert_raises(ArgumentError) { RetryHandler.call(max_attempts: -1) { 'ok' } }
