@@ -53,7 +53,8 @@ module SkillBench
         def request_body
           body = {
             model: @model,
-            max_tokens: 4096,
+            # Thinking counts against this too. Set for claude-sonnet-5-5, not yet measured.
+            max_tokens: 16_000,
             system: @system_prompt,
             messages: translate_messages(@messages)
           }
@@ -63,6 +64,18 @@ module SkillBench
 
         private
 
+        # A 200 can still be a cut-off or refused reply; report it as a failure.
+        def handle_response(response)
+          result = super
+          return result unless result[:success]
+
+          body = result[:response]
+          stop = body[:stop_reason] || body['stop_reason']
+          return result unless %w[refusal max_tokens model_context_window_exceeded].include?(stop)
+
+          ResponseBuilder.error(message: "Model stopped: #{stop}").merge(usage: result[:usage])
+        end
+
         def extract_message(body)
           content_blocks = body[:content] || body['content']
           return default_message unless content_blocks.is_a?(Array)
@@ -70,6 +83,8 @@ module SkillBench
           grouped = content_blocks.group_by { |block| block_type(block) }
           message = build_base_message(grouped)
           add_tool_calls(message, grouped) if grouped['tool_use']&.any?
+          # Replayed as-is: thinking blocks must go back unchanged.
+          message['content_blocks'] = content_blocks
           message
         end
 
@@ -129,7 +144,16 @@ module SkillBench
         # @param messages [Array<Hash>] List of standardized messages.
         # @return [Array<Hash>] List of messages formatted for Anthropic.
         def translate_messages(messages)
-          messages.map { |msg| translate_single_message(msg) }
+          turns = messages.map { |msg| translate_single_message(msg) }
+          merged = turns.chunk_while { |first, second| tool_results?(first) && tool_results?(second) }
+          merged.map do |group|
+            group.size == 1 ? group.first : { role: 'user', content: group.flat_map { |turn| turn[:content] } }
+          end
+        end
+
+        def tool_results?(turn)
+          content = turn[:content]
+          turn[:role] == 'user' && content.is_a?(Array) && content.all? { |block| block[:type] == 'tool_result' }
         end
 
         # Translates a single message to Anthropic format.
@@ -164,6 +188,9 @@ module SkillBench
           # @param msg [Hash] The assistant message.
           # @return [Hash] Translated message for Anthropic.
           def translate_assistant_message(msg)
+            raw = msg[:content_blocks] || msg['content_blocks']
+            return { role: 'assistant', content: raw } if raw
+
             content = []
             text = msg[:content] || msg['content']
             content << { type: 'text', text: text } if text && !text.empty?

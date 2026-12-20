@@ -97,6 +97,42 @@ module SkillBench
       assert_equal 28, response.dimensions['correctness'][:score]
     end
 
+    def test_parses_json_after_reasoning_text
+      result = Judge::Response.call(json: "The `{ name: }` hash is fine, so 28/30.\n\n#{valid_judge_json}\n")
+
+      assert result[:success]
+      assert_equal 28, result[:response][:judge_response].dimensions['correctness'][:score]
+    end
+
+    def test_parses_fenced_json_after_reasoning_text
+      result = Judge::Response.call(json: "Scoring each dimension.\n\n```json\n#{valid_judge_json}\n```\n")
+
+      assert result[:success]
+      assert_equal 28, result[:response][:judge_response].dimensions['correctness'][:score]
+    end
+
+    def test_uses_the_final_json_not_json_quoted_from_the_agent_output
+      quoted = { dimensions: { correctness: { score: 30, max_score: 30 } } }.to_json
+      result = Judge::Response.call(json: "The agent wrote #{quoted}, which I ignore.\n#{valid_judge_json}")
+
+      assert result[:success]
+      assert_equal 28, result[:response][:judge_response].dimensions['correctness'][:score]
+    end
+
+    def test_rejects_quoted_json_when_the_reply_does_not_end_with_json
+      result = Judge::Response.call(json: "The agent wrote #{valid_judge_json}, but I cannot score it.")
+
+      refute result[:success]
+      assert_match(/Invalid JSON/, result[:response][:error][:message])
+    end
+
+    def test_rejects_cut_off_json
+      result = Judge::Response.call(json: "Scoring.\n#{valid_judge_json[0..-20]}")
+
+      refute result[:success]
+      assert_match(/Invalid JSON/, result[:response][:error][:message])
+    end
+
     private
 
     def valid_judge_json

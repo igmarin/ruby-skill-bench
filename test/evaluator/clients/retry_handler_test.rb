@@ -106,6 +106,29 @@ module SkillBench
         assert_equal 3, attempts
       end
 
+      # The connection has no raise_error middleware, so HTTP errors come back as responses.
+      def test_retries_http_error_responses_until_success
+        [429, 503, 529].each do |status|
+          responses = [Struct.new(:status).new(status), Struct.new(:status).new(200)]
+
+          result = RetryHandler.call(max_attempts: 3, base_delay: 0.01) { responses.shift }
+
+          assert_equal 200, result.status, status
+        end
+      end
+
+      def test_returns_the_last_error_response_after_all_attempts
+        attempts = 0
+
+        result = RetryHandler.call(max_attempts: 3, base_delay: 0.01) do
+          attempts += 1
+          Struct.new(:status).new(429)
+        end
+
+        assert_equal 429, result.status
+        assert_equal 3, attempts
+      end
+
       def test_raises_on_invalid_max_attempts
         assert_raises(ArgumentError) { RetryHandler.call(max_attempts: 0) { 'ok' } }
         assert_raises(ArgumentError) { RetryHandler.call(max_attempts: -1) { 'ok' } }

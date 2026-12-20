@@ -5,6 +5,19 @@ All notable changes to `ruby-skill-bench` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- Default Anthropic model is `claude-sonnet-5-5`; `claude-sonnet-4-20250514` is retired.
+- Anthropic `max_tokens` is 16000, up from 4096.
+
+### Fixed
+- Anthropic thinking blocks are sent back unchanged, and parallel tool results share one user turn.
+- Cut-off, refused and empty replies fail the run instead of counting as success.
+- The judge accepts a reply that explains its scores before the JSON.
+- HTTP 429, 503 and 529 responses are retried.
+- Claude Opus 4.6 to 4.8 are no longer costed at Opus 4 prices; Claude Opus 5.5 is priced.
+
 ## [2.0.0] - 2026-09-24
 
 ### Changed

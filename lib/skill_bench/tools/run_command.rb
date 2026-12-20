@@ -36,7 +36,8 @@ module SkillBench
           type: 'function',
           function: {
             name: 'run_command',
-            description: 'Execute a shell command (e.g., rspec).',
+            description: 'Run one allowlisted command (e.g., rspec). There is no shell: no pipes, ' \
+                         'redirects or &&. A refused or timed-out command returns an error saying so.',
             parameters: {
               type: 'object',
               properties: {
