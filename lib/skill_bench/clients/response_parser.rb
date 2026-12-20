@@ -37,6 +37,24 @@ module SkillBench
         end
       end
 
+      # Parses the JSON object that ends a model reply, fenced or not.
+      #
+      # Models may reason in the text before the JSON. Only an object that runs to
+      # the end of the reply counts, so JSON quoted earlier in the text is ignored.
+      #
+      # @param reply [String] The model's reply text
+      # @return [Object] The parsed JSON
+      # @raise [JSON::ParserError] if the reply does not end with valid JSON
+      def self.parse_final_json(reply)
+        text = reply.strip.delete_suffix('```').rstrip
+        text.enum_for(:scan, '{').each do
+          return JSON.parse(text[Regexp.last_match.begin(0)..])
+        rescue JSON::ParserError
+          next
+        end
+        JSON.parse(text)
+      end
+
       # Checks if a message is valid (has content or tool calls).
       #
       # @param message [Hash, String, nil] The message to validate

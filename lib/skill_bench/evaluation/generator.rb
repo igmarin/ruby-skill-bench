@@ -2,6 +2,7 @@
 
 require 'json'
 require 'fileutils'
+require_relative '../clients/response_parser'
 require_relative '../services/skill_resolver'
 require_relative '../error_logger'
 require_relative '../models/config'
@@ -155,7 +156,9 @@ module SkillBench
       end
 
       def parse_generated_json(json_text)
-        data = JSON.parse(json_text)
+        data = Clients::ResponseParser.parse_final_json(json_text)
+        raise JSON::ParserError, 'expected a JSON object' unless data.is_a?(Hash)
+
         { success: true, response: { data: data } }
       rescue JSON::ParserError => e
         { success: false, response: { error: { message: "Failed to parse generated eval: #{e.message}" } } }
