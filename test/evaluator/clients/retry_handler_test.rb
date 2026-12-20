@@ -169,11 +169,13 @@ module SkillBench
         RetryHandler.any_instance.stubs(:wait).with { |d| delays << d }
         response = Struct.new(:status, :headers)
         responses = [response.new(429, { 'retry-after' => '7' }), response.new(529, { 'retry-after' => '90' }),
-                     response.new(503, { 'retry-after' => 'Wed, 21 Oct 2026 07:28:00 GMT' }), response.new(200, {})]
+                     response.new(503, { 'retry-after' => 'Wed, 21 Oct 2026 07:28:00 GMT' }),
+                     response.new(429, { 'retry-after' => '010' }), response.new(429, { 'retry-after' => '08' }),
+                     response.new(200, {})]
 
-        RetryHandler.call(max_attempts: 4, base_delay: 1) { responses.shift }
+        RetryHandler.call(max_attempts: 6, base_delay: 1) { responses.shift }
 
-        assert_equal [7, 30, 4], delays
+        assert_equal [7, 30, 4, 10, 8], delays
       end
 
       def test_reads_retry_after_from_a_raised_error

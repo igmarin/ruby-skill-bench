@@ -80,7 +80,7 @@ module SkillBench
 
       # Only the seconds form of Retry-After is used; a date falls back to backoff.
       def retry_after(headers)
-        seconds = Integer(headers['retry-after'].to_s, exception: false)
+        seconds = Integer(headers['retry-after'].to_s, 10, exception: false)
         [seconds, Constants::ReactAgent::DEFAULT_MAX_DELAY].min if seconds&.positive?
       end
 
