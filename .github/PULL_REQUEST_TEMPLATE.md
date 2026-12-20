@@ -19,7 +19,7 @@ Closes #
 - [ ] Tests added or updated
 - [ ] `bundle exec rake test` passes
 - [ ] `bundle exec rubocop` passes
-- [ ] `bundle exec reek` passes
+- [ ] `bundle exec rake reek` passes
 - [ ] `bundle exec rake yard:coverage` passes
 - [ ] CHANGELOG.md has been updated
 - [ ] Documentation has been updated
