@@ -48,6 +48,22 @@ module SkillBench
       assert_path_exists 'evals/test-skill-client/criteria.json'
     end
 
+    def test_generates_eval_when_the_reply_reasons_before_the_json
+      reply = MockLLMClient.call(system_prompt: '', messages: [])
+      result = generate_from("The skill uses `{ success: }` hashes.\n\n```json\n#{reply[:result]}```\n")
+
+      assert result[:success]
+      assert_equal 'Create a service object that validates user input.', File.read('evals/test-skill-reply/task.md')
+    end
+
+    def test_returns_error_when_the_reply_has_no_final_json
+      result = generate_from('I cannot design an eval for this skill.')
+
+      refute result[:success]
+      assert_match(/Failed to parse generated eval/, result[:response][:error][:message])
+      refute_path_exists 'evals/test-skill-reply'
+    end
+
     def test_returns_error_when_skill_missing
       generator = Evaluation::Generator.new(skill_name: 'missing', eval_name: 'test-eval')
 
@@ -64,6 +80,14 @@ module SkillBench
 
       refute result[:success]
       assert_match(/Invalid eval name/, result[:response][:error][:message])
+    end
+
+    def generate_from(reply)
+      generator = Evaluation::Generator.new(skill_name: 'test-skill', eval_name: 'test-skill-reply')
+      generator.stubs(:load_provider).returns(stub(name: 'test', runtime: 'test', llm: 'test', merged_config: {}))
+      client = stub(call: { success: true, result: reply })
+      SkillBench::Clients::ProviderRegistry.stubs(:for).returns(client)
+      generator.call
     end
 
     module MockLLMClient

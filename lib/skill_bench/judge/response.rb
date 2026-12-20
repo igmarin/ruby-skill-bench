@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'json'
+require_relative '../clients/response_parser'
 
 module SkillBench
   module Judge
@@ -53,21 +54,9 @@ module SkillBench
       attr_reader :json
 
       def parse_json
-        text = json.strip.delete_suffix('```').rstrip
-        { success: true, response: { data: final_object(text) || JSON.parse(text) } }
+        { success: true, response: { data: Clients::ResponseParser.parse_final_json(json) } }
       rescue JSON::ParserError => e
         { success: false, response: { error: { message: "Invalid JSON: #{e.message}" } } }
-      end
-
-      # Models may reason in the text before the JSON. Only an object that runs to
-      # the end of the reply counts, so JSON quoted from the agent output is ignored.
-      def final_object(text)
-        text.enum_for(:scan, '{').each do
-          return JSON.parse(text[Regexp.last_match.begin(0)..])
-        rescue JSON::ParserError
-          next
-        end
-        nil
       end
 
       def validate_structure(payload)
