@@ -7,9 +7,14 @@ require_relative '../constants'
 module SkillBench
   module Clients
     # Service object for retrying HTTP requests with exponential backoff.
-    # Retries on transient errors (429, 503). Raises permanent errors immediately.
+    # Retries transient statuses (Constants::HttpClient::RETRYABLE_STATUSES) and failed
+    # connections, and a read timeout once. Waits as long as a numeric Retry-After header
+    # asks, up to the delay cap. Raises permanent errors immediately.
     # Returns the block result on success.
     class RetryHandler
+      # A read timeout may still be billed, so it gets one retry, not the full attempt count.
+      MAX_TIMEOUT_ATTEMPTS = 2
+
       # Executes the given block with retry logic.
       #
       # @param max_attempts [Integer] Maximum number of attempts (default: 3).
@@ -47,13 +52,11 @@ module SkillBench
           # Without raise_error middleware an HTTP error is a normal return value.
           return response unless response.respond_to?(:status) && retryable?(response.status, attempt)
 
-          wait(compute_delay(attempt))
+          wait(delay_for(attempt, response.respond_to?(:headers) ? response.headers : {}))
         rescue Faraday::Error => e
-          status = extract_status(e)
-          raise e unless retryable?(status, attempt)
+          raise e unless retryable_error?(e, attempt)
 
-          delay = compute_delay(attempt)
-          wait(delay)
+          wait(delay_for(attempt, e.response_headers || {}))
         end
       end
 
@@ -61,6 +64,24 @@ module SkillBench
 
       def retryable?(status, attempt)
         Constants::HttpClient::RETRYABLE_STATUSES.include?(status) && attempt < @max_attempts
+      end
+
+      def retryable_error?(error, attempt)
+        case error
+        when Faraday::TimeoutError then attempt < [@max_attempts, MAX_TIMEOUT_ATTEMPTS].min
+        when Faraday::ConnectionFailed then attempt < @max_attempts
+        else retryable?(extract_status(error), attempt)
+        end
+      end
+
+      def delay_for(attempt, headers)
+        retry_after(headers) || compute_delay(attempt)
+      end
+
+      # Only the seconds form of Retry-After is used; a date falls back to backoff.
+      def retry_after(headers)
+        seconds = Integer(headers['retry-after'].to_s, 10, exception: false)
+        [seconds, Constants::ReactAgent::DEFAULT_MAX_DELAY].min if seconds&.positive?
       end
 
       def compute_delay(attempt)

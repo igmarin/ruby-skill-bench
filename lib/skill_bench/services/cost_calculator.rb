@@ -19,6 +19,7 @@ module SkillBench
         'gpt-4' => { input: 0.03, output: 0.06 },
         'gpt-3.5-turbo' => { input: 0.0005, output: 0.0015 },
         'claude-opus-4' => { input: 0.015, output: 0.075 },
+        'claude-opus-4-5' => { input: 0.005, output: 0.025 },
         'claude-opus-4-6' => { input: 0.005, output: 0.025 },
         'claude-opus-4-7' => { input: 0.005, output: 0.025 },
         'claude-opus-4-8' => { input: 0.005, output: 0.025 },

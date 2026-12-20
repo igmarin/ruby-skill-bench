@@ -96,18 +96,14 @@ module SkillBench
           (block[:type] || block['type']).to_s
         end
 
+        # A reply can hold several text blocks, for example around a tool call; keep them all.
         def build_base_message(grouped)
-          text_block = grouped['text']&.first
-          {
-            'role' => 'assistant',
-            'content' => extract_text(text_block)
-          }
+          texts = (grouped['text'] || []).map { |block| extract_text(block) }.reject(&:empty?)
+          { 'role' => 'assistant', 'content' => texts.join("\n\n") }
         end
 
         def extract_text(text_block)
-          return '' unless text_block
-
-          text_block[:text] || text_block['text'] || ''
+          (text_block[:text] || text_block['text']).to_s
         end
 
         def add_tool_calls(message, grouped)
