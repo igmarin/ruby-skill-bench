@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - Claude Opus 4.5 is costed at $5/$25 per million tokens, not the Opus 4 price of $15/$75.
+- An Anthropic reply with several text blocks keeps all of them. Only the first was read, so a reply whose first block was empty counted as empty.
 
 ## [2.1.0] - 2026-12-20
 

@@ -203,6 +203,20 @@ module SkillBench
         assert_equal blocks, client.send(:request_body)[:messages][0][:content]
       end
 
+      def test_call_joins_every_text_block
+        blocks = [{ type: 'text', text: '' }, { type: 'thinking', thinking: 'x', signature: 's' },
+                  { type: 'text', text: 'Scores below.' }, { type: 'text', text: '{"score": 80}' }]
+        stub_request(:post, 'https://api.anthropic.com/v1/messages')
+          .to_return(status: 200, body: { content: blocks }.to_json, headers: { 'Content-Type' => 'application/json' })
+
+        result = Providers::Anthropic.call(api_key: 'k', system_prompt: 'S', messages: [])
+        content = result[:response][:message]['content']
+
+        assert result[:success]
+        assert_equal "Scores below.\n\n{\"score\": 80}", content
+        assert_equal({ 'score' => 80 }, ResponseParser.parse_final_json(content))
+      end
+
       def test_call_fails_when_the_reply_is_cut_off_or_refused
         %w[max_tokens refusal model_context_window_exceeded].each do |stop_reason|
           body = { content: [{ type: 'text', text: 'partial' }], stop_reason: stop_reason,
