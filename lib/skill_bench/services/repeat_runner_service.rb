@@ -105,6 +105,8 @@ module SkillBench
           **first.slice(:eval_name, :skill_name, :provider_name),
           tokens: attempts.map { |result| result[:tokens] }.reduce { |total, usage| total.merge(usage) { |_key, left, right| left + right } },
           cost: costs.empty? ? nil : costs.sum.round(6),
+          # A side is flagged when any repeat was cut off; `runs[:results]` says which.
+          cut_off: %w[baseline context] & attempts.flat_map { |result| Array(result[:cut_off]) },
           response: response
         }
       end

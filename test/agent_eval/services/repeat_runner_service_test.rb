@@ -7,34 +7,42 @@ module SkillBench
   module Services
     # Runs the real agent and judge pipeline against a scripted provider, with the response cache on.
     class RepeatRunnerServiceTest < Minitest::Test
-      # Provider double: agents and judges each read the script entry of their run.
+      # Provider double: agents and judges each read the script entry of their run,
+      # [baseline score, context score] plus the names of any sides that never finish.
       class ScriptedClient
         class << self
-          attr_accessor :agent_calls, :judge_calls, :script
+          attr_accessor :agent_calls, :judge_calls, :judge_prompts, :user_messages, :script
 
           def reset(script)
             self.script = script
             self.agent_calls = Hash.new(0)
             self.judge_calls = Hash.new(0)
+            self.judge_prompts = Queue.new
+            self.user_messages = { baseline: [], context: [] }
           end
 
           def call(system_prompt:, messages:, tools: nil, **_options)
             return judge(messages.first[:content]) unless tools
 
-            agent(system_prompt.include?('Your job is to read the task') ? :baseline : :context)
+            agent(system_prompt.include?('Your job is to read the task') ? :baseline : :context, messages)
           end
 
           private
 
-          def agent(side)
-            run = agent_calls[side] += 1
+          def agent(side, messages)
+            agent_calls[side] += 1 if messages.size == 1
+            user_messages[side] << messages.last[:content] if messages.last[:role] == 'user'
+            entry = script[agent_calls[side] - 1]
             usage = { prompt_tokens: 1000, completion_tokens: 500, total_tokens: 1500 }
-            return { success: false, usage: usage, response: { error: { message: 'agent <boom>' } } } if script[run - 1] == :agent_error && side == :context
+            return { success: false, usage: usage, response: { error: { message: 'agent <boom>' } } } if entry == :agent_error && side == :context
 
-            { success: true, usage: usage, response: { message: { 'content' => "#{side.upcase}-ANSWER" } } }
+            message = { 'role' => 'assistant', 'content' => "#{side.upcase}-ANSWER" }
+            message['tool_calls'] = [{ 'id' => 'c1', 'function' => { 'name' => 'read_file', 'arguments' => '{"path":"task.md"}' } }] if Array(entry).include?(side)
+            { success: true, usage: usage, response: { message: message } }
           end
 
           def judge(prompt)
+            judge_prompts << prompt
             side = prompt.include?('BASELINE-ANSWER') ? :baseline : :context
             judge_calls[side] += 1
             entry = script.reject { |item| item == :agent_error }[judge_calls[side] - 1]
@@ -164,6 +172,43 @@ module SkillBench
         assert_in_delta 75.0, history.first['context_total']
       end
 
+      def test_a_run_cut_off_in_any_repeat_is_flagged_in_every_output_format
+        result = run_eval([60, 80], [50, 85, :context], [55, 60, :baseline])
+        batch = { results: [result], summary: { passed: 1, failed: 0, total: 1 } }
+        note = 'Cut off at the step limit (max_iterations): baseline, context'
+
+        assert_equal %w[baseline context], result[:cut_off]
+        assert_equal([[], ['context'], ['baseline']], result[:response][:runs][:results].map { |run| run[:cut_off] })
+        %i[human html].each { |format| assert_includes SkillBench::OutputFormatter.format(result, format: format), note, format }
+        assert_equal %w[baseline context], JSON.parse(SkillBench::OutputFormatter.format(result, format: :json))['cut_off']
+        assert_includes SkillBench::OutputFormatter.format_batch(batch), note
+        assert_equal ['test-eval'], JSON.parse(SummaryFormatter.format(batch))['cut_off']
+      end
+
+      def test_junit_puts_the_cut_off_note_and_the_spread_in_one_system_out
+        junit = SkillBench::OutputFormatter.format(run_eval([60, 80, :context], [60, 80]), format: :junit)
+
+        assert_equal 1, junit.scan('<system-out>').size
+        assert_includes junit, '<system-out>Cut off at the step limit (max_iterations): context; 2 of 2 runs completed; '
+      end
+
+      def test_repeats_that_finish_are_not_flagged_as_cut_off
+        assert_equal [], run_eval([60, 80], [60, 80])[:cut_off]
+      end
+
+      def test_every_repeat_sends_the_follow_ups_to_both_agents_and_the_judge
+        File.write('evals/test-eval/follow_ups.json', ['And now?'].to_json)
+        result = run_eval([60, 80], [50, 85])
+
+        assert_equal 2, result[:response][:runs][:completed]
+        assert_equal({ baseline: ['Test task', 'And now?'] * 2, context: ['Test task', 'And now?'] * 2 }, ScriptedClient.user_messages)
+        assert_equal({ baseline: 2, context: 2 }, ScriptedClient.judge_calls)
+        prompts = Array.new(ScriptedClient.judge_prompts.size) { ScriptedClient.judge_prompts.pop }
+
+        assert(prompts.all? { |prompt| prompt.include?('And now?') })
+        assert_equal 12_000, result[:tokens][:total_tokens]
+      end
+
       def test_one_run_is_a_plain_runner_service_call
         options = { eval_name: 'test-eval', skill_names: ['test-skill'] }
         RunnerService.expects(:call).with(**options).returns(:untouched)
@@ -252,7 +297,7 @@ module SkillBench
         File.write('evals/test-eval/task.md', 'Test task')
         File.write('evals/test-eval/criteria.json', criteria.to_json)
         File.write('skills/test-skill/SKILL.md', 'Test skill')
-        File.write('skill-bench.json', { provider: 'openai', max_execution_time: 30, config: { api_key: 'fake-key', model: 'gpt-4o' } }.to_json)
+        File.write('skill-bench.json', { provider: 'openai', max_execution_time: 30, config: { api_key: 'fake-key', model: 'gpt-4o', max_iterations: 3 } }.to_json)
       end
     end
   end
