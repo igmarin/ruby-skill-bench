@@ -375,7 +375,12 @@ Both skill contexts are concatenated and sent to the agent. The judge evaluates 
 **Output Formats:** `--format human` (default), `json`, `junit`, or `html`.
 
 - Human-readable (default) — full delta table, iteration timeline, and a `Tokens: N | Est. Cost: $X.XXXX` line.
-- JSON: `--format json` — machine-readable, including top-level `tokens` and `cost` fields.
+- JSON: `--format json` — machine-readable, including top-level `tokens` and `cost` fields. `response.report` holds the verdict, baseline and context totals, `total_delta`, both thresholds (under `criteria`), and each dimension's scores and reasoning:
+
+  ```bash
+  skill-bench run my-first-eval --skill=my-service --format json | jq '.response.report.total_delta'
+  ```
+
 - JUnit XML: `--format junit` — for CI test reporting.
 - HTML: `--format html` — a self-contained, shareable report (styles inlined, no external assets) with the delta table and iteration timeline. Redirect it to a file:
 

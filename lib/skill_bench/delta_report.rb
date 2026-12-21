@@ -69,6 +69,31 @@ module SkillBench
       context_total
     end
 
+    # Returns the scores, verdict, thresholds and judge reasoning as plain data.
+    #
+    # @return [Hash] JSON-safe representation of the report
+    def to_h
+      {
+        verdict: verdict,
+        baseline_total: baseline_total,
+        context_total: context_total,
+        total_delta: total_delta,
+        criteria: { pass_threshold: criteria.pass_threshold, minimum_delta: criteria.minimum_delta },
+        deltas: deltas,
+        baseline_scores: baseline_scores,
+        context_scores: context_scores,
+        dimensions: baseline_dimensions.to_h { |name, dim| [name, { baseline: dim, context: context_dimensions[name] }] }
+      }
+    end
+
+    # Serializes the report, so JSON generators do not fall back to `#to_s`.
+    # Forwards the generator state passed by the JSON library.
+    #
+    # @return [String] JSON object
+    def to_json(*)
+      to_h.to_json(*)
+    end
+
     private
 
     attr_reader :baseline, :context
