@@ -85,8 +85,8 @@ module SkillBench
       Evaluation::Runner.expects(:call).with do |params|
         params[:task] == 'Create a simple Ruby service object' &&
           params[:skill_context].include?('Service Object Pattern') &&
-          params[:baseline_output].is_a?(String) &&
-          params[:context_output].is_a?(String) &&
+          params[:baseline_output][:final_message] == 'agent output' &&
+          params[:context_output][:final_message] == 'agent output' &&
           params.key?(:judge_params) &&
           params[:judge_params][:api_key] == 'sk-test-key' &&
           params[:judge_params][:model] == 'deepseek-chat' &&

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'securerandom'
+require_relative 'evidence_sections'
 
 module SkillBench
   module Judge
@@ -20,7 +21,7 @@ module SkillBench
       # @param task [String] The task description from task.md.
       # @param criteria [SkillBench::Criteria] The eval criteria with dimensions.
       # @param skill_context [String, nil] XML-wrapped skill context (nil for baseline runs).
-      # @param agent_output [String] Git diff and agent summary.
+      # @param agent_output [String, Hash] Agent output as one text, or evidence for {EvidenceSections}.
       # @return [Hash] Service response with prompt or error.
       def self.call(task:, criteria:, skill_context:, agent_output:)
         new(task:, criteria:, skill_context:, agent_output:).call
@@ -29,7 +30,7 @@ module SkillBench
       # @param task [String] The task description.
       # @param criteria [SkillBench::Criteria] The eval criteria.
       # @param skill_context [String, nil] The skill context XML (nil for baseline runs).
-      # @param agent_output [String] The agent output.
+      # @param agent_output [String, Hash] The agent output.
       def initialize(task:, criteria:, skill_context:, agent_output:)
         @task = task
         @criteria = criteria
@@ -115,6 +116,8 @@ module SkillBench
       end
 
       def agent_output_section
+        return EvidenceSections.format(agent_output) { |label, content| fence(label, content) } if agent_output.is_a?(Hash)
+
         "## Agent Output\n\n#{fence('AGENT_OUTPUT', agent_output)}"
       end
 
