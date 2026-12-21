@@ -47,29 +47,30 @@ module SkillBench
       # @return [Object] The parsed JSON
       # @raise [JSON::ParserError] if the reply does not end with valid JSON
       def self.parse_final_json(reply)
-        text = strip_closing_markers(reply.strip).delete_suffix('```').rstrip
+        text = reply.strip
+        json_end = text.rindex('}').to_i
         text.enum_for(:scan, '{').each do
-          return JSON.parse(text[Regexp.last_match.begin(0)..])
+          json_start = Regexp.last_match.begin(0)
+          data = JSON.parse(text[json_start..json_end])
+          return data if only_markers?(text[(json_end + 1)..], text[0...json_start])
         rescue JSON::ParserError
           next
         end
-        JSON.parse(text)
+        JSON.parse(text.delete_suffix('```').rstrip)
       end
 
-      # Drops what follows the last `}` when it is only code fences or `<<...>>` markers.
+      # Checks that the text after the JSON is only code fences or `<<...>>` markers.
       #
-      # @param text [String] The model's reply text
-      # @return [String] The text up to its last `}`, or unchanged when other text follows
-      def self.strip_closing_markers(text)
-        json_end = text.rindex('}')
-        return text unless json_end
-
-        label = text[/<<(\w+)/, 1]
+      # @param tail [String] The text after the JSON
+      # @param lead [String] The text before the JSON; a `<<LABEL` that ends it allows a bare `LABEL` in the tail
+      # @return [Boolean] True if nothing else follows the JSON
+      def self.only_markers?(tail, lead)
+        label = lead[/<<(\w++)[ \w-]*+(?:>>)?+\s*+(?:```\w*+)?+\s*+\z/, 1]
         marker = %r{```|<</?\w[\w -]*>>|>>}
         marker = /#{marker}|\b(?:END_)?#{label}\b/ if label
-        text[(json_end + 1)..].gsub(marker, '').strip.empty? ? text[0..json_end] : text
+        tail.gsub(marker, '').strip.empty?
       end
-      private_class_method :strip_closing_markers
+      private_class_method :only_markers?
 
       # Checks if a message is valid (has content or tool calls).
       #

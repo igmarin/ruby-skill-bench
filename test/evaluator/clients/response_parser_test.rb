@@ -150,6 +150,15 @@ module SkillBench
         end
       end
 
+      def test_parse_final_json_takes_the_closing_label_only_from_the_opener_before_the_json
+        ["{\"a\":\"saw <<JSON here\"}\nJSON", "{\"a\":\"<<JSON {\"}\nJSON",
+         "The agent wrote <<JSON first.\n{\"a\":1}\nJSON"].each do |reply|
+          assert_raises(JSON::ParserError, reply) { ResponseParser.parse_final_json(reply) }
+        end
+
+        assert_equal({ 'a' => 1 }, ResponseParser.parse_final_json("Saw <<TASK x>>.\n<<JSON\n{\"a\":1}\nJSON"))
+      end
+
       def test_parse_final_json_rejects_json_that_does_not_end_the_reply
         json = '{"a":1}'
 
