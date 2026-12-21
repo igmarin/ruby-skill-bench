@@ -31,9 +31,10 @@ module SkillBench
       # @param evaluation [SkillBench::Models::Eval] The eval being run
       # @param skills [Array<SkillBench::Models::Skill>] Resolved skills
       # @param skill_context [String] The combined skill context from SKILL.md files
+      # @param baseline_prompt [String] The prompt from {.build_baseline}, passed in so `source/` is read once
       # @return [String] The context system prompt
-      def self.build_context(evaluation, skills, skill_context)
-        new.build_context(evaluation, skills, skill_context)
+      def self.build_context(evaluation, skills, skill_context, baseline_prompt)
+        new.build_context(evaluation, skills, skill_context, baseline_prompt)
       end
 
       # Builds the baseline system prompt (no skill context).
@@ -55,9 +56,10 @@ module SkillBench
       # @param evaluation [SkillBench::Models::Eval] The eval being run
       # @param _skills [Array<SkillBench::Models::Skill>] Resolved skills (unused in current implementation)
       # @param skill_context [String] The combined skill context from SKILL.md files
+      # @param baseline_prompt [String] The prompt from {.build_baseline}, passed in so `source/` is read once
       # @return [String] The context system prompt
-      def build_context(evaluation, _skills, skill_context)
-        build_baseline(evaluation) +
+      def build_context(evaluation, _skills, skill_context, baseline_prompt)
+        baseline_prompt +
           section('## Skill Instructions', skill_context) +
           section('### Skill Files', inline_files(inferred_skill_path(evaluation)))
       end

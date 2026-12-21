@@ -260,7 +260,7 @@ module SkillBench
         FileUtils.mkdir_p(source_dir)
         File.write(File.join(source_dir, 'app.rb'), '# frozen_string_literal: true')
 
-        SkillBench::Execution::ContextHydrator.expects(:call).twice.with do |args|
+        SkillBench::Execution::ContextHydrator.expects(:call).once.with do |args|
           args[:source_path] == 'evals/test-eval/source' && args[:base_path].is_a?(Pathname)
         end.returns({
                       success: true,
@@ -299,6 +299,27 @@ module SkillBench
         baseline, context = Array.new(prompts.size) { prompts.pop }.sort_by(&:length)
 
         assert_includes baseline, 'SOURCE_SENTINEL'
+        assert_equal "#{baseline}\n## Skill Instructions\nTest skill\n", context
+      end
+
+      def test_agents_share_one_read_of_the_source_files
+        write_mock_config
+        File.write(File.join(@eval_dir, 'metadata.json'), { 'context_mode' => 'skill_bundle_xml' }.to_json)
+        FileUtils.mkdir_p(File.join(@eval_dir, 'source'))
+
+        # A second read would see different files.
+        SkillBench::Execution::ContextHydrator.stubs(:call).returns(
+          { success: true, response: { context: 'FIRST_READ' } },
+          { success: true, response: { context: 'SECOND_READ' } }
+        )
+        prompts = Queue.new
+        AgentSpawnerService.stubs(:call).with { |_evaluation, prompt, *| prompts << prompt }
+                           .returns({ result: 'mock result', status: :error })
+
+        RunnerService.call(eval_name: 'test-eval', skill_names: ['test-skill'])
+        baseline, context = Array.new(prompts.size) { prompts.pop }.sort_by(&:length)
+
+        assert_includes baseline, 'FIRST_READ'
         assert_equal "#{baseline}\n## Skill Instructions\nTest skill\n", context
       end
 

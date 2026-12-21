@@ -26,7 +26,7 @@ module SkillBench
 
       def test_context_prompt_is_the_baseline_prompt_plus_the_skill_section
         baseline = PromptBuilderService.build_baseline(@evaluation)
-        context = PromptBuilderService.build_context(@evaluation, @skills, 'Skill instructions here')
+        context = PromptBuilderService.build_context(@evaluation, @skills, 'Skill instructions here', baseline)
 
         assert_only_skill_section_added(baseline, context, 'Skill instructions here')
       end
@@ -37,7 +37,7 @@ module SkillBench
           File.write(File.join(evaluation.path, 'source', 'app.rb'), 'SOURCE_SENTINEL')
 
           baseline = PromptBuilderService.build_baseline(evaluation)
-          context = PromptBuilderService.build_context(evaluation, @skills, 'Skill instructions')
+          context = PromptBuilderService.build_context(evaluation, @skills, 'Skill instructions', baseline)
 
           assert_includes baseline, 'SOURCE_SENTINEL'
           assert_only_skill_section_added(baseline, context, 'Skill instructions')
@@ -50,7 +50,7 @@ module SkillBench
           File.write('skills/test-skill/helper.rb', 'SKILL_SENTINEL')
 
           baseline = PromptBuilderService.build_baseline(evaluation)
-          context = PromptBuilderService.build_context(evaluation, @skills, 'Skill instructions')
+          context = PromptBuilderService.build_context(evaluation, @skills, 'Skill instructions', baseline)
 
           refute_includes baseline, 'SKILL_SENTINEL'
           assert_includes context, 'SKILL_SENTINEL'
@@ -76,7 +76,8 @@ module SkillBench
           response: { context: '<agent_context>code</agent_context>' }
         )
 
-        result = PromptBuilderService.build_context(@evaluation, @skills, skill_context)
+        baseline = PromptBuilderService.build_baseline(@evaluation)
+        result = PromptBuilderService.build_context(@evaluation, @skills, skill_context, baseline)
 
         assert_includes result, 'Skill Instructions'
         assert_includes result, skill_context
@@ -96,9 +97,10 @@ module SkillBench
 
         SkillBench::Execution::ContextHydrator.stubs(:call).never
 
-        result = PromptBuilderService.build_context(@evaluation, @skills, skill_context)
+        baseline = PromptBuilderService.build_baseline(@evaluation)
+        result = PromptBuilderService.build_context(@evaluation, @skills, skill_context, baseline)
 
-        assert_only_skill_section_added(PromptBuilderService.build_baseline(@evaluation), result, skill_context)
+        assert_only_skill_section_added(baseline, result, skill_context)
       end
 
       def test_build_context_falls_back_when_hydrator_fails
@@ -117,9 +119,10 @@ module SkillBench
           response: { context: '' }
         )
 
-        result = PromptBuilderService.build_context(@evaluation, @skills, skill_context)
+        baseline = PromptBuilderService.build_baseline(@evaluation)
+        result = PromptBuilderService.build_context(@evaluation, @skills, skill_context, baseline)
 
-        assert_only_skill_section_added(PromptBuilderService.build_baseline(@evaluation), result, skill_context)
+        assert_only_skill_section_added(baseline, result, skill_context)
 
         FileUtils.rm_rf(source_dir)
       end

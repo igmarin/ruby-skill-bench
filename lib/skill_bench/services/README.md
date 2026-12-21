@@ -220,7 +220,7 @@ Builds system prompts for baseline and context agent runs.
 
 ```ruby
 baseline_prompt = PromptBuilderService.build_baseline(evaluation)
-context_prompt = PromptBuilderService.build_context(evaluation, skills, skill_context)
+context_prompt = PromptBuilderService.build_context(evaluation, skills, skill_context, baseline_prompt)
 ```
 
 ### AgentSpawnerService
