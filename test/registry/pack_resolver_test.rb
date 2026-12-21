@@ -140,6 +140,31 @@ module SkillBench
       assert_equal File.join(write_yard_docs_dir), result
     end
 
+    def test_resolves_renamed_skill_in_other_pack_via_new_name
+      core_repo, model_domain_dir = write_core_pack('model-domain')
+      write_rails_tile('define-domain-language' => { 'moved_to' => 'igmarin/ruby-core-skills', 'new_name' => 'model-domain' })
+
+      result = two_pack_resolver(core_repo).resolve_skill('rails', 'define-domain-language')
+
+      assert_equal model_domain_dir, result
+    end
+
+    def test_resolves_renamed_skill_in_same_pack
+      write_rails_tile('old-review' => { 'moved_to' => 'igmarin/rails-agent-skills', 'new_name' => 'code-review' })
+
+      result = two_pack_resolver(nil).resolve_skill('rails', 'old-review')
+
+      assert_equal @code_review_dir, result
+    end
+
+    def test_returns_nil_for_skill_removed_without_replacement
+      write_rails_tile('implement-graphql' => { 'moved_to' => nil, 'message' => 'Removed.' })
+
+      result = two_pack_resolver(nil).resolve_skill('rails', 'implement-graphql')
+
+      assert_nil result
+    end
+
     def test_resolves_depends_on_skill
       core_repo = File.join(@tmpdir, 'ruby-core-skills')
       core_skills_dir = File.join(core_repo, 'skills')
@@ -188,6 +213,39 @@ module SkillBench
     end
 
     private
+
+    # Writes a ruby-core-skills pack holding one skill; returns [repo, skill_dir].
+    def write_core_pack(skill_name)
+      core_repo = File.join(@tmpdir, 'ruby-core-skills')
+      skill_dir = File.join(core_repo, 'skills', skill_name)
+      FileUtils.mkdir_p(skill_dir)
+      File.write(File.join(skill_dir, 'SKILL.md'), "# #{skill_name}")
+      File.write(File.join(core_repo, 'tile.json'),
+                 JSON.generate('skills' => { skill_name => { 'path' => "skills/#{skill_name}/SKILL.md" } }))
+      [core_repo, skill_dir]
+    end
+
+    # Writes the rails tile with the given deprecated_skills and the code-review skill from setup.
+    def write_rails_tile(deprecated)
+      skills = { 'code-review' => { 'path' => 'skills/code-quality/code-review' } }
+      File.write(File.join(@rails_repo, 'tile.json'),
+                 JSON.generate('skills' => skills, 'deprecated_skills' => deprecated))
+    end
+
+    # Builds a resolver over core + rails packs, with sources mapped to temp repos.
+    def two_pack_resolver(core_repo)
+      manifest = {
+        'packs' => {
+          'core' => { 'source' => 'igmarin/ruby-core-skills', 'tile' => 'tile.json' },
+          'rails' => { 'source' => 'igmarin/rails-agent-skills', 'tile' => 'tile.json' }
+        }
+      }
+      File.write(@registry_path, JSON.generate(manifest))
+      resolver = Registry::PackResolver.new(@registry_path)
+      repos = { 'igmarin/ruby-core-skills' => core_repo, 'igmarin/rails-agent-skills' => @rails_repo }
+      resolver.define_singleton_method(:resolve_source) { |source| repos[source] }
+      resolver
+    end
 
     def stub_resolve_source(resolver, repo_path)
       resolver.instance_variable_set(:@repo_path_override, repo_path)

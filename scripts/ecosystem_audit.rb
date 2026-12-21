@@ -63,12 +63,15 @@ repos.each do |pack_name, repo_info|
   tile = repo_info[:tile]
   deprecated = tile['deprecated_skills'] || {}
   deprecated.each do |skill_name, info|
-    moved_to = info['moved_to']
-    unless moved_to
+    unless info.key?('moved_to')
       puts "FAIL: Deprecated skill '#{skill_name}' in '#{pack_name}' is missing 'moved_to' key"
       all_passed = false
       next
     end
+
+    moved_to = info['moved_to']
+    # A null moved_to means the skill was removed with no replacement.
+    next unless moved_to
 
     target_repo_info = repos.values.find { |r| r[:name] == moved_to || r[:name].split('/').last == moved_to.split('/').last }
     if target_repo_info.nil?

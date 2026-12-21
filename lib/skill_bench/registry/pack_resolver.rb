@@ -17,12 +17,14 @@ module SkillBench
       #
       # @param pack_name [String] Pack name (e.g. "rails", "core", "hanami")
       # @param skill_name [String] Skill name (e.g. "code-review")
+      # @param visited [Array<String>] "pack/skill" pairs already tried; stops redirect and depends_on cycles
+      #   while still allowing a rename inside the same pack
       # @return [String, nil] Absolute path to the skill directory, or nil
-      # @param [Array<Object>] visited
       def resolve_skill(pack_name, skill_name, visited = [])
-        return nil if visited.include?(pack_name)
+        key = "#{pack_name}/#{skill_name}"
+        return nil if visited.include?(key)
 
-        visited += [pack_name]
+        visited += [key]
 
         pack = @manifest.dig('packs', pack_name)
         return nil unless pack
@@ -73,13 +75,14 @@ module SkillBench
         dep_entry = tile.dig('deprecated_skills', skill_name)
         return nil unless dep_entry
 
+        # moved_to is the replacement pack's source; nil means removed with no replacement.
         moved_to = dep_entry['moved_to']
         return nil unless moved_to
 
         target_pack = find_pack_by_source(moved_to)
         return nil unless target_pack
 
-        resolve_skill(target_pack, skill_name, visited)
+        resolve_skill(target_pack, dep_entry['new_name'] || skill_name, visited)
       end
 
       def resolve_dependencies(pack, skill_name, visited)
