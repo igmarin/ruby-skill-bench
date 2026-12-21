@@ -755,7 +755,7 @@ These 5 dimensions are **mandatory** in every `criteria.json`. You can add custo
 | `context` | string | Yes | Human-readable description of what this eval measures. Shown in the judge prompt. |
 | `dimensions` | array | Yes | List of dimension objects. **Must include all 5 canonical dimensions.** Each needs `name` and `max_score`. `max_score` values must sum to exactly 100. |
 | `pass_threshold` | integer | No | Minimum total **context** score (0-100) to pass. Default: 70. |
-| `minimum_delta` | integer | No | Minimum total improvement (context - baseline) required to pass. Default: 10. |
+| `minimum_delta` | integer | No | Minimum total improvement (context - baseline) required to pass. Default: 10. Use a negative value for should-not-trigger evals (see rule 5). |
 
 **Rules:**
 
@@ -765,6 +765,7 @@ These 5 dimensions are **mandatory** in every `criteria.json`. You can add custo
 4. **Pass/fail logic:** Both conditions must be true:
    - `context_total >= pass_threshold` (the agent with skill scored high enough)
    - `total_delta >= minimum_delta` (the skill made a meaningful difference)
+5. **Should-not-trigger evals:** When the right result is that the skill stays out of the way, set a negative `minimum_delta`. With `-10`, the context run must still reach `pass_threshold` and may score at most 10 points below the baseline, which absorbs judge noise.
 
 **Example with custom dimension descriptions:**
 

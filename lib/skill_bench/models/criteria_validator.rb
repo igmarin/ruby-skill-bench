@@ -97,9 +97,9 @@ module SkillBench
       end
 
       def validate_minimum_delta(value)
-        return { success: true, response: {} } if value.is_a?(Integer) && value >= 0
+        return { success: true, response: {} } if value.is_a?(Integer)
 
-        { success: false, response: { error: { message: 'Minimum delta must be non-negative integer' } } }
+        { success: false, response: { error: { message: 'Minimum delta must be an integer' } } }
       end
     end
   end
