@@ -103,16 +103,16 @@ module SkillBench
       end
       private_class_method :header_html
 
-      # Builds the token/cost summary line for the header.
+      # Builds the token/cost summary line for the header, noting cut-off runs.
       #
-      # @param result [Hash] Eval result envelope; reads :tokens and :cost.
+      # @param result [Hash] Eval result envelope; reads :tokens, :cost and :cut_off.
       # @return [String] An escaped "Tokens / Est. Cost" line.
       def self.usage_line(result)
         tokens = result[:tokens] || {}
         total = tokens[:total_tokens] || tokens['total_tokens'] || 0
         cost = result[:cost]
         cost_label = cost ? Kernel.format('$%.4f', cost) : '—'
-        "Tokens: #{escape(total)} | Est. Cost: #{escape(cost_label)}"
+        ["Tokens: #{total}", "Est. Cost: #{cost_label}", cut_off_note(result)].compact.map { |part| escape(part) }.join(' | ')
       end
       private_class_method :usage_line
 

@@ -50,6 +50,16 @@ module SkillBench
         assert_includes output, '<failure'
       end
 
+      def test_cut_off_run_is_noted_on_passing_and_failing_cases
+        [true, false].each do |verdict|
+          result = { success: true, eval_name: 'cut', cut_off: ['context'], response: { report: build_delta_report(verdict: verdict) } }
+          output = JUnitFormatter.format(result)
+
+          assert_includes output, '<system-out>Cut off at the step limit (max_iterations): context</system-out>'
+          assert_equal !verdict, output.include?('<failure')
+        end
+      end
+
       def test_format_escapes_html_in_eval_name
         result = { eval_name: 'test<eval>&name', pass: true }
         output = JUnitFormatter.format(result)

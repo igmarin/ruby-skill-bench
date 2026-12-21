@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative 'formatting_helpers'
+
 module SkillBench
   module Services
     # Prints a formatted comparison report for two evaluation results.
@@ -31,6 +33,8 @@ module SkillBench
       # @return [nil]
       def call
         puts "\n=== Comparison Report ==="
+        print_cut_off_note(@label_a, @result_a)
+        print_cut_off_note(@label_b, @result_b)
         puts "| Dimension | #{@label_a} | #{@label_b} | Delta |"
         puts '|-----------|----------|----------|-------|'
 
@@ -44,6 +48,15 @@ module SkillBench
       end
 
       private
+
+      # Prints which runs of a variant hit the step limit, if any.
+      #
+      # @param label [String] Variant label
+      # @param result [Hash] Evaluation result
+      def print_cut_off_note(label, result)
+        note = FormattingHelpers.cut_off_note(result)
+        puts "#{label}: #{note}" if note
+      end
 
       # Prints dimension score comparison.
       #

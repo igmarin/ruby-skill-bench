@@ -55,6 +55,16 @@ module SkillBench
         assert_equal 0, parsed['tokens']
       end
 
+      def test_lists_evals_with_a_cut_off_run
+        aggregate = sample_aggregate
+
+        assert_equal [], JSON.parse(SummaryFormatter.format(aggregate))['cut_off']
+
+        aggregate[:results][1][:cut_off] = ['baseline']
+
+        assert_equal ['evals/eval-b'], JSON.parse(SummaryFormatter.format(aggregate))['cut_off']
+      end
+
       def test_output_is_pretty_printed
         output = SummaryFormatter.format(sample_aggregate)
 

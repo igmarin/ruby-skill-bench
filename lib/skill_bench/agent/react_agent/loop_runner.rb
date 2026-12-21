@@ -12,7 +12,8 @@ module SkillBench
         # @param initial_prompt [String] The user task the agent must complete.
         # @param max_iterations [Integer] The maximum allowed steps before aborting.
         # @param config [Hash] The configuration for the Step execution.
-        # @return [Hash] A result hash indicating success or failure.
+        # @return [Hash] A result hash indicating success or failure. A run that hits the
+        #   step limit fails with `cut_off: true` and its last message as :content.
         def self.call(initial_prompt, max_iterations, config)
           messages = [{ role: 'user', content: initial_prompt }]
           iterations_log = []
@@ -35,11 +36,7 @@ module SkillBench
             messages = step_result[:messages]
           end
 
-          finalize(
-            { success: false, response: { error: { message: Agent::ReactAgent::MAX_ITERATIONS_REACHED } } },
-            iterations_log,
-            total_usage
-          )
+          finalize(cut_off_result(iterations_log), iterations_log, total_usage)
         rescue StandardError => e
           SkillBench::ErrorLogger.log_error(e, 'ReactAgent Error')
           finalize(
@@ -47,6 +44,16 @@ module SkillBench
             iterations_log,
             total_usage
           )
+        end
+
+        # Builds the result of a run that hit the step limit.
+        #
+        # @param iterations_log [Array<Hash>] Collected iteration metadata.
+        # @return [Hash] A failed result carrying the agent's last message.
+        def self.cut_off_result(iterations_log)
+          last_message = iterations_log.map { |iteration| iteration[:thought] }.reverse.find { |thought| !thought.strip.empty? }
+          error = { message: Agent::ReactAgent::MAX_ITERATIONS_REACHED }
+          { success: false, response: { error: error, cut_off: true, content: last_message.to_s } }
         end
 
         # Attaches the step number to an iteration hash.
