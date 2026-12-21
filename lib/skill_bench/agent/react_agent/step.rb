@@ -2,6 +2,7 @@
 
 require_relative '../../client'
 require_relative 'tool_executor'
+require_relative 'tool_log'
 
 module SkillBench
   module Agent
@@ -54,7 +55,10 @@ module SkillBench
             continue: true,
             messages: messages,
             usage: usage,
-            iteration: build_iteration(thought: thought, tools_used: tools_used, observation_summary: observation_summary)
+            iteration: build_iteration(
+              thought: thought, tools_used: tools_used, observation_summary: observation_summary,
+              tool_log: ToolLog.call(tool_calls_array, Array(tool_results))
+            )
           }
         end
 
@@ -112,12 +116,14 @@ module SkillBench
         # @param thought [String] The agent's reasoning for this step.
         # @param tools_used [Array<String>] Names of tools invoked.
         # @param observation_summary [String] Summary of tool results.
+        # @param tool_log [Array<Hash>] One {ToolLog} entry per tool call.
         # @return [Hash] Iteration metadata.
-        def self.build_iteration(thought:, tools_used:, observation_summary:)
+        def self.build_iteration(thought:, tools_used:, observation_summary:, tool_log: [])
           {
             thought: thought,
             tools_used: tools_used,
-            observation_summary: observation_summary
+            observation_summary: observation_summary,
+            tool_log: tool_log
           }
         end
       end

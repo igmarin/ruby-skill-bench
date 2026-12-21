@@ -104,7 +104,7 @@ Owns the Thought → Tool → Observation loop, capped at `max_iterations` (defa
 
 ### `Evaluation::Runner`
 
-Owns blind judging and the call to `DeltaReport`. Two judge HTTP calls, concurrent, order preserved. Does not own agent execution.
+Owns blind judging and the call to `DeltaReport`. Two judge HTTP calls, concurrent, order preserved. Each prompt has separate fenced sections for the final message, the diff, files left under `.git`, and the tool log (`Judge::EvidenceSections`). `Services::SkillBlinder` keeps skill names and skill file paths out of the log and the `.git` paths. Does not own agent execution.
 
 ### `DeltaReport`
 
@@ -120,7 +120,7 @@ Owns the hierarchy Defaults → home JSON → local JSON → ENV. `EnvOverrides`
 
 ### `SkillBench::OutputFormatter`
 
-Owns user-facing result text. Delegates to `JsonFormatter`, `JUnitFormatter`, `HtmlFormatter`, `DeltaTableFormatter`, `IterationFormatter`, `FeedbackGenerator`. Distinct from `Services::OutputFormatter`, which stringifies agent output for the judge.
+Owns user-facing result text. Delegates to `JsonFormatter`, `JUnitFormatter`, `HtmlFormatter`, `DeltaTableFormatter`, `IterationFormatter`, `FeedbackGenerator`. Distinct from `Services::OutputFormatter`, which prepares a run's evidence for the judge.
 
 ### `ErrorLogger`
 

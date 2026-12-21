@@ -13,6 +13,7 @@ require_relative 'error_response_builder'
 require_relative 'trend_recorder_service'
 require_relative 'cost_calculator'
 require_relative 'output_formatter'
+require_relative 'skill_blinder'
 
 module SkillBench
   module Services
@@ -20,7 +21,7 @@ module SkillBench
     # Coordinates multiple services to resolve entities, spawn agents, and evaluate results.
     class RunnerService
       # Context for evaluation and trend recording
-      EvaluationContext = Struct.new(:evaluation, :skill_context, :baseline_output, :context_output, :provider, :config, keyword_init: true)
+      EvaluationContext = Struct.new(:evaluation, :skills, :skill_context, :baseline_output, :context_output, :provider, :config, keyword_init: true)
       # Runs an eval with the given parameters.
       #
       # @param eval_name [String] Name or path of the eval to run
@@ -72,6 +73,7 @@ module SkillBench
 
         context = EvaluationContext.new(
           evaluation: evaluation,
+          skills: skills,
           skill_context: skill_context,
           baseline_output: baseline_output,
           context_output: context_output,
@@ -141,13 +143,14 @@ module SkillBench
 
         criteria = evaluation.criteria
         judge_params = JudgeParamsBuilder.call(provider, config)
+        blinder = SkillBlinder.new(skills: context.skills, task: evaluation.task)
 
         result = Evaluation::Runner.call(
           task: evaluation.task,
           criteria: criteria,
           skill_context: context.skill_context,
-          baseline_output: OutputFormatter.call(context.baseline_output),
-          context_output: OutputFormatter.call(context.context_output),
+          baseline_output: OutputFormatter.call(context.baseline_output, blinder),
+          context_output: OutputFormatter.call(context.context_output, blinder),
           judge_params: judge_params
         )
 

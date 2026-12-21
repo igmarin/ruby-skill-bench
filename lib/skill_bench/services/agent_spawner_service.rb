@@ -16,7 +16,7 @@ module SkillBench
       # @param system_prompt [String] The system prompt for the agent
       # @param provider [Object] The resolved provider
       # @param config [Hash, nil] Provider config
-      # @return [Hash] Agent response with result, status, runtime, usage, raw_response, iterations
+      # @return [Hash] Agent response with result, evidence, status, runtime, usage, raw_response, iterations
       def self.call(evaluation, system_prompt, provider, config)
         new(evaluation, system_prompt, provider, config).call
       end
@@ -34,7 +34,7 @@ module SkillBench
 
       # Spawns the LLM agent with the given system prompt.
       #
-      # @return [Hash] Agent response with result, status, runtime, usage, raw_response, iterations
+      # @return [Hash] Agent response with result, evidence, status, runtime, usage, raw_response, iterations
       def call
         return { result: 'mock result', status: :success, iterations: [], usage: EMPTY_USAGE } if @provider.name == 'mock'
 
@@ -50,7 +50,7 @@ module SkillBench
       #
       # @param client_params [Hash] Client parameters for the agent
       # @param max_iterations [Integer] Maximum iterations for the agent
-      # @return [Hash] Agent response with result, status, runtime, usage, raw_response, iterations
+      # @return [Hash] Agent response with result, evidence, status, runtime, usage, raw_response, iterations
       def run_agent(client_params, max_iterations)
         Execution::Sandbox.run(@evaluation.path) do |sandbox|
           agent_result = Agent::ReactAgent.call(
@@ -71,6 +71,11 @@ module SkillBench
 
           {
             result: output,
+            evidence: {
+              final_message: final_answer,
+              diff: diff == Execution::Sandbox::NO_CHANGES ? '' : diff,
+              git_files: sandbox.agent_git_files
+            },
             status: run_status(agent_result),
             runtime: @provider.runtime,
             usage: usage,
