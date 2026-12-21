@@ -70,6 +70,22 @@ class SandboxTest < Minitest::Test
     end
   end
 
+  # Symlinks are copied by content, so a link to a hidden file must be skipped too.
+  def test_run_does_not_copy_rubric_through_symlinks
+    stub_docker
+    rubric = File.join(@source_dir, 'criteria.json')
+    File.write(rubric, 'secret rubric')
+    FileUtils.mkdir_p(File.join(@source_dir, 'fixtures'))
+    File.symlink(rubric, File.join(@source_dir, 'notes'))
+    File.symlink('../criteria.json', File.join(@source_dir, 'fixtures', 'criteria.json'))
+
+    SkillBench::Execution::Sandbox.run(@source_dir) do |sandbox|
+      files = Dir.glob('**/*', base: sandbox.path).select { |file| File.file?(File.join(sandbox.path, file)) }
+
+      assert_equal %w[test_file.txt], files
+    end
+  end
+
   # Fix (b): every git invocation carries the hardening flags that disable
   # in-repo/user attribute, hook, and fsmonitor drivers (DRY: one constant).
   def test_git_command_centralizes_hardening_flags

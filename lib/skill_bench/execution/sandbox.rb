@@ -160,8 +160,8 @@ module SkillBench
       # Recursively copies entries from +src_dir+ into +dst_dir+. Any entry
       # named `.git` is skipped so a pre-existing repository (config diff/filter
       # drivers, hooks) from untrusted source never reaches host git operations.
-      # {HIDDEN_ROOT_FILES} are skipped at the source root only; the same names in
-      # subfolders are fixtures and are copied.
+      # {HIDDEN_ROOT_FILES} are skipped at the source root only, as are symlinks to
+      # them; the same names in subfolders are fixtures and are copied.
       #
       # @param src_dir [String] The directory whose entries are copied.
       # @param dst_dir [String] The destination directory.
@@ -179,6 +179,7 @@ module SkillBench
           if File.symlink?(src)
             real = File.realpath(src)
             raise "Symlink #{entry} points outside source directory" unless real.start_with?("#{source_real}/")
+            next if HIDDEN_ROOT_FILES.any? { |name| real == File.join(source_real, name) }
 
             copy_item(real, dst, source_real)
           elsif File.directory?(src)
