@@ -91,11 +91,12 @@ module SkillBench
         ready = Queue.new
         repeated = Queue.new
         stored = 'reply'
+        fresh = 'asked again'
         other_eval = Thread.new do
           ResponseCache.fetch('other-eval') { stored }
           ready << true
           repeated.pop
-          ResponseCache.fetch('other-eval') { 'asked again' }
+          ResponseCache.fetch('other-eval') { fresh }
         end
         ready.pop
         run_eval([60, 80], [50, 85])
