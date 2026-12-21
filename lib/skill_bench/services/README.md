@@ -212,14 +212,14 @@ Builds system prompts for baseline and context agent runs.
 
 **Responsibilities:**
 
-- Build baseline system prompt without skill context
-- Build context-aware system prompt with skill context
-- Handle skill_bundle_xml mode with source code hydration
+- Build the baseline system prompt: shared role and tool instructions, no skill context
+- Build the context system prompt: the baseline prompt plus a skill section, with no other difference
+- In `skill_bundle_xml` mode, inline the eval's `source/` files in both prompts. Without a `source/` directory, inline the inferred skill directory in the context prompt only
 
 **Usage:**
 
 ```ruby
-baseline_prompt = PromptBuilderService.build_baseline
+baseline_prompt = PromptBuilderService.build_baseline(evaluation)
 context_prompt = PromptBuilderService.build_context(evaluation, skills, skill_context)
 ```
 

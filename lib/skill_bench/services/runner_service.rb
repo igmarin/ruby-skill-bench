@@ -102,7 +102,7 @@ module SkillBench
       end
 
       def run_baseline_agent(evaluation, provider, config)
-        baseline_prompt = PromptBuilderService.build_baseline
+        baseline_prompt = PromptBuilderService.build_baseline(evaluation)
         AgentSpawnerService.call(evaluation, baseline_prompt, provider, config)
       end
 
