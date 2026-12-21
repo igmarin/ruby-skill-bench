@@ -67,6 +67,27 @@ module SkillBench
       end
     end
 
+    def test_skips_a_file_that_vanishes_while_listing
+      in_sandbox do |sandbox, git_dir|
+        write(git_dir, 'draft.md', 'draft')
+        Find.stubs(:find).returns([File.join(git_dir, 'index.lock.tmp'), File.join(git_dir, 'draft.md')])
+
+        assert_equal [{ path: 'draft.md', content: 'draft' }], sandbox.agent_git_files[:files]
+      end
+    end
+
+    def test_stops_the_container_before_reading_files_its_processes_could_swap
+      in_sandbox do |sandbox, git_dir|
+        write(git_dir, 'draft.md', 'draft')
+        sandbox.instance_variable_set(:@container_id, 'abc')
+        events = sequence('events')
+        sandbox.expects(:system).with('docker', 'stop', 'abc', out: File::NULL, err: File::NULL).once.in_sequence(events)
+        Find.expects(:find).once.in_sequence(events).returns([])
+
+        sandbox.agent_git_files
+      end
+    end
+
     private
 
     def in_sandbox

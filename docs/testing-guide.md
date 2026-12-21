@@ -163,7 +163,7 @@ Dimensions:
 [The agent's last reply]
 
 ## Code Changes (git diff)
-[Diff of the working tree]
+[Uncommitted changes in the working tree]
 
 ## Files Written Under .git
 [Path and content of files the agent left under .git, such as drafts. Git's own files are left out.

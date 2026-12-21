@@ -36,7 +36,7 @@ module SkillBench
         def self.call(tool_calls, tool_results)
           tool_calls.zip(tool_results).map do |tool_call, tool_result|
             name = tool_call.dig('function', 'name')
-            content = (tool_result || {}).values_at(:content, 'content').compact.first.to_s
+            content = (tool_result || {}).values_at(:content, 'content').compact.first.to_s.scrub
             check = STATUS_CHECKS[name]
             {
               tool: check ? name : 'unknown tool',
