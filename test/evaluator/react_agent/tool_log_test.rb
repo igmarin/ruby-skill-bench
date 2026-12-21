@@ -45,6 +45,13 @@ module SkillBench
       assert(log.all? { |entry| entry[:argument] == '' })
     end
 
+    def test_tolerates_binary_tool_output
+      statuses = build([['read_file', { path: 'a.png' }, "\xFF"], ['run_command', { command: 'cat a.png' }, "Exit Status: 0\nSTDOUT:\n\xFF"]])
+                 .map { |entry| entry[:status] }
+
+      assert_equal %w[success success], statuses
+    end
+
     private
 
     def build(rows)

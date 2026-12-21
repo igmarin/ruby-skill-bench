@@ -53,7 +53,17 @@ module SkillBench
       def list
         return [] if File.symlink?(@git_dir) || !File.directory?(@git_dir)
 
-        Find.find(@git_dir).select { |file| File.lstat(file).file? }.map { |file| file.delete_prefix("#{@git_dir}/").scrub }
+        Find.find(@git_dir).select { |file| regular?(file) }.map { |file| file.delete_prefix("#{@git_dir}/").scrub }
+      end
+
+      # Whether a path is a regular file and not a symlink.
+      #
+      # @param file [String] The path.
+      # @return [Boolean] false also for a file that vanished, as git's lock files do.
+      def regular?(file)
+        File.lstat(file).file?
+      rescue SystemCallError
+        false
       end
 
       # Reads the start of a file as valid UTF-8.

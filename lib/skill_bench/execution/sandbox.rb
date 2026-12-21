@@ -126,9 +126,12 @@ module SkillBench
       end
 
       # Reads the files the agent left in the git directory, which the diff never shows.
+      # Stops the container first: a process left running in it could swap a listed
+      # file for a symlink to a host file.
       #
       # @return [Hash] See {GitDirFiles#call}.
       def agent_git_files
+        stop_container
         @git_dir_files.call
       end
 
@@ -283,6 +286,7 @@ module SkillBench
         # Stop and remove the container (it's --rm so stopping also removes it)
         # We don't fail-fast on stop to avoid swallowing the original error if this is in an ensure block
         system('docker', 'stop', @container_id, out: File::NULL, err: File::NULL)
+        @container_id = nil
       end
     end
   end
