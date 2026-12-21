@@ -505,6 +505,22 @@ module SkillBench
         end
       end
 
+      def test_editing_the_follow_ups_during_a_run_does_not_lose_the_run
+        write_openai_config
+        stub_trend_tracker
+        stub_judges
+        file = File.join(@eval_dir, 'follow_ups.json')
+        File.write(file, '["Are you sure?"]')
+        started = Queue.new
+        stub_client do |_, messages|
+          started << true if messages.size == 1
+          File.write(file, '["half-written') if started.size == 2
+          final_reply('Done')
+        end
+
+        assert RunnerService.call(eval_name: 'test-eval', skill_names: ['test-skill'])[:success]
+      end
+
       def test_without_follow_ups_the_judge_sees_only_the_final_message
         write_openai_config
         stub_trend_tracker
