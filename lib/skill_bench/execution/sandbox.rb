@@ -34,6 +34,10 @@ module SkillBench
         '-c', 'core.symlinks=false'
       ].freeze
 
+      # Scoring files at the source root. They stay out of the sandbox so an
+      # agent cannot read the rubric it is judged against.
+      HIDDEN_ROOT_FILES = %w[criteria.json metadata.json].freeze
+
       # Builds a hardened `git` argv: the binary, the hardening flags, then the
       # given subcommand and arguments. Single source of truth so every git
       # call in this file is invoked with the same protections.
@@ -156,6 +160,8 @@ module SkillBench
       # Recursively copies entries from +src_dir+ into +dst_dir+. Any entry
       # named `.git` is skipped so a pre-existing repository (config diff/filter
       # drivers, hooks) from untrusted source never reaches host git operations.
+      # {HIDDEN_ROOT_FILES} are skipped at the source root only; the same names in
+      # subfolders are fixtures and are copied.
       #
       # @param src_dir [String] The directory whose entries are copied.
       # @param dst_dir [String] The destination directory.
@@ -165,6 +171,7 @@ module SkillBench
         Dir.entries(src_dir).each do |entry|
           next if %w[. ..].include?(entry)
           next if entry == '.git'
+          next if src_dir == @source_dir && HIDDEN_ROOT_FILES.include?(entry)
 
           src = File.join(src_dir, entry)
           dst = File.join(dst_dir, entry)

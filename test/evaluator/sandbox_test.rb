@@ -52,6 +52,24 @@ class SandboxTest < Minitest::Test
     end
   end
 
+  # The agent must not be able to read the rubric it is scored against, while
+  # same-named files below the root are fixtures and stay available.
+  def test_run_hides_root_rubric_files_but_copies_fixtures
+    stub_docker
+    fixtures = File.join(@source_dir, 'fixtures')
+    FileUtils.mkdir_p(fixtures)
+    [@source_dir, fixtures].each do |dir|
+      %w[criteria.json metadata.json].each { |name| File.write(File.join(dir, name), '{}') }
+    end
+    File.write(File.join(@source_dir, 'task.md'), 'Do the task')
+
+    SkillBench::Execution::Sandbox.run(@source_dir) do |sandbox|
+      copied = Dir.glob('**/*', base: sandbox.path)
+
+      assert_equal %w[fixtures fixtures/criteria.json fixtures/metadata.json task.md test_file.txt], copied.sort
+    end
+  end
+
   # Fix (b): every git invocation carries the hardening flags that disable
   # in-repo/user attribute, hook, and fsmonitor drivers (DRY: one constant).
   def test_git_command_centralizes_hardening_flags
