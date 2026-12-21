@@ -171,15 +171,14 @@ module SkillBench
         Dir.entries(src_dir).each do |entry|
           next if %w[. ..].include?(entry)
           next if entry == '.git'
-          next if src_dir == @source_dir && HIDDEN_ROOT_FILES.include?(entry)
 
           src = File.join(src_dir, entry)
           dst = File.join(dst_dir, entry)
+          next if hidden_root_file?(src, source_real)
 
           if File.symlink?(src)
             real = File.realpath(src)
             raise "Symlink #{entry} points outside source directory" unless real.start_with?("#{source_real}/")
-            next if HIDDEN_ROOT_FILES.any? { |name| real == File.join(source_real, name) }
 
             copy_item(real, dst, source_real)
           elsif File.directory?(src)
@@ -187,6 +186,17 @@ module SkillBench
           else
             FileUtils.cp(src, dst)
           end
+        end
+      end
+
+      # Tells whether +path+ is one of the {HIDDEN_ROOT_FILES}, or a symlink to one.
+      #
+      # @param path [String] An entry inside the source directory.
+      # @param source_real [String] Real path of the source directory.
+      # @return [Boolean] true when the entry must stay out of the sandbox.
+      def hidden_root_file?(path, source_real)
+        HIDDEN_ROOT_FILES.any? do |name|
+          path == File.join(@source_dir, name) || File.realpath(path) == File.join(source_real, name)
         end
       end
 
