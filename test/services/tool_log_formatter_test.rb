@@ -70,6 +70,25 @@ module SkillBench
                      ToolLogFormatter.format(entries, blinder)
       end
 
+      def test_the_task_cannot_unblind_a_one_word_skill_name
+        blinder = SkillBlinder.new(skills: [Models::Skill.new(name: 'rspec', path: '/none/rspec')], task: 'Includes RSpec tests')
+        entries = [entry('read_file', 'skills/rspec/x.txt', 'error'), entry('write_file', '.git/rspec/plan.md')]
+
+        assert_equal "1. [error] read_file x.txt\n2. [success] write_file .git/plan.md", ToolLogFormatter.format(entries, blinder)
+      end
+
+      def test_hides_failed_commands_that_run_the_skills_scripts
+        FileUtils.mkpath(File.join(@skill.path, 'scripts'))
+        ['scripts/check.rb', 'service.rb'].each { |file| File.write(File.join(@skill.path, file), '') }
+        failed = ['bundle exec ruby scripts/check.rb', 'rspec app/service.rb'].map { |command| entry('run_command', command, 'error, exit 1') }
+
+        assert_equal '1. [error, exit 1] run_command rspec app/service.rb', format(failed)
+      end
+
+      def test_a_skill_directory_without_a_trailing_slash_leaves_no_trace
+        assert_equal '1. [success] run_command ls', format([entry('run_command', 'ls skills/careful-refactor')])
+      end
+
       private
 
       def format(entries)

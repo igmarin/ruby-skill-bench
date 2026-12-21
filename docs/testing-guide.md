@@ -185,7 +185,7 @@ The task and everything the agent produced sit inside fences that mark them as u
 
 The tool log lets you score process, for example "runs the spec before editing the class".
 
-**Important:** The judge is called **twice** per eval, once per run, and never sees both outputs in the same call. It is not given the skill, and nothing marks which run had it. In the tool log and the `.git` paths, skill names are removed and failed attempts to open the skill's own files are left out, unless `task.md` mentions the name. Do not write criteria that depend on a path containing the skill's name.
+**Important:** The judge is called **twice** per eval, once per run, and never sees both outputs in the same call. It is not given the skill, and nothing marks which run had it. In the tool log and the `.git` paths, skill names are removed and failed attempts to open the skill's own files are left out. A hyphenated or underscored name that `task.md` mentions stays, because both runs know it. Do not write criteria that depend on a path containing the skill's name.
 
 ---
 
