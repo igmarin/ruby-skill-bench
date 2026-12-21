@@ -73,7 +73,8 @@ module SkillBench
           evals_dir: options[:evals_dir] || Services::BatchRunnerService::DEFAULT_EVALS_DIR,
           skill_names: options[:skill_names],
           pack: options[:pack],
-          registry_manifest: options[:registry_manifest]
+          registry_manifest: options[:registry_manifest],
+          runs: options.fetch(:runs, 1)
         )
         BatchResultPrinter.call(aggregate, format: options[:format], summary: options[:summary])
       end
@@ -87,6 +88,11 @@ module SkillBench
           opts.on('--format FORMAT', 'Output format (human, json, junit, html)') { |v| options[:format] = v.to_sym }
           opts.on('--all', 'Run every eval under the default evals/ directory') { options[:all] = true }
           opts.on('--evals-dir DIR', 'Run every eval under DIR') { |v| options[:evals_dir] = v }
+          opts.on('--runs N', OptionParser::DecimalInteger, 'Run each eval N times and report mean, min and max (default: 1)') do |v|
+            raise OptionParser::InvalidArgument, 'must be at least 1' unless v.positive?
+
+            options[:runs] = v
+          end
           opts.on('--summary', 'Emit a JSON summary gate for a batch run') { options[:summary] = true }
           opts.on('--cache', 'Enable content-addressed response caching') { ENV['SKILL_BENCH_CACHE'] = '1' }
           opts.on('-h', '--help', 'Prints this help') do

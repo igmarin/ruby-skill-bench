@@ -55,7 +55,7 @@ module SkillBench
         Kernel.format('  %<label>-24s %<baseline>9s %<context>9s %<delta>7s',
                       label: 'TOTAL', baseline: "#{report.baseline_total}/100",
                       context: "#{report.context_total}/100",
-                      delta: delta_str(report.deltas.values.sum))
+                      delta: delta_str(total_delta(report)))
       end
 
       private_class_method def self.format_trend(trend)

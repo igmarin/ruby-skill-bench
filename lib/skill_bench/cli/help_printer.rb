@@ -27,6 +27,7 @@ module SkillBench
               --format   Output format: human, json, junit, html (default: human)
               --all      Run every eval under evals/ (batch mode)
               --evals-dir DIR  Run every eval under DIR (batch mode)
+              --runs N   Run each eval N times and report mean, min and max (default: 1)
               --summary  Emit a JSON summary gate for a batch run (batch mode)
               --cache    Enable content-addressed response caching
 

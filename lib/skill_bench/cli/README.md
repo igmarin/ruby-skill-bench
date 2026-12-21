@@ -56,7 +56,7 @@ graph TD
 
 - **`CLI`**: The top-level dispatcher. Receives raw `ARGV`, routes to subcommand handlers via `case/when`, and handles unknown subcommands.
 - **`InitCommand`**: Parses provider flags (`--openai`, `--gemini`, etc.) and `--force`. Delegates to `Commands::Init` to generate `skill-bench.json`.
-- **`RunCommand`**: Parses `--skill`, `--format`, `--pack`, `--all`, `--evals-dir`, `--summary`, and `--cache`. Delegates a single eval to `Commands::Run` or a directory to `BatchRunnerService`.
+- **`RunCommand`**: Parses `--skill`, `--format`, `--pack`, `--all`, `--evals-dir`, `--runs`, `--summary`, and `--cache`. Delegates a single eval to `Commands::Run` or a directory to `BatchRunnerService`.
 - **`CompareCommand`**: Runs the same eval against two skill variants (`--variant-a`, `--variant-b`).
 - **`ValidateCommand`**: Read-only pre-flight (`validate` / `doctor`): criteria JSON, config shape, provider key presence. No eval, no network.
 - **`SkillCommand` / `EvalCommand`**: Action dispatchers that route to `new` (and `eval generate`) with their own OptionParsers.

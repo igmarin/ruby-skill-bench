@@ -297,6 +297,8 @@ Returns a structured hash with:
   - `dimensions`: per dimension, the `baseline` and `context` objects with `score`, `max_score` and `reasoning`
 - `response.trend` (if history exists): `baseline_trend`, `context_trend`, `baseline_delta`, `context_delta`, `previous_run`
 
+With `--runs N`, the report holds the mean scores and `response.runs` adds `requested`, `completed`, `failures`, the `mean` / `min` / `max` of `baseline`, `context` and `delta`, and the full `results` of each run.
+
 Useful for CI/CD pipelines and automated reporting.
 
 ### JUnit XML Format

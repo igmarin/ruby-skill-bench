@@ -69,6 +69,13 @@ module SkillBench
       context_total
     end
 
+    # Returns the context total minus the baseline total.
+    #
+    # @return [Numeric]
+    def total_delta
+      context_total - baseline_total
+    end
+
     # Returns the scores, verdict, thresholds and judge reasoning as plain data.
     #
     # @return [Hash] JSON-safe representation of the report
@@ -133,10 +140,6 @@ module SkillBench
 
     def determine_verdict
       @verdict = context_total >= criteria.pass_threshold && total_delta >= criteria.minimum_delta
-    end
-
-    def total_delta
-      context_total - baseline_total
     end
   end
 end

@@ -27,6 +27,25 @@ result = RunnerService.call(
 # => { success: true, eval_name: 'test-eval', skill_name: 'test-skill', provider_name: 'mock', response: {...} }
 ```
 
+### RepeatRunnerService
+
+Runs one eval several times for `--runs N` and merges the results.
+
+**Responsibilities:**
+
+- Hand a single run to `RunnerService` untouched
+- Clear the response cache before every repeat
+- Average the reports with `MeanDeltaReport` and add the spread under `response[:runs]`
+- Sum tokens and cost over all runs, and list the failed ones
+- Record one trend entry with the mean
+
+**Usage:**
+
+```ruby
+result = RepeatRunnerService.call(runs: 3, eval_name: 'test-eval', skill_names: ['test-skill'])
+# => { success: true, ..., response: { report: <MeanDeltaReport>, runs: { completed: 3, delta: { mean: 20.0, min: 5, max: 35 }, ... } } }
+```
+
 ### CompareOptionParser
 
 Parses CLI options for the compare command.

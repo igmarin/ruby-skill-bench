@@ -34,7 +34,8 @@ module SkillBench
           total: summary[:total],
           tokens: total_tokens,
           cost: total_cost,
-          worst_delta: worst_delta
+          worst_delta: worst_delta,
+          **repeated_runs
         )
       end
 
@@ -83,7 +84,20 @@ module SkillBench
         report = result.dig(:response, :report)
         return nil unless report.respond_to?(:context_total) && report.respond_to?(:baseline_total)
 
-        { eval_name: result[:eval_name], delta: report.context_total - report.baseline_total }
+        mean_delta = result.dig(:response, :runs, :delta, :mean)
+        { eval_name: result[:eval_name], delta: mean_delta || (report.context_total - report.baseline_total) }
+      end
+
+      # Lists the spread and failures of every repeated eval.
+      #
+      # @return [Hash] {:runs} with one entry per repeated eval, or empty when
+      #   no eval was repeated.
+      def repeated_runs
+        entries = results.filter_map do |result|
+          runs = result.dig(:response, :runs)
+          { eval_name: result[:eval_name], **runs.except(:results) } if runs
+        end
+        entries.empty? ? {} : { runs: entries }
       end
     end
   end

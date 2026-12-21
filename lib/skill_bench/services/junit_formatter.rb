@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'cgi'
+require_relative 'run_spread_formatter'
 
 module SkillBench
   module Services
@@ -57,16 +58,41 @@ module SkillBench
       # @return [String] A <testcase> XML fragment.
       def self.testcase(result)
         name = CGI.escapeHTML(result[:eval_name].to_s)
-        return %(  <testcase name="#{name}" classname="#{CLASSNAME}"/>) if passing?(result)
+        children = [failure(result), runs_output(result)].compact
+        return %(  <testcase name="#{name}" classname="#{CLASSNAME}"/>) if children.empty?
 
-        score = CGI.escapeHTML(score_for(result).to_s)
         [
           %(  <testcase name="#{name}" classname="#{CLASSNAME}">),
-          %(    <failure message="Score: #{score}">Eval failed</failure>),
+          *children,
           '  </testcase>'
         ].join("\n")
       end
       private_class_method :testcase
+
+      # Renders the <failure> child of a failing result.
+      #
+      # @param result [Hash] A single-eval result envelope.
+      # @return [String, nil] A <failure> XML fragment, or nil when the eval passed.
+      def self.failure(result)
+        return if passing?(result)
+
+        %(    <failure message="Score: #{CGI.escapeHTML(score_for(result).to_s)}">Eval failed</failure>)
+      end
+      private_class_method :failure
+
+      # Renders the spread of a repeated eval as a <system-out> child.
+      #
+      # @param result [Hash] A single-eval result envelope.
+      # @return [String, nil] A <system-out> XML fragment, or nil for a single run.
+      def self.runs_output(result)
+        runs = result.dig(:response, :runs)
+        return unless runs
+
+        # Provider error text can hold control characters, which XML forbids.
+        text = RunSpreadFormatter.summary(runs).scrub.gsub(/[\x00-\x08\x0B\x0C\x0E-\x1F]/, '')
+        "    <system-out>#{CGI.escapeHTML(text)}</system-out>"
+      end
+      private_class_method :runs_output
 
       # Whether a result passed (DeltaReport verdict or legacy :pass).
       #
