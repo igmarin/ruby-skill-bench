@@ -8,11 +8,12 @@ module SkillBench
     # so names are removed without a trace. The same rules apply to both runs.
     class SkillBlinder
       # @param skills [Array<SkillBench::Models::Skill>] The skills under test.
-      # @param task [String] The task text. Names it mentions are known to both runs and stay.
+      # @param task [String] The task text. Hyphenated or underscored names it mentions are known to both runs and stay.
       def initialize(skills: [], task: '')
         @files = skills.flat_map { |skill| files_in(skill.path.to_s) }.uniq
         names = skills.flat_map { |skill| [skill.name, skill.path].map { |value| File.basename(value.to_s) } }.uniq
-        @names = names.reject { |name| name.empty? || task.downcase.include?(name.downcase) }
+        # A one-word name is often an ordinary word in the task, so its mention there exempts nothing.
+        @names = names.reject { |name| name.empty? || (compound?(name) && task.downcase.include?(name.downcase)) }
       end
 
       # Whether a tool-log entry is a failed attempt to open one of the skill's files.
@@ -25,8 +26,8 @@ module SkillBench
       def reveals_skill?(entry)
         return false if entry[:status] == 'success'
 
-        # A failing command can name a spec that also exists in the skill, so only match its docs.
-        files = entry[:tool] == 'read_file' ? @files : @files.grep(/\.md\z/i)
+        # A failing command can name a spec that also exists in the skill, so only match its docs and scripts.
+        files = entry[:tool] == 'read_file' ? @files : @files.grep(%r{\.md\z|\Ascripts/}i)
         paths = entry[:argument].split(/[\s'"]+/)
         files.any? { |file| paths.any? { |path| path == file || path.end_with?("/#{file}") } }
       end
@@ -39,13 +40,21 @@ module SkillBench
         @names.reduce(text) do |result, name|
           escaped = Regexp.escape(name)
           # A one-word name such as "rspec" is also an ordinary word: only treat it as a skill directory.
-          next result.gsub(%r{skills/#{escaped}(?:/|(?![\w-]))|(?<=\.git/)#{escaped}/}i, '') unless name.match?(/[-_]/)
+          next result.gsub(%r{skills/#{escaped}(?:/|(?![\w-]))|(?<=\.git/)#{escaped}/}i, '') unless compound?(name)
 
-          result.gsub(%r{(?:skills/)?(?<![\w-])#{escaped}/}i, '').gsub(/(?<![\w-])#{escaped}(?![\w-])/i, 'file')
+          result.gsub(%r{skills/#{escaped}(?:/|(?![\w-]))|(?<![\w-])#{escaped}/}i, '').gsub(/(?<![\w-])#{escaped}(?![\w-])/i, 'file')
         end
       end
 
       private
+
+      # Whether a name is distinctive enough to match anywhere.
+      #
+      # @param name [String] The skill name.
+      # @return [Boolean] true for hyphenated or underscored names.
+      def compound?(name)
+        name.match?(/[-_]/)
+      end
 
       # Lists the files a skill ships, relative to its directory.
       #
