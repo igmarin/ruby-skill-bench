@@ -168,12 +168,22 @@ module SkillBench
           provider_name: provider.name,
           tokens: tokens,
           cost: cost,
+          cut_off: cut_off_runs(context),
           response: result[:response].merge(
             trend: trend_result[:trend],
             baseline_iterations: context.baseline_output[:iterations] || [],
             context_iterations: context.context_output[:iterations] || []
           )
         }
+      end
+
+      # Names the runs that hit the step limit before finishing.
+      #
+      # @param context [EvaluationContext] The evaluated runs.
+      # @return [Array<String>] Any of "baseline" and "context".
+      def cut_off_runs(context)
+        runs = { 'baseline' => context.baseline_output, 'context' => context.context_output }
+        runs.select { |_name, output| output[:status] == :cut_off }.keys
       end
 
       # Sums the token usage of the baseline and context agent runs.

@@ -454,7 +454,87 @@ module SkillBench
         refute_includes captured[:context], 'BASELINE ANSWER'
       end
 
+      def test_cut_off_run_is_judged_and_flagged_in_every_output_format
+        write_openai_config
+        stub_trend_tracker
+        prompts = stub_judges
+        stub_client { |system_prompt| system_prompt.include?('Test skill') ? final_reply('CONTEXT ANSWER') : tool_reply('BASELINE PROGRESS') }
+
+        result = RunnerService.call(eval_name: 'test-eval', skill_names: ['test-skill'])
+
+        assert result[:success]
+        assert_equal ['baseline'], result[:cut_off]
+        assert(prompts.any? { |prompt| prompt.include?('BASELINE PROGRESS') })
+        assert(prompts.any? { |prompt| prompt.include?('CONTEXT ANSWER') })
+        note = 'Cut off at the step limit (max_iterations): baseline'
+
+        %i[human html junit].each do |format|
+          assert_includes SkillBench::OutputFormatter.format(result, format: format), note, format
+        end
+        assert_equal ['baseline'], JSON.parse(SkillBench::OutputFormatter.format(result, format: :json))['cut_off']
+      end
+
+      def test_finished_runs_are_not_flagged_as_cut_off
+        write_openai_config
+        stub_trend_tracker
+        stub_judges
+        stub_client { final_reply('Done') }
+
+        result = RunnerService.call(eval_name: 'test-eval', skill_names: ['test-skill'])
+
+        assert_equal [], result[:cut_off]
+        %i[human html junit].each do |format|
+          refute_includes SkillBench::OutputFormatter.format(result, format: format), 'Cut off', format
+        end
+      end
+
+      def test_provider_error_still_fails_when_the_other_run_is_cut_off
+        write_openai_config
+        stub_client { |system_prompt| system_prompt.include?('Test skill') ? network_error : tool_reply('working') }
+        SkillBench::Evaluation::Runner.expects(:call).never
+
+        result = RunnerService.call(eval_name: 'test-eval', skill_names: ['test-skill'])
+
+        refute result[:success]
+        assert_equal 'Context agent failed: Network Error: down', result[:response][:error][:message]
+      end
+
       private
+
+      # Answers every agent request with the block's reply for its system prompt.
+      # Tool calls have no side effects, so a tool_reply loops to the step limit.
+      def stub_client
+        Execution::Sandbox.any_instance.stubs(:docker_available?).returns(false)
+        client = Object.new
+        client.define_singleton_method(:call) { |system_prompt:, **| yield(system_prompt) }
+        SkillBench::Clients::ProviderRegistry.stubs(:for).returns(client)
+      end
+
+      # Scores every judge call and returns the prompts the judges received.
+      def stub_judges
+        prompts = []
+        scores = { 'correctness' => 30, 'skill_adherence' => 25, 'code_quality' => 20, 'test_coverage' => 15, 'documentation' => 10 }
+        json = JSON.generate(dimensions: scores.to_h { |name, max| [name, { score: max, max_score: max, reasoning: 'ok' }] }, overall_reasoning: 'ok')
+        judged = Judge::Response.call(json: json)
+        Judge::Judge.stubs(:call).with do |args|
+          prompts << args[:prompt]
+          true
+        end.returns(judged)
+        prompts
+      end
+
+      def final_reply(text)
+        { success: true, usage: {}, response: { message: { 'role' => 'assistant', 'content' => text } } }
+      end
+
+      def tool_reply(text)
+        call = { 'id' => 'c1', 'function' => { 'name' => 'read_file', 'arguments' => '{"path":"task.md"}' } }
+        { success: true, usage: {}, response: { message: { 'role' => 'assistant', 'content' => text, 'tool_calls' => [call] } } }
+      end
+
+      def network_error
+        { success: false, usage: {}, response: { error: { message: 'Network Error: down' } } }
+      end
 
       def stub_react_agent_with_iterations
         baseline_iterations = [

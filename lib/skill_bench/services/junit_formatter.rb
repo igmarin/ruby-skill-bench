@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'cgi'
+require_relative 'formatting_helpers'
 
 module SkillBench
   module Services
@@ -56,17 +57,26 @@ module SkillBench
       # @param result [Hash] A single-eval result envelope.
       # @return [String] A <testcase> XML fragment.
       def self.testcase(result)
-        name = CGI.escapeHTML(result[:eval_name].to_s)
-        return %(  <testcase name="#{name}" classname="#{CLASSNAME}"/>) if passing?(result)
+        opening = %(  <testcase name="#{CGI.escapeHTML(result[:eval_name].to_s)}" classname="#{CLASSNAME}")
+        children = testcase_children(result)
+        return "#{opening}/>" if children.empty?
 
-        score = CGI.escapeHTML(score_for(result).to_s)
-        [
-          %(  <testcase name="#{name}" classname="#{CLASSNAME}">),
-          %(    <failure message="Score: #{score}">Eval failed</failure>),
-          '  </testcase>'
-        ].join("\n")
+        ["#{opening}>", *children, '  </testcase>'].join("\n")
       end
       private_class_method :testcase
+
+      # Renders the child elements of a <testcase>.
+      #
+      # @param result [Hash] A single-eval result envelope.
+      # @return [Array<String>] A <failure> for a failing eval and a <system-out> for cut-off runs.
+      def self.testcase_children(result)
+        children = []
+        children << %(    <failure message="Score: #{CGI.escapeHTML(score_for(result).to_s)}">Eval failed</failure>) unless passing?(result)
+        note = FormattingHelpers.cut_off_note(result)
+        children << "    <system-out>#{CGI.escapeHTML(note)}</system-out>" if note
+        children
+      end
+      private_class_method :testcase_children
 
       # Whether a result passed (DeltaReport verdict or legacy :pass).
       #
