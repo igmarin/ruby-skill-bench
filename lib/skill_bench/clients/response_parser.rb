@@ -41,12 +41,13 @@ module SkillBench
       #
       # Models may reason in the text before the JSON. Only an object that runs to
       # the end of the reply counts, so JSON quoted earlier in the text is ignored.
+      # Closing markers such as `<<END_JSON>>` may follow it; other text may not.
       #
       # @param reply [String] The model's reply text
       # @return [Object] The parsed JSON
       # @raise [JSON::ParserError] if the reply does not end with valid JSON
       def self.parse_final_json(reply)
-        text = reply.strip.delete_suffix('```').rstrip
+        text = strip_closing_markers(reply.strip).delete_suffix('```').rstrip
         text.enum_for(:scan, '{').each do
           return JSON.parse(text[Regexp.last_match.begin(0)..])
         rescue JSON::ParserError
@@ -54,6 +55,21 @@ module SkillBench
         end
         JSON.parse(text)
       end
+
+      # Drops what follows the last `}` when it is only code fences or `<<...>>` markers.
+      #
+      # @param text [String] The model's reply text
+      # @return [String] The text up to its last `}`, or unchanged when other text follows
+      def self.strip_closing_markers(text)
+        json_end = text.rindex('}')
+        return text unless json_end
+
+        label = text[/<<(\w+)/, 1]
+        marker = %r{```|<</?\w[\w -]*>>|>>}
+        marker = /#{marker}|\b(?:END_)?#{label}\b/ if label
+        text[(json_end + 1)..].gsub(marker, '').strip.empty? ? text[0..json_end] : text
+      end
+      private_class_method :strip_closing_markers
 
       # Checks if a message is valid (has content or tool calls).
       #
