@@ -87,6 +87,23 @@ module SkillBench
         assert_equal({ baseline: 3, context: 3 }, ScriptedClient.judge_calls)
       end
 
+      def test_repeats_leave_the_entries_of_a_concurrent_eval_in_the_cache
+        ready = Queue.new
+        repeated = Queue.new
+        stored = 'reply'
+        other_eval = Thread.new do
+          ResponseCache.fetch('other-eval') { stored }
+          ready << true
+          repeated.pop
+          ResponseCache.fetch('other-eval') { 'asked again' }
+        end
+        ready.pop
+        run_eval([60, 80], [50, 85])
+        repeated << true
+
+        assert_same stored, other_eval.value
+      end
+
       def test_reports_mean_min_and_max_and_bases_the_verdict_on_the_mean
         result = run_eval([60, 80], [50, 85], [55, 60])
         runs = result[:response][:runs]

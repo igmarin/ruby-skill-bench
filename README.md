@@ -535,7 +535,7 @@ The cache is in-memory (process-lifetime) and content-addressed: the key is a SH
 
 This pays off most with `compare`, which runs the skill-less baseline twice with identical inputs — with caching enabled, the repeated baseline reuses the cached response instead of making a second call.
 
-With `--runs N`, the cache is cleared before every repeat, so each repeat gets its own replies.
+With `--runs N` (`N` above 1), the repeats neither read nor write the cache, so each repeat gets its own replies.
 
 ---
 

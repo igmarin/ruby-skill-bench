@@ -56,10 +56,10 @@ module SkillBench
       private
 
       def attempt(number)
-        # Without this, a cached reply from the previous repeat would be reused.
-        ResponseCache.clear
         runner = RunnerService.new(**@options, trend_recorder: SKIP_TREND)
-        { run: number, **run_once(runner, number), **runner.usage }
+        # A cached reply from an earlier repeat would hide the spread.
+        result = ResponseCache.bypass { run_once(runner, number) }
+        { run: number, **result, **runner.usage }
       end
 
       def run_once(runner, number)

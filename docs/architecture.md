@@ -56,7 +56,7 @@ Exact order for `skill-bench run <eval> --skill <name>`:
 
 1. `SkillBench::CLI` shifts the subcommand and calls `Cli::RunCommand`.
 2. `RunCommand` parses flags (`--skill`, `--pack`, `--format`, `--all`, `--evals-dir`, `--runs`, `--summary`, `--cache`). `--cache` sets `SKILL_BENCH_CACHE=1`.
-3. `Commands::Run` calls `Services::RepeatRunnerService`, which hands a single run straight to `Services::RunnerService.call`. With `--runs N` it repeats steps 4 to 10 and 12 one after the other, clears the response cache before each repeat, records one trend entry, and merges the reports into a `MeanDeltaReport`.
+3. `Commands::Run` calls `Services::RepeatRunnerService`, which hands a single run straight to `Services::RunnerService.call`. With `--runs N` it repeats steps 4 to 10 and 12 one after the other, bypasses the response cache for the repeats, records one trend entry, and merges the reports into a `MeanDeltaReport`.
 4. `EvalResolver` loads `task.md` and `criteria.json`, and checks the optional `follow_ups.json`. Path with `/` is used as-is; otherwise `evals/` is prepended.
 5. `SkillResolverService` resolves skills (local path, `skill_sources`, or `--pack` via `Registry::PackResolver`).
 6. `ProviderResolver` builds a `Models::Provider` from `Config` (defaults, then `~/.skill-bench.json`, then `./skill-bench.json`, then `ENV`).

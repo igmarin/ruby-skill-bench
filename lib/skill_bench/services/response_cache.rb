@@ -24,21 +24,43 @@ module SkillBench
       # Raw env values treated as "on".
       TRUTHY_VALUES = %w[1 true yes on].freeze
 
+      # Fiber storage key set while {bypass} runs.
+      BYPASS_KEY = :skill_bench_cache_bypass
+
       # Guards every read/write of the shared store. Concurrent agents/judges run
       # on separate threads; without this, the membership check and the write in
       # {fetch} could interleave and store a key more than once.
       MUTEX = Mutex.new
 
       class << self
-        # Whether response caching is currently enabled.
+        # Whether response caching is enabled for the caller.
         #
         # Enabled when {ENV_FLAG} is set to a truthy value (one of
-        # {TRUTHY_VALUES}); disabled when unset or set to anything else.
+        # {TRUTHY_VALUES}); disabled when unset or set to anything else, and
+        # inside {bypass}.
         #
         # @return [Boolean] true when caching is on
         def enabled?
+          return false if Fiber[BYPASS_KEY]
+
           raw = ENV.fetch(ENV_FLAG, '').to_s.strip.downcase
           TRUTHY_VALUES.include?(raw)
+        end
+
+        # Turns caching off for the block and every thread started inside it.
+        #
+        # The flag is fiber storage, which new threads inherit, so it reaches the
+        # agent and judge threads of the block. Evals on other threads keep using
+        # the cache, and stored entries stay.
+        #
+        # @yield Runs without reading or writing the cache
+        # @return [Object] The value of the block
+        def bypass
+          previous = Fiber[BYPASS_KEY]
+          Fiber[BYPASS_KEY] = true
+          yield
+        ensure
+          Fiber[BYPASS_KEY] = previous
         end
 
         # Computes a stable content-addressed cache key for a request.

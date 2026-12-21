@@ -34,7 +34,7 @@ Runs one eval several times for `--runs N` and merges the results.
 **Responsibilities:**
 
 - Hand a single run to `RunnerService` untouched
-- Clear the response cache before every repeat
+- Bypass the response cache for its own repeats, without touching stored entries
 - Average the reports with `MeanDeltaReport` and add the spread under `response[:runs]`
 - Sum tokens and cost over all runs, and list the failed ones
 - Record one trend entry with the mean
