@@ -2,6 +2,7 @@
 
 require_relative '../execution/sandbox'
 require_relative '../agent/react_agent'
+require_relative '../models/follow_ups'
 
 module SkillBench
   module Services
@@ -56,6 +57,7 @@ module SkillBench
           agent_result = Agent::ReactAgent.call(
             system_prompt: @system_prompt,
             initial_prompt: @evaluation.task,
+            follow_ups: Models::FollowUps.load(@evaluation.path),
             working_dir: sandbox.path,
             container_id: sandbox.container_id,
             client_params: client_params,
@@ -73,6 +75,7 @@ module SkillBench
             result: output,
             evidence: {
               final_message: final_answer,
+              conversation: agent_result.dig(:response, :conversation),
               diff: diff == Execution::Sandbox::NO_CHANGES ? '' : diff,
               git_files: sandbox.agent_git_files
             },

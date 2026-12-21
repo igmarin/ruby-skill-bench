@@ -3,6 +3,7 @@
 require 'json'
 require 'pathname'
 require_relative '../criteria'
+require_relative 'follow_ups'
 
 module SkillBench
   module Models
@@ -29,6 +30,7 @@ module SkillBench
       # @param dir_path [String] Path to eval directory
       # @return [SkillBench::Models::Eval] Loaded eval instance
       # @raise [Errno::ENOENT] if eval directory does not exist
+      # @raise [RuntimeError] if criteria.json or follow_ups.json is invalid
       def self.load(dir_path)
         path = Pathname.new(dir_path)
         raise Errno::ENOENT, "Eval directory not found: #{dir_path}" unless path.exist?
@@ -37,6 +39,7 @@ module SkillBench
         task = load_task(path)
         criteria = load_criteria(path)
         metadata = load_metadata(path)
+        FollowUps.load(path) # Fails here, before any tokens are spent, when the file is invalid.
 
         new(name: name, path: dir_path, task: task, criteria: criteria, metadata: metadata)
       end

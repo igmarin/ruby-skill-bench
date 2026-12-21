@@ -23,6 +23,10 @@ module SkillBench
         assert_equal "1. [success] read_file a.rb\n2. [error, exit 1] run_command rspec", log
       end
 
+      def test_shows_the_turn_in_a_multi_turn_run
+        assert_equal '1. [turn 2] [success] read_file a.rb', format([entry('read_file', 'a.rb').merge(turn: 2)])
+      end
+
       def test_keeps_the_first_and_last_calls_of_a_long_log
         lines = format(Array.new(500) { |i| entry('read_file', "f#{i}.rb") }).lines(chomp: true)
 

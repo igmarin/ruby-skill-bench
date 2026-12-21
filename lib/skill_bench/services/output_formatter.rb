@@ -30,7 +30,9 @@ module SkillBench
         evidence = @agent_result[:evidence]
         return @agent_result[:result].to_s unless evidence
 
-        entries = Array(@agent_result[:iterations]).flat_map { |iteration| iteration[:tool_log] || [] }
+        entries = Array(@agent_result[:iterations]).flat_map do |iteration|
+          (iteration[:tool_log] || []).map { |entry| entry.merge(turn: iteration[:turn]) }
+        end
         evidence.merge(
           git_files: format_git_files(evidence[:git_files]),
           tool_log: ToolLogFormatter.format(entries, @blinder),

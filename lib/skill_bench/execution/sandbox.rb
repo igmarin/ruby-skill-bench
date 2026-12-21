@@ -5,6 +5,7 @@ require 'tmpdir'
 require 'open3'
 require_relative '../constants'
 require_relative 'git_dir_files'
+require_relative '../models/follow_ups'
 
 module SkillBench
   module Execution
@@ -164,6 +165,8 @@ module SkillBench
       def copy_source_files(sandbox_dir)
         source_real = File.realpath(@source_dir)
         copy_tree(@source_dir, sandbox_dir, source_real)
+        # The agent must not read the messages it will get next.
+        FileUtils.rm_rf(File.join(sandbox_dir, Models::FollowUps::FILENAME))
       end
 
       # Recursively copies entries from +src_dir+ into +dst_dir+. Any entry

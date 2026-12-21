@@ -143,7 +143,8 @@ module SkillBench
 
         criteria = evaluation.criteria
         judge_params = JudgeParamsBuilder.call(provider, config)
-        blinder = SkillBlinder.new(skills: context.skills, task: evaluation.task)
+        user_messages = [evaluation.task, *Models::FollowUps.load(evaluation.path)]
+        blinder = SkillBlinder.new(skills: context.skills, task: user_messages.join("\n"))
 
         result = Evaluation::Runner.call(
           task: evaluation.task,
