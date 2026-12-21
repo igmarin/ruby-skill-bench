@@ -2,6 +2,7 @@
 
 require_relative '../execution/sandbox'
 require_relative '../agent/react_agent'
+require_relative '../models/follow_ups'
 
 module SkillBench
   module Services
@@ -16,7 +17,7 @@ module SkillBench
       # @param system_prompt [String] The system prompt for the agent
       # @param provider [Object] The resolved provider
       # @param config [Hash, nil] Provider config
-      # @return [Hash] Agent response with result, status, runtime, usage, raw_response, iterations
+      # @return [Hash] Agent response with result, evidence, status, runtime, usage, raw_response, iterations
       def self.call(evaluation, system_prompt, provider, config)
         new(evaluation, system_prompt, provider, config).call
       end
@@ -34,7 +35,7 @@ module SkillBench
 
       # Spawns the LLM agent with the given system prompt.
       #
-      # @return [Hash] Agent response with result, status, runtime, usage, raw_response, iterations
+      # @return [Hash] Agent response with result, evidence, status, runtime, usage, raw_response, iterations
       def call
         return { result: 'mock result', status: :success, iterations: [], usage: EMPTY_USAGE } if @provider.name == 'mock'
 
@@ -50,19 +51,19 @@ module SkillBench
       #
       # @param client_params [Hash] Client parameters for the agent
       # @param max_iterations [Integer] Maximum iterations for the agent
-      # @return [Hash] Agent response with result, status, runtime, usage, raw_response, iterations
+      # @return [Hash] Agent response with result, evidence, status, runtime, usage, raw_response, iterations
       def run_agent(client_params, max_iterations)
         Execution::Sandbox.run(@evaluation.path) do |sandbox|
           agent_result = Agent::ReactAgent.call(
             system_prompt: @system_prompt,
             initial_prompt: @evaluation.task,
+            follow_ups: Models::FollowUps.load(@evaluation.path),
             working_dir: sandbox.path,
             container_id: sandbox.container_id,
             client_params: client_params,
             max_iterations: max_iterations
           )
 
-          status = agent_result[:success] ? :success : :error
           final_answer = agent_result.dig(:response, :content) || ''
           diff = Execution::Sandbox.capture_diff(sandbox.path)
           iterations = agent_result.dig(:response, :iterations) || []
@@ -72,7 +73,13 @@ module SkillBench
 
           {
             result: output,
-            status: status,
+            evidence: {
+              final_message: final_answer,
+              conversation: agent_result.dig(:response, :conversation),
+              diff: diff == Execution::Sandbox::NO_CHANGES ? '' : diff,
+              git_files: sandbox.agent_git_files
+            },
+            status: run_status(agent_result),
             runtime: @provider.runtime,
             usage: usage,
             raw_response: agent_result,
@@ -88,6 +95,16 @@ module SkillBench
           raw_response: { error: e.message, backtrace: e.backtrace },
           iterations: []
         }
+      end
+
+      # Maps the agent result to a run status.
+      #
+      # @param agent_result [Hash] The ReactAgent result
+      # @return [Symbol] :success, :cut_off when the step limit ended the run, or :error
+      def run_status(agent_result)
+        return :success if agent_result[:success]
+
+        agent_result.dig(:response, :cut_off) ? :cut_off : :error
       end
 
       # Builds client parameters for the ReactAgent.

@@ -35,6 +35,7 @@ module SkillBench
           tokens: total_tokens,
           cost: total_cost,
           worst_delta: worst_delta,
+          cut_off: cut_off_evals,
           **repeated_runs
         )
       end
@@ -42,6 +43,13 @@ module SkillBench
       private
 
       attr_reader :results, :summary
+
+      # Names the evals where a run hit the step limit.
+      #
+      # @return [Array<String>] Eval names.
+      def cut_off_evals
+        results.reject { |result| Array(result[:cut_off]).empty? }.map { |result| result[:eval_name] }
+      end
 
       # Sums total_tokens across every result, treating missing usage as 0.
       #

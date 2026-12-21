@@ -4,6 +4,8 @@ require 'fileutils'
 require 'tmpdir'
 require 'open3'
 require_relative '../constants'
+require_relative 'git_dir_files'
+require_relative '../models/follow_ups'
 
 module SkillBench
   module Execution
@@ -17,6 +19,9 @@ module SkillBench
     # `Config.allow_host_execution` is enabled (fail closed by default).
     class Sandbox
       attr_reader :path, :container_id
+
+      # Returned by {.capture_diff} when the working tree is unchanged.
+      NO_CHANGES = 'No code changes made.'
 
       # Global `git` options applied to every host-side invocation. They strip
       # the repository's and user's ability to launch external programs during
@@ -75,6 +80,7 @@ module SkillBench
         @source_dir = source_dir
         @path = nil
         @container_id = nil
+        @git_dir_files = nil
       end
 
       # Executes the sandbox environment setup and yields the sandbox instance.
@@ -89,6 +95,7 @@ module SkillBench
           copy_source_files(sandbox_dir)
 
           setup_git
+          @git_dir_files = GitDirFiles.new(sandbox_dir)
 
           start_container if docker_available?
           begin
@@ -109,14 +116,24 @@ module SkillBench
         tmp_prefix = File.realpath(Dir.tmpdir) + File::SEPARATOR
         raise "Sandbox directory #{sandbox_dir} is outside temp directory" unless sandbox_path.start_with?(tmp_prefix)
 
-        return 'No code changes made.' unless File.directory?(File.join(sandbox_path, '.git'))
+        return NO_CHANGES unless File.directory?(File.join(sandbox_path, '.git'))
 
         raise "Failed to stage changes in #{sandbox_path}" unless system(*git_command('add', '.'), chdir: sandbox_path)
 
         diff, status = Open3.capture2(*git_command('diff', '--cached'), chdir: sandbox_path)
         raise "Failed to capture diff in #{sandbox_path}" unless status.success?
 
-        diff.strip.empty? ? 'No code changes made.' : diff
+        diff.strip.empty? ? NO_CHANGES : diff
+      end
+
+      # Reads the files the agent left in the git directory, which the diff never shows.
+      # Stops the container first: a process left running in it could swap a listed
+      # file for a symlink to a host file.
+      #
+      # @return [Hash] See {GitDirFiles#call}.
+      def agent_git_files
+        stop_container
+        @git_dir_files.call
       end
 
       private
@@ -151,6 +168,8 @@ module SkillBench
       def copy_source_files(sandbox_dir)
         source_real = File.realpath(@source_dir)
         copy_tree(@source_dir, sandbox_dir, source_real)
+        # The agent must not read the messages it will get next.
+        FileUtils.rm_rf(File.join(sandbox_dir, Models::FollowUps::FILENAME))
       end
 
       # Recursively copies entries from +src_dir+ into +dst_dir+. Any entry
@@ -270,6 +289,7 @@ module SkillBench
         # Stop and remove the container (it's --rm so stopping also removes it)
         # We don't fail-fast on stop to avoid swallowing the original error if this is in an ensure block
         system('docker', 'stop', @container_id, out: File::NULL, err: File::NULL)
+        @container_id = nil
       end
     end
   end

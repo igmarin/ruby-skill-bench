@@ -370,9 +370,9 @@ module SkillBench
           skill_names: ['test-skill']
         )
 
-        assert_includes captured[:baseline], 'Agent result'
-        assert_includes captured[:baseline], '+added line'
-        assert_includes captured[:context], 'Agent result'
+        assert_equal 'Agent result', captured[:baseline][:final_message]
+        assert_equal '+added line', captured[:baseline][:diff]
+        assert_equal 'Agent result', captured[:context][:final_message]
       end
 
       def test_runs_baseline_and_context_with_distinct_outputs
@@ -410,13 +410,166 @@ module SkillBench
         # Both runs must execute and stay correctly attributed; this fails if
         # either run is dropped or both collapse onto the same prompt path.
         assert result[:success]
-        assert_includes captured[:baseline], 'BASELINE ANSWER'
-        assert_includes captured[:context], 'CONTEXT ANSWER'
-        refute_includes captured[:baseline], 'CONTEXT ANSWER'
-        refute_includes captured[:context], 'BASELINE ANSWER'
+        assert_equal 'BASELINE ANSWER', captured[:baseline][:final_message]
+        assert_equal 'CONTEXT ANSWER', captured[:context][:final_message]
+      end
+
+      def test_cut_off_run_is_judged_and_flagged_in_every_output_format
+        write_openai_config
+        stub_trend_tracker
+        prompts = stub_judges
+        stub_client { |system_prompt| system_prompt.include?('Test skill') ? final_reply('CONTEXT ANSWER') : tool_reply('BASELINE PROGRESS') }
+
+        result = RunnerService.call(eval_name: 'test-eval', skill_names: ['test-skill'])
+
+        assert result[:success]
+        assert_equal ['baseline'], result[:cut_off]
+        assert(prompts.any? { |prompt| prompt.include?('BASELINE PROGRESS') })
+        assert(prompts.any? { |prompt| prompt.include?('CONTEXT ANSWER') })
+        note = 'Cut off at the step limit (max_iterations): baseline'
+
+        %i[human html junit].each do |format|
+          assert_includes SkillBench::OutputFormatter.format(result, format: format), note, format
+        end
+        assert_equal ['baseline'], JSON.parse(SkillBench::OutputFormatter.format(result, format: :json))['cut_off']
+      end
+
+      def test_finished_runs_are_not_flagged_as_cut_off
+        write_openai_config
+        stub_trend_tracker
+        stub_judges
+        stub_client { final_reply('Done') }
+
+        result = RunnerService.call(eval_name: 'test-eval', skill_names: ['test-skill'])
+
+        assert_equal [], result[:cut_off]
+        %i[human html junit].each do |format|
+          refute_includes SkillBench::OutputFormatter.format(result, format: format), 'Cut off', format
+        end
+      end
+
+      def test_provider_error_still_fails_when_the_other_run_is_cut_off
+        write_openai_config
+        stub_client { |system_prompt| system_prompt.include?('Test skill') ? network_error : tool_reply('working') }
+        SkillBench::Evaluation::Runner.expects(:call).never
+
+        result = RunnerService.call(eval_name: 'test-eval', skill_names: ['test-skill'])
+
+        refute result[:success]
+        assert_equal 'Context agent failed: Network Error: down', result[:response][:error][:message]
+      end
+
+      def test_judge_sees_the_tool_log_without_learning_which_run_had_the_skill
+        write_openai_config
+        stub_trend_tracker
+        prompts = stub_judges
+        stub_client do |system_prompt, messages|
+          skilled = system_prompt.include?('Test skill')
+          calls = [['read_file', { path: 'task.md' }], ['write_file', { path: ".git/#{'test-skill/' if skilled}draft.md", content: 'DRAFT' }]]
+          calls.unshift(['read_file', { path: 'skills/test-skill/SKILL.md' }]) if skilled
+          messages.size == 1 ? tool_reply('', calls) : final_reply('Done')
+        end
+
+        assert RunnerService.call(eval_name: 'test-eval', skill_names: ['test-skill'])[:success]
+
+        assert_equal 2, prompts.size
+        assert_equal 1, prompts.map { |prompt| prompt.gsub(/[0-9a-f]{32}/, 'S') }.uniq.size
+        assert_includes prompts.first, "1. [success] read_file task.md\n2. [success] write_file .git/draft.md\n"
+        assert_includes prompts.first, "--- .git/draft.md ---\nDRAFT\n"
+        assert_includes prompts.first, 'Harness note: the run left no uncommitted file changes.'
+        refute_includes prompts.first, 'No code changes made.'
+      end
+
+      def test_follow_ups_reach_both_agents_in_order_and_the_judge_sees_every_turn
+        write_openai_config
+        stub_trend_tracker
+        File.write(File.join(@eval_dir, 'follow_ups.json'), '["Are you sure?", "Final word?"]')
+        prompts = stub_judges
+        sent = Queue.new
+        stub_client do |system_prompt, messages|
+          asked = messages.select { |message| message[:role] == 'user' }.map { |message| message[:content] }
+          sent << [system_prompt.include?('Test skill'), asked]
+          final_reply("Reply #{asked.size}")
+        end
+
+        assert RunnerService.call(eval_name: 'test-eval', skill_names: ['test-skill'])[:success]
+
+        expected = [['Test task'], ['Test task', 'Are you sure?'], ['Test task', 'Are you sure?', 'Final word?']]
+        requests = Array.new(sent.size) { sent.pop }
+
+        [true, false].each { |skilled| assert_equal expected, requests.select { |run, _| run == skilled }.map(&:last) }
+        prompts.each do |prompt|
+          speakers = prompt.scan(/^### (Turn \d: \w+)$/).flatten
+
+          assert_equal ['Turn 1: User', 'Turn 1: Agent', 'Turn 2: User', 'Turn 2: Agent', 'Turn 3: User', 'Turn 3: Agent'], speakers
+        end
+      end
+
+      def test_editing_the_follow_ups_during_a_run_does_not_lose_the_run
+        write_openai_config
+        stub_trend_tracker
+        stub_judges
+        file = File.join(@eval_dir, 'follow_ups.json')
+        File.write(file, '["Are you sure?"]')
+        started = Queue.new
+        stub_client do |_, messages|
+          started << true if messages.size == 1
+          File.write(file, '["half-written') if started.size == 2
+          final_reply('Done')
+        end
+
+        assert RunnerService.call(eval_name: 'test-eval', skill_names: ['test-skill'])[:success]
+      end
+
+      def test_without_follow_ups_the_judge_sees_only_the_final_message
+        write_openai_config
+        stub_trend_tracker
+        prompts = stub_judges
+        stub_client { |_, messages| messages.size == 1 ? tool_reply('Looking') : final_reply('Done') }
+
+        RunnerService.call(eval_name: 'test-eval', skill_names: ['test-skill'])
+
+        assert_match(/## Agent Final Message\n\n<<FINAL_MESSAGE \h+>>\nDone\n/, prompts.first)
+        assert_includes prompts.first, "\n1. [success] read_file task.md\n"
+        refute_match(/## Conversation|Turn 1|\[turn/, prompts.first)
       end
 
       private
+
+      # Answers every agent request with the block's reply for its system prompt.
+      # Tool calls have no side effects, so a tool_reply loops to the step limit.
+      def stub_client
+        Execution::Sandbox.any_instance.stubs(:docker_available?).returns(false)
+        client = Object.new
+        client.define_singleton_method(:call) { |system_prompt:, messages:, **| yield(system_prompt, messages) }
+        SkillBench::Clients::ProviderRegistry.stubs(:for).returns(client)
+      end
+
+      # Scores every judge call and returns the prompts the judges received.
+      def stub_judges
+        prompts = []
+        scores = { 'correctness' => 30, 'skill_adherence' => 25, 'code_quality' => 20, 'test_coverage' => 15, 'documentation' => 10 }
+        json = JSON.generate(dimensions: scores.to_h { |name, max| [name, { score: max, max_score: max, reasoning: 'ok' }] }, overall_reasoning: 'ok')
+        judged = Judge::Response.call(json: json)
+        Judge::Judge.stubs(:call).with do |args|
+          prompts << args[:prompt]
+          true
+        end.returns(judged)
+        prompts
+      end
+
+      def final_reply(text)
+        { success: true, usage: {}, response: { message: { 'role' => 'assistant', 'content' => text } } }
+      end
+
+      def tool_reply(text, calls = [['read_file', { path: 'task.md' }]])
+        tool_calls = calls.map { |name, arguments| { 'id' => 'c1', 'function' => { 'name' => name, 'arguments' => arguments.to_json } } }
+        { success: true, usage: {}, response: { message: { 'role' => 'assistant', 'content' => text, 'tool_calls' => tool_calls } } }
+      end
+
+      def network_error
+        { success: false, usage: {}, response: { error: { message: 'Network Error: down' } } }
+      end
 
       def stub_react_agent_with_iterations
         baseline_iterations = [

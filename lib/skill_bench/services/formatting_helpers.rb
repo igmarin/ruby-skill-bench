@@ -46,6 +46,15 @@ module SkillBench
         "#{text[0...max_length]}..."
       end
 
+      # Describes the runs of a result that hit the step limit.
+      #
+      # @param result [Hash] Eval result envelope; reads :cut_off.
+      # @return [String, nil] The note, or nil when every run finished.
+      def cut_off_note(result)
+        runs = Array(result[:cut_off])
+        "Cut off at the step limit (max_iterations): #{runs.join(', ')}" unless runs.empty?
+      end
+
       # Returns the Unicode arrow icon for a trend direction.
       #
       # @param direction [Symbol] :improved, :regressed, or :unchanged.

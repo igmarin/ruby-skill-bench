@@ -393,7 +393,7 @@ The iteration timeline shows every tool call the agent made. Watch for:
 - **Many `read_file` errors** — The agent is guessing filenames. Add `ls` or `find` to `allowed_commands` in `skill-bench.json`, or write a more explicit task.
 - **Tool errors in baseline but not context** — Your skill taught the agent correct file paths or command sequences. Good!
 - **Tool errors in both runs** — The task references files that don't exist in the sandbox. Check your `task.md` for stale paths.
-- **Many iterations, no final answer** — The agent hit the max iteration limit. Increase `max_iterations` in your provider config:
+- **`Cut off at the step limit (max_iterations): baseline`** — That run hit the step limit before finishing. It is still scored, on its diff and last message, so its score may be low. Increase `max_iterations` in your provider config:
 
 ```json
 {
@@ -403,7 +403,7 @@ The iteration timeline shows every tool call the agent made. Watch for:
 }
 ```
 
-Default is 25. Complex Rails tasks often need 30–50+ steps.
+Default is 25, for the whole run including any follow-up messages. Complex Rails tasks often need 30–50+ steps.
 
 **JSON output:**
 

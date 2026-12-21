@@ -18,7 +18,8 @@ module SkillBench
       # @param params [Hash] The configuration for the agent.
       # @option params [String] :system_prompt The instructions establishing the agent's persona and rules.
       # @option params [String] :initial_prompt The user task the agent must complete.
-      # @option params [Integer] :max_iterations (25) The maximum allowed steps before aborting.
+      # @option params [Array<String>] :follow_ups ([]) User messages sent, in order, after each final reply.
+      # @option params [Integer] :max_iterations (25) The maximum steps for the whole run, follow-ups included.
       # @option params [String] :working_dir (Dir.pwd) The directory where tools should operate.
       # @option params [Hash] :client_params ({}) Configuration passed to the Client (e.g., model).
       # @return [Hash] A result hash with :success, and :response payload containing the final answer.
@@ -29,7 +30,9 @@ module SkillBench
       # @param params [Hash] The configuration for the agent.
       def initialize(params)
         @system_prompt = params[:system_prompt]
-        @initial_prompt = params[:initial_prompt]
+        follow_ups = params[:follow_ups] || []
+        initial_prompt = params[:initial_prompt]
+        @prompts = follow_ups.empty? ? initial_prompt : [initial_prompt, *follow_ups]
         @max_iterations = params[:max_iterations] || Constants::ReactAgent::DEFAULT_MAX_ITERATIONS
         @working_dir = params[:working_dir] || Dir.pwd
         @container_id = params[:container_id]
@@ -41,7 +44,7 @@ module SkillBench
       # @return [Hash] The standardized result hash indicating success or failure.
       def call
         config = build_step_config
-        LoopRunner.call(@initial_prompt, @max_iterations, config)
+        LoopRunner.call(@prompts, @max_iterations, config)
       end
 
       private

@@ -152,6 +152,31 @@ module SkillBench
       assert_equal 2, result[:response][:iterations].length
     end
 
+    def test_call_flags_a_cut_off_run_with_its_last_message
+      tool_call = { 'id' => 'call_1', 'function' => { 'name' => 'run_command', 'arguments' => '{"command":"echo 1"}' } }
+      Client.stubs(:call).returns(
+        { success: true, response: { message: { 'content' => 'Wrote the class, tests next', 'tool_calls' => [tool_call] } } }
+      ).then.returns(
+        { success: true, response: { message: { 'content' => '', 'tool_calls' => [tool_call] } } }
+      )
+      Tools.stubs(:execute).returns('Tool Result')
+
+      result = Agent::ReactAgent::LoopRunner.call('Initial', 2, { working_dir: Dir.pwd, client_params: {} })
+
+      refute result[:success]
+      assert result[:response][:cut_off]
+      assert_equal 'Wrote the class, tests next', result[:response][:content]
+    end
+
+    def test_call_does_not_flag_a_client_error_as_cut_off
+      Client.stubs(:call).returns({ success: false, response: { error: { message: 'Network Error: down' } } })
+
+      result = Agent::ReactAgent::LoopRunner.call('Initial', 1, { working_dir: Dir.pwd, client_params: {} })
+
+      refute result[:success]
+      refute result[:response][:cut_off]
+    end
+
     def test_call_accumulates_usage_across_iterations
       Client.expects(:call).twice.returns(
         {

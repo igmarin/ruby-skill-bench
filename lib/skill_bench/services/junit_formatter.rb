@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'cgi'
+require_relative 'formatting_helpers'
 require_relative 'run_spread_formatter'
 
 module SkillBench
@@ -58,7 +59,7 @@ module SkillBench
       # @return [String] A <testcase> XML fragment.
       def self.testcase(result)
         name = CGI.escapeHTML(result[:eval_name].to_s)
-        children = [failure(result), runs_output(result)].compact
+        children = [failure(result), system_out(result)].compact
         return %(  <testcase name="#{name}" classname="#{CLASSNAME}"/>) if children.empty?
 
         [
@@ -80,19 +81,20 @@ module SkillBench
       end
       private_class_method :failure
 
-      # Renders the spread of a repeated eval as a <system-out> child.
+      # Renders the cut-off note and the spread of a repeated eval as one <system-out> child.
       #
       # @param result [Hash] A single-eval result envelope.
-      # @return [String, nil] A <system-out> XML fragment, or nil for a single run.
-      def self.runs_output(result)
+      # @return [String, nil] A <system-out> XML fragment, or nil when there is neither.
+      def self.system_out(result)
         runs = result.dig(:response, :runs)
-        return unless runs
+        parts = [FormattingHelpers.cut_off_note(result), runs && RunSpreadFormatter.summary(runs)].compact
+        return if parts.empty?
 
         # Provider error text can hold control characters, which XML forbids.
-        text = RunSpreadFormatter.summary(runs).scrub.gsub(/[\x00-\x08\x0B\x0C\x0E-\x1F]/, '')
+        text = parts.join('; ').scrub.gsub(/[\x00-\x08\x0B\x0C\x0E-\x1F]/, '')
         "    <system-out>#{CGI.escapeHTML(text)}</system-out>"
       end
-      private_class_method :runs_output
+      private_class_method :system_out
 
       # Whether a result passed (DeltaReport verdict or legacy :pass).
       #

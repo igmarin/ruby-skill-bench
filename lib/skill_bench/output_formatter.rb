@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative 'services/formatting_helpers'
 require_relative 'services/iteration_formatter'
 require_relative 'services/delta_table_formatter'
 require_relative 'services/feedback_generator'
@@ -73,7 +74,7 @@ module SkillBench
       line = "#{status}  #{result[:eval_name]}"
       runs = result.dig(:response, :runs)
       detail = runs ? Services::RunSpreadFormatter.summary(runs) : result.dig(:response, :error, :message)
-      detail ? "#{line} — #{detail}" : line
+      [line, detail, Services::FormattingHelpers.cut_off_note(result)].compact.join(' — ')
     end
     private_class_method :batch_result_line
 
@@ -136,15 +137,17 @@ module SkillBench
     # @param report [SkillBench::DeltaReport] The delta report.
     # @return [String] Formatted report string.
     def self.format_delta_report(result, report)
+      note = Services::FormattingHelpers.cut_off_note(result)
       lines = [
         ('═' * 55),
         "  Eval: #{result[:eval_name] || ''}",
         "  Skill: #{result[:skill_name] || ''}",
         "  Provider: #{result[:provider_name] || ''}",
         build_usage_line(result),
+        ("  #{note}" if note),
         ('═' * 55),
         ''
-      ]
+      ].compact
 
       lines.concat(build_iteration_lines(result))
       lines << Services::DeltaTableFormatter.format(report, result)

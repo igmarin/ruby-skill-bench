@@ -47,6 +47,13 @@ module SkillBench
         assert_includes output, 'B: PASS'
       end
 
+      def test_call_notes_cut_off_runs
+        ComparisonReporter.call(@result_a, @result_b.merge(cut_off: ['context']), 'pack:rails', 'pack:hanami')
+
+        assert_includes $stdout.string, 'pack:hanami: Cut off at the step limit (max_iterations): context'
+        refute_includes $stdout.string, 'pack:rails: Cut off'
+      end
+
       def test_call_returns_early_when_reports_missing
         result_a = { response: {} }
         result_b = { response: {} }

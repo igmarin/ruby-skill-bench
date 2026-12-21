@@ -13,6 +13,7 @@ require_relative 'error_response_builder'
 require_relative 'trend_recorder_service'
 require_relative 'cost_calculator'
 require_relative 'output_formatter'
+require_relative 'skill_blinder'
 
 module SkillBench
   module Services
@@ -20,7 +21,7 @@ module SkillBench
     # Coordinates multiple services to resolve entities, spawn agents, and evaluate results.
     class RunnerService
       # Context for evaluation and trend recording
-      EvaluationContext = Struct.new(:evaluation, :skill_context, :baseline_output, :context_output, :provider, :config, keyword_init: true)
+      EvaluationContext = Struct.new(:evaluation, :blinder, :skill_context, :baseline_output, :context_output, :provider, :config, keyword_init: true)
       # Runs an eval with the given parameters.
       #
       # @param eval_name [String] Name or path of the eval to run
@@ -75,6 +76,8 @@ module SkillBench
         skill_context = ContextLoaderService.call(skills)
         return empty_context_error_result(evaluation, provider) if skill_context.strip.empty?
 
+        # Built before the agents run, so editing follow_ups.json meanwhile cannot fail a paid run.
+        blinder = build_blinder(evaluation, skills)
         baseline_output, context_output = run_agents_concurrently(evaluation, skills, skill_context, provider, config)
         tokens = aggregate_usage(baseline_output, context_output)
         @usage = { tokens: tokens, cost: CostCalculator.call(usage: tokens, model: agent_model(config, provider)) }
@@ -83,6 +86,7 @@ module SkillBench
 
         context = EvaluationContext.new(
           evaluation: evaluation,
+          blinder: blinder,
           skill_context: skill_context,
           baseline_output: baseline_output,
           context_output: context_output,
@@ -110,6 +114,11 @@ module SkillBench
 
       def enrich_error_result(result, evaluation, provider)
         ErrorResponseBuilder.enrich_error(result, evaluation, provider, skill_names)
+      end
+
+      def build_blinder(evaluation, skills)
+        user_messages = [evaluation.task, *Models::FollowUps.load(evaluation.path)]
+        SkillBlinder.new(skills: skills, task: user_messages.join("\n"))
       end
 
       def run_baseline_agent(evaluation, provider, config)
@@ -152,13 +161,14 @@ module SkillBench
 
         criteria = evaluation.criteria
         judge_params = JudgeParamsBuilder.call(provider, config)
+        blinder = context.blinder
 
         result = Evaluation::Runner.call(
           task: evaluation.task,
           criteria: criteria,
           skill_context: context.skill_context,
-          baseline_output: OutputFormatter.call(context.baseline_output),
-          context_output: OutputFormatter.call(context.context_output),
+          baseline_output: OutputFormatter.call(context.baseline_output, blinder),
+          context_output: OutputFormatter.call(context.context_output, blinder),
           judge_params: judge_params
         )
 
@@ -173,12 +183,22 @@ module SkillBench
           skill_name: skill_names.join(', '),
           provider_name: provider.name,
           **usage,
+          cut_off: cut_off_runs(context),
           response: result[:response].merge(
             trend: trend_result[:trend],
             baseline_iterations: context.baseline_output[:iterations] || [],
             context_iterations: context.context_output[:iterations] || []
           )
         }
+      end
+
+      # Names the runs that hit the step limit before finishing.
+      #
+      # @param context [EvaluationContext] The evaluated runs.
+      # @return [Array<String>] Any of "baseline" and "context".
+      def cut_off_runs(context)
+        runs = { 'baseline' => context.baseline_output, 'context' => context.context_output }
+        runs.select { |_name, output| output[:status] == :cut_off }.keys
       end
 
       # Sums the token usage of the baseline and context agent runs.

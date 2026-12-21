@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'step'
+require_relative 'conversation'
 
 module SkillBench
   module Agent
@@ -9,37 +10,39 @@ module SkillBench
       class LoopRunner
         # Executes the loop.
         #
-        # @param initial_prompt [String] The user task the agent must complete.
-        # @param max_iterations [Integer] The maximum allowed steps before aborting.
+        # @param prompts [String, Array<String>] The user task, followed by any follow-up messages.
+        #   Each one is sent after the agent's final reply to the one before.
+        # @param max_iterations [Integer] The maximum steps for the whole conversation, across all turns.
         # @param config [Hash] The configuration for the Step execution.
-        # @return [Hash] A result hash indicating success or failure.
-        def self.call(initial_prompt, max_iterations, config)
-          messages = [{ role: 'user', content: initial_prompt }]
+        # @return [Hash] A result hash indicating success or failure. A run that hits the
+        #   step limit fails with `cut_off: true` and its last message as :content.
+        #   With follow-ups, the response also carries the transcript as :conversation.
+        def self.call(prompts, max_iterations, config)
+          conversation = Conversation.new(prompts)
           iterations_log = []
           total_usage = empty_usage
-          step_count = 0
 
-          while step_count < max_iterations
-            step_count += 1
+          1.upto(max_iterations) do |step_count|
+            conversation.open_turn
 
-            step_result = Step.call(messages, config)
+            step_result = Step.call(conversation.messages, config)
             iteration = step_result[:iteration]
-            iterations_log << attach_step_number(iteration, step_count) if iteration
+            iterations_log << conversation.label(attach_step_number(iteration, step_count)) if iteration
             total_usage = add_usage(total_usage, step_result[:usage])
 
-            unless step_result[:continue]
-              final_result = step_result[:result] || { success: false, response: { error: { message: 'Step returned no result' } } }
-              return finalize(final_result, iterations_log, total_usage)
+            if step_result[:continue]
+              conversation.continue_turn(step_result[:messages])
+              next
             end
 
-            messages = step_result[:messages]
+            result = step_result[:result] || { success: false, response: { error: { message: 'Step returned no result' } } }
+            return finalize(result, iterations_log, total_usage) unless result[:success]
+
+            conversation.close_turn(step_result[:messages], result[:response][:content])
+            return finalize(add_to_response(result, conversation.to_response), iterations_log, total_usage) if conversation.finished?
           end
 
-          finalize(
-            { success: false, response: { error: { message: Agent::ReactAgent::MAX_ITERATIONS_REACHED } } },
-            iterations_log,
-            total_usage
-          )
+          finalize(cut_off_result(iterations_log, conversation), iterations_log, total_usage)
         rescue StandardError => e
           SkillBench::ErrorLogger.log_error(e, 'ReactAgent Error')
           finalize(
@@ -47,6 +50,28 @@ module SkillBench
             iterations_log,
             total_usage
           )
+        end
+
+        # Builds the result of a run that hit the step limit.
+        #
+        # @param iterations_log [Array<Hash>] Collected iteration metadata.
+        # @param conversation [Conversation] The turns so far.
+        # @return [Hash] A failed result carrying the agent's last message.
+        def self.cut_off_result(iterations_log, conversation)
+          spoken = iterations_log.reject { |iteration| iteration[:thought].strip.empty? }
+          last = spoken.last || {}
+          error = { message: Agent::ReactAgent::MAX_ITERATIONS_REACHED }
+          result = { success: false, response: { error: error, cut_off: true, content: last[:thought].to_s } }
+          add_to_response(result, conversation.to_response(last))
+        end
+
+        # Merges extra fields into a result's response.
+        #
+        # @param result [Hash] The result hash.
+        # @param extra [Hash] Fields to add to :response.
+        # @return [Hash] A new result hash.
+        def self.add_to_response(result, extra)
+          result.merge(response: (result[:response] || {}).merge(extra))
         end
 
         # Attaches the step number to an iteration hash.
@@ -65,8 +90,7 @@ module SkillBench
         # @param total_usage [Hash] Summed token usage across all iterations.
         # @return [Hash] The result with :iterations and :usage injected into :response.
         def self.finalize(result, iterations_log, total_usage)
-          response = result[:response] || {}
-          result.merge(response: response.merge(iterations: iterations_log, usage: total_usage))
+          add_to_response(result, iterations: iterations_log, usage: total_usage)
         end
 
         # A zeroed token-usage accumulator.
