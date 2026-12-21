@@ -58,6 +58,31 @@ module SkillBench
 
         assert_equal 0, parsed['tokens']['total_tokens']
       end
+
+      def test_format_writes_delta_report_scores
+        parsed = JSON.parse(JsonFormatter.format(delta_report_result))
+        report = parsed['response']['report']
+
+        assert_equal %w[success eval_name response tokens cost], parsed.keys
+        refute report['verdict']
+        assert_equal 20, report['baseline_total']
+        assert_equal 25, report['context_total']
+        assert_equal 5, report['total_delta']
+        assert_equal({ 'pass_threshold' => 70, 'minimum_delta' => 10 }, report['criteria'])
+        assert_equal({ 'score' => 20, 'max_score' => 30, 'reasoning' => 'No tests' }, report['dimensions']['correctness']['baseline'])
+        assert_equal({ 'score' => 25, 'max_score' => 30, 'reasoning' => 'Has tests' }, report['dimensions']['correctness']['context'])
+      end
+
+      private
+
+      def delta_report_result
+        report = DeltaReport.call(
+          baseline: { 'correctness' => { score: 20, max_score: 30, reasoning: 'No tests' } },
+          context: { 'correctness' => { score: 25, max_score: 30, reasoning: 'Has tests' } },
+          criteria: Criteria.empty
+        )[:response][:delta_report]
+        { success: true, eval_name: 'e', response: { report: report } }
+      end
     end
   end
 end

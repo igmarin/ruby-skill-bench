@@ -100,6 +100,33 @@ module SkillBench
       assert_equal 30, report.context_dimensions['correctness'][:max_score]
     end
 
+    def test_to_h_exposes_scores_verdict_thresholds_and_reasoning
+      report = DeltaReport.call(
+        baseline: build_response_with_reasoning(20, 'Baseline reasoning'),
+        context: build_response_with_reasoning(25, 'Context reasoning'),
+        criteria: build_criteria(20, 5)
+      )[:response][:delta_report]
+
+      expected = {
+        verdict: true,
+        baseline_total: 20,
+        context_total: 25,
+        total_delta: 5,
+        criteria: { pass_threshold: 20, minimum_delta: 5 },
+        deltas: { 'correctness' => 5 },
+        baseline_scores: { 'correctness' => 20 },
+        context_scores: { 'correctness' => 25 },
+        dimensions: {
+          'correctness' => {
+            baseline: { score: 20, max_score: 30, reasoning: 'Baseline reasoning' },
+            context: { score: 25, max_score: 30, reasoning: 'Context reasoning' }
+          }
+        }
+      }
+
+      assert_equal expected, report.to_h
+    end
+
     private
 
     def build_response_with_reasoning(score, reasoning)
