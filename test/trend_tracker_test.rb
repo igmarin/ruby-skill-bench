@@ -132,6 +132,40 @@ module SkillBench
       end
     end
 
+    def test_linked_files_are_never_read_into_the_history
+      target = File.join(@tmp_dir, 'target')
+      File.write(target, '[{"token":"PRIVATE"}]')
+
+      ['', '.bak'].each do |suffix|
+        FileUtils.rm_f(Dir.glob("#{@history_file}*"))
+        File.write(@history_file, '{broken') unless suffix.empty?
+        File.symlink(target, "#{@history_file}#{suffix}")
+        2.times { TrendTracker.new(history_file: @history_file).record(build_result) }
+
+        Dir.glob("#{@history_file}*").each { |file| refute_includes File.read(file), 'PRIVATE' }
+      end
+    end
+
+    def test_a_damaged_history_does_not_replace_a_good_backup
+      ['{broken', 'null'].each do |damaged|
+        File.write(@history_file, damaged)
+        File.write("#{@history_file}.bak", '[{"old":1}]')
+
+        TrendTracker.new(history_file: @history_file).record(build_result)
+
+        assert_equal '[{"old":1}]', File.read("#{@history_file}.bak")
+        assert_equal 2, JSON.parse(File.read(@history_file)).size
+      end
+    end
+
+    def test_a_damaged_history_without_a_backup_is_kept_as_the_backup
+      File.write(@history_file, '{broken')
+
+      TrendTracker.new(history_file: @history_file).record(build_result)
+
+      assert_equal '{broken', File.read("#{@history_file}.bak")
+    end
+
     def test_backup_does_not_copy_the_target_of_a_linked_history
       target = File.join(@tmp_dir, 'target')
       File.write(target, 'private')

@@ -30,6 +30,13 @@ module SkillBench
       # exceeds its execution deadline.
       TERM_GRACE_PERIOD = 2
 
+      # Variables that point git at a repository. A git hook sets some of them, and
+      # the agent's git would then change that repository instead of the sandbox.
+      GIT_REPOSITORY_VARIABLES = %w[
+        GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_PREFIX GIT_NAMESPACE
+        GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES
+      ].freeze
+
       # @return [Hash] The tool definition for the LLM API.
       def self.definition
         {
@@ -162,9 +169,7 @@ module SkillBench
       def self.resolve_invocation(argv, working_dir_path, container_id)
         return [['docker', 'exec', '-w', '/sandbox', container_id, *argv], { pgroup: true }] if container_id
 
-        # Inherited GIT_* variables would point the agent's git at another repository.
-        git_env = ENV.keys.grep(/\AGIT_/).to_h { |name| [name, nil] }
-        [[git_env, *argv], { chdir: working_dir_path.to_s, pgroup: true }]
+        [[GIT_REPOSITORY_VARIABLES.to_h { |name| [name, nil] }, *argv], { chdir: working_dir_path.to_s, pgroup: true }]
       end
       private_class_method :resolve_invocation
 

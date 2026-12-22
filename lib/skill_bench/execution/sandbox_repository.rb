@@ -15,6 +15,7 @@ module SkillBench
       # Options for every git call, so routine operations on untrusted files do
       # not launch external programs:
       #   - core.attributesFile=/dev/null  no user-level .gitattributes drivers
+      #   - core.excludesFile=/dev/null    no personal ignore file, which would hide changes
       #   - core.fsmonitor=false           no fsmonitor hook program
       #   - core.hooksPath=/dev/null       no git hooks (pre-commit, etc.)
       #   - core.symlinks=false            symlinks treated as plain files
@@ -22,6 +23,7 @@ module SkillBench
       # programs to run. Never run host git on a git directory the agent can write.
       HARDENING = [
         '-c', 'core.attributesFile=/dev/null',
+        '-c', 'core.excludesFile=/dev/null',
         '-c', 'core.fsmonitor=false',
         '-c', 'core.hooksPath=/dev/null',
         '-c', 'core.symlinks=false'
@@ -77,7 +79,8 @@ module SkillBench
         FileUtils.cp_r(git_dir, @baseline_git_dir)
       end
 
-      # Shows everything that changed since {#setup}, including work the agent committed.
+      # Compares the files now in the sandbox with those at {#setup}. Work the agent
+      # committed is included, gitignored files are not.
       #
       # @raise [RuntimeError] when a git command fails.
       # @return [String] The diff as valid UTF-8, empty when nothing changed.
@@ -89,7 +92,7 @@ module SkillBench
         output, status = Open3.capture2(self.class.env, *argv, chdir: @work_tree)
         raise "Failed to capture diff in #{@work_tree}" unless status.success?
 
-        output.scrub
+        output.force_encoding(Encoding::UTF_8).scrub
       end
 
       private

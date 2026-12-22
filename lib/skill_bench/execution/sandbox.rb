@@ -87,8 +87,8 @@ module SkillBench
         end
       end
 
-      # Captures everything that changed in the sandbox since setup, including
-      # work the agent committed. See {SandboxRepository}.
+      # Compares the files now in the sandbox with the source, so work the agent
+      # committed is included. Gitignored files are not. See {SandboxRepository}.
       #
       # @return [String] The git diff, or {NO_CHANGES}.
       # @raise [RuntimeError] when the container cannot be stopped or a git command fails.
@@ -131,9 +131,9 @@ module SkillBench
         copy_tree(@source_dir, sandbox_dir, source_real)
       end
 
-      # Recursively copies entries from +src_dir+ into +dst_dir+. Any entry
-      # named `.git`, in any case because some disks ignore it, is skipped so a pre-existing repository (config diff/filter
-      # drivers, hooks) from untrusted source never reaches host git operations.
+      # Recursively copies entries from +src_dir+ into +dst_dir+. Any entry named
+      # `.git`, in upper or lower case because some disks treat them the same, is
+      # skipped, so a repository in untrusted source never reaches host git.
       # {HIDDEN_ROOT_FILES} are skipped at the source root only, as are symlinks to
       # them; the same names in subfolders are fixtures and are copied.
       #
@@ -144,7 +144,7 @@ module SkillBench
       def copy_tree(src_dir, dst_dir, source_real)
         Dir.entries(src_dir).each do |entry|
           next if %w[. ..].include?(entry)
-          next if entry.casecmp?('.git')
+          next if entry.casecmp('.git')&.zero? # casecmp? raises on names that are not valid UTF-8
 
           src = File.join(src_dir, entry)
           dst = File.join(dst_dir, entry)

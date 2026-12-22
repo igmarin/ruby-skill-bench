@@ -134,10 +134,51 @@ module SkillBench
     end
 
     def test_the_users_git_configuration_is_not_used
-      config = write(@root, 'gitconfig', filter_config)
+      write(@root, '.gitconfig', filter_config)
+      write(@root, '.config/git/ignore', "app.rb\n")
       write(@source, '.gitattributes', "* filter=x\n")
 
-      with_env('GIT_CONFIG_GLOBAL' => config) { assert_no_program_runs }
+      with_env('HOME' => @root, 'XDG_CONFIG_HOME' => nil) { assert_no_program_runs }
+    end
+
+    def test_setup_refuses_a_source_that_brought_a_git_directory
+      write(@source, '.git/config', '')
+
+      error = assert_raises(RuntimeError) { Execution::SandboxRepository.new(@source, @root).setup }
+
+      assert_includes error.message, 'git directory'
+    end
+
+    def test_copies_file_names_that_are_not_valid_utf8
+      write(@source, "caf\xE9.txt", 'x')
+
+      in_sandbox { |sandbox| assert_equal 4, Dir.children(sandbox.path).size }
+    rescue Errno::EILSEQ
+      skip 'This file system only takes UTF-8 names'
+    end
+
+    def test_the_diff_is_utf8_in_any_locale
+      saved = Encoding.default_external
+      silence_warnings { Encoding.default_external = Encoding::US_ASCII }
+      in_sandbox do |sandbox|
+        write(sandbox.path, 'app.rb', "caf\u00E9\n")
+
+        assert_includes sandbox.capture_diff, "+caf\u00E9"
+      end
+    ensure
+      silence_warnings { Encoding.default_external = saved }
+    end
+
+    def test_agent_runner_returns_the_diff
+      Agent::ReactAgent.stubs(:call).with do |params|
+        write(params[:working_dir], 'app.rb', "puts 2\n")
+        true
+      end.returns({ success: true, response: { content: 'Done' } })
+
+      answer, diff = Agent::Runner.call({ mode: :baseline, full_eval_path: @source, task_content: 'Task' })
+
+      assert_equal 'Done', answer
+      assert_includes diff, '+puts 2'
     end
 
     def test_the_diff_shows_committed_added_changed_and_deleted_files
@@ -186,6 +227,14 @@ module SkillBench
     end
 
     private
+
+    def silence_warnings
+      verbose = $VERBOSE
+      $VERBOSE = nil
+      yield
+    ensure
+      $VERBOSE = verbose
+    end
 
     def in_sandbox(&)
       Execution::Sandbox.run(@source, &)

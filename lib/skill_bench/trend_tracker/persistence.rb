@@ -14,13 +14,14 @@ module SkillBench
         @history_file = File.expand_path(history_file)
       end
 
-      # Loads history from file with corruption recovery
+      # Loads history from file with corruption recovery. A symlink counts as no
+      # history, because its target would be copied into this directory.
       #
       # @return [Array<Hash>] List of historical entries
       def load
-        return [] unless File.exist?(history_file)
+        return [] unless own_file?(history_file)
 
-        JSON.parse(File.read(history_file), symbolize_names: true)
+        parse(history_file)
       rescue JSON::ParserError => e
         backup = read_backup
         return backup if backup
@@ -57,13 +58,14 @@ module SkillBench
 
       # Copies the current history file to the backup path so the backup keeps
       # the previous good version. No-op on the first run when no history file
-      # exists yet, or when it is a symlink, whose target may not be a history.
+      # exists yet, or when it is damaged and the backup is good.
       # A failed copy is non-fatal: it warns and lets the main write proceed.
       #
       # @return [void]
       def backup_previous_version
         source = history_file
-        return if File.symlink?(source) || !File.file?(source)
+        return unless own_file?(source)
+        return if damaged?(source) && read_backup
 
         replace("#{source}.bak", File.binread(source))
       rescue SystemCallError => e
@@ -78,18 +80,40 @@ module SkillBench
       # @raise [SystemCallError] when the file cannot be written.
       # @return [void]
       def replace(path, content)
-        keep_mode = File.file?(history_file) && !File.symlink?(history_file)
-        mode = keep_mode ? File.stat(history_file).mode & 0o777 : 0o666 & ~File.umask
+        mode = own_file?(history_file) ? File.stat(history_file).mode & 0o777 : 0o666 & ~File.umask
         temp = Tempfile.create(File.basename(path), File.dirname(path), binmode: true)
         temp.write(content)
         temp.chmod(mode)
         temp.close
         File.rename(temp.path, path)
-      rescue SystemCallError
-        FileUtils.rm_f(temp.path) if temp
-        raise
       ensure
         temp&.close
+        FileUtils.rm_f(temp.path) if temp
+      end
+
+      # @param path [String] The path to check.
+      # @return [Boolean] true for a regular file that is not a symlink.
+      def own_file?(path)
+        File.file?(path) && !File.symlink?(path)
+      end
+
+      # @param path [String] The file to read.
+      # @return [Array<Hash>] The entries in it.
+      # @raise [JSON::ParserError] when it does not hold a list of entries.
+      def parse(path)
+        entries = JSON.parse(File.read(path), symbolize_names: true)
+        return entries if entries.is_a?(Array) && entries.all?(Hash)
+
+        raise JSON::ParserError, 'not a list of entries'
+      end
+
+      # @param path [String] The file to check.
+      # @return [Boolean] true when it does not hold a list of entries.
+      def damaged?(path)
+        parse(path)
+        false
+      rescue JSON::ParserError
+        true
       end
 
       # Reads backup file if it exists
@@ -97,9 +121,9 @@ module SkillBench
       # @return [Array<Hash>, nil] Backup data or nil if unavailable
       def read_backup
         backup_path = "#{history_file}.bak"
-        return nil unless File.exist?(backup_path)
+        return nil unless own_file?(backup_path)
 
-        JSON.parse(File.read(backup_path), symbolize_names: true)
+        parse(backup_path)
       rescue JSON::ParserError
         nil
       end
