@@ -71,9 +71,10 @@ With `--runs N`, steps 3 to 11 repeat one after the other without the response c
 
 ### `Execution::Sandbox`
 
-Copies the eval directory into a temporary directory, creates a hardened git repository and starts the container.
+Copies the eval directory into a temporary directory, creates a git repository and starts the container. `Execution::SandboxRepository` runs git.
 
 - It leaves out the root `criteria.json`, `follow_ups.json` and `metadata.json`, so the agent cannot read the rubric or later messages. The same names in subfolders are copied as fixtures.
+- The diff uses a copy of the git directory outside the sandbox. **Do not run host git on the sandbox's own `.git`:** the agent can write to it.
 - It never copies a `.git` entry, and it rejects symlinks that point outside the eval.
 - It builds the `evaluator-sandbox:<VERSION>` image when it is missing. A failed build is a run error, not a fallback to the host.
 - `Tools::RunCommand`, not the sandbox, enforces the command allowlist.
