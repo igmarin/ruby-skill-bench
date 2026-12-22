@@ -24,7 +24,7 @@ module SkillBench
           skill_sources: {},
           llm_providers_config: {
             openai: { api_key: nil, model: 'gpt-4o' },
-            anthropic: { api_key: nil, model: 'claude-sonnet-5-5' },
+            anthropic: { api_key: nil, model: 'claude-sonnet-5-6' },
             gemini: {
               api_key: nil,
               model: 'gemini-1.5-flash-latest',

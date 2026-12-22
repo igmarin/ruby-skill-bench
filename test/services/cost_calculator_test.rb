@@ -65,8 +65,8 @@ module SkillBench
       def test_prices_default_anthropic_model
         usage = { prompt_tokens: 1000, completion_tokens: 1000, total_tokens: 2000 }
 
-        # claude-sonnet-5-5: 1K * $0.002 + 1K * $0.010 = 0.012
-        assert_in_delta 0.012, CostCalculator.call(usage: usage, model: 'claude-sonnet-5-5'), 1e-6
+        # claude-sonnet-5-6: 1K * $0.002 + 1K * $0.010 = 0.012
+        assert_in_delta 0.012, CostCalculator.call(usage: usage, model: 'claude-sonnet-5-6'), 1e-6
       end
 
       def test_prefers_longest_matching_prefix

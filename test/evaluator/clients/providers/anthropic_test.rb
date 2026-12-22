@@ -186,7 +186,7 @@ module SkillBench
       end
 
       def test_default_model_is_current_sonnet
-        assert_equal 'claude-sonnet-5-5', Config::Defaults.config.dig(:llm_providers_config, :anthropic, :model)
+        assert_equal 'claude-sonnet-5-6', Config::Defaults.config.dig(:llm_providers_config, :anthropic, :model)
       end
 
       def test_replays_assistant_thinking_blocks_unchanged

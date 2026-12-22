@@ -568,7 +568,7 @@ SkillBench creates and manages three files in your project. Understanding them h
 **Key rules:**
 - Configuration is loaded in this order: **code defaults** → `~/.skill-bench.json` (user-wide) → `./skill-bench.json` (local) → **environment variables**. Later sources override earlier ones.
 - If `api_key` is `null`, SkillBench looks for the matching environment variable (e.g. `SKILL_BENCH_OPENAI_API_KEY`).
-- `config.model` is optional. If you leave it out and no model environment variable is set, SkillBench uses the provider's default model (e.g. `claude-sonnet-5-5` for `anthropic`).
+- `config.model` is optional. If you leave it out and no model environment variable is set, SkillBench uses the provider's default model (e.g. `claude-sonnet-5-6` for `anthropic`).
 - `allowed_commands` is a **safeguard**, not a convenience. By default the agent cannot run *any* shell command. Add only what your evals need.
 - `allow_host_execution` (default `false`) gates whether `run_command` may run on the host when no container isolation is active. When Docker starts a container successfully, host execution is not used. When Docker is unavailable, leaving this `false` means `run_command` **fails closed** (refuses to execute). Set it to `true` only if you accept that allowed commands run directly on your machine inside the temporary sandbox directory.
 
