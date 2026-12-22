@@ -505,7 +505,7 @@ module SkillBench
         end
         [judge_failure, agent_failure].each do |result|
           assert_equal 3000, result[:tokens][:total_tokens]
-          assert_in_delta 0.025, result[:cost]
+          assert_in_delta 2 * CostCalculator.call(**paid, model: 'gpt-4o'), result[:cost], 1e-9
         end
         [empty_skill, config_failure].each { |result| assert_equal 0, result[:tokens][:total_tokens] }
       end
@@ -526,7 +526,7 @@ module SkillBench
 
         assert scored[:success]
         assert_equal 7500, scored[:tokens][:total_tokens]
-        assert_in_delta 0.0625, scored[:cost]
+        assert_in_delta 5 * CostCalculator.call(usage: usage, model: 'gpt-4o'), scored[:cost], 1e-9
         refute failed[:success]
         assert_includes failed[:response][:error][:message], 'Invalid JSON'
         assert_equal 9000, failed[:tokens][:total_tokens]
