@@ -1,171 +1,140 @@
 # SkillBench architecture
 
-## Executive summary
+For contributors. To use the tool, start with the [README](../README.md).
 
-Ruby Skill Bench is a Ruby gem that runs the same coding task twice: once without skill context (baseline) and once with it (context). An LLM judge scores each run independently. `DeltaReport` then decides pass or fail from the context total and the delta.
+SkillBench runs the same coding task twice: once without the skill (baseline) and once with it (context). A blind LLM judge scores each run separately. `DeltaReport` then decides pass or fail from the context total and the delta.
 
-Source of truth for a run is the eval directory (`task.md` + `criteria.json`), the skill files loaded into context, and `skill-bench.json` (plus env overrides). Runtime artifacts are a temp git sandbox and `.skill-bench-trends.json`.
+A run reads three things:
 
-The rule a contributor must not break: host command execution is fail-closed. `run_command` runs inside the Docker `evaluator-sandbox` image when a daemon and image are available. Otherwise it refuses unless `allow_host_execution` is explicitly true.
+- the eval directory: `task.md`, `criteria.json` and optional `follow_ups.json`
+- the skill's `SKILL.md`
+- `skill-bench.json`, plus environment overrides
 
-### System architecture
+It writes `.skill-bench-trends.json` (and a `.bak` copy) in the current directory. Agents work in a temporary git sandbox that is deleted afterwards.
 
-```text
-User / CI
-    |
-    v
-bin/skill-bench  ->  SkillBench::CLI
-    |
-    +-- init / validate / skill / eval / compare
-    +-- run  ->  Commands::Run  ->  Services::RepeatRunnerService  ->  RunnerService
-                                      |
-                                      +-- EvalResolver, SkillResolverService, ProviderResolver
-                                      +-- ContextLoaderService (ContextHydrator)
-                                      +-- Parallel: baseline agent | context agent
-                                      |     Sandbox (tmp git, optional Docker)
-                                      |     ReactAgent + Tools + Client
-                                      +-- Evaluation::Runner (blind Judge x2, concurrent)
-                                      +-- DeltaReport
-                                      +-- TrendRecorderService
-                                      +-- CostCalculator
-                                      v
-                                 OutputFormatter (human / json / junit / html)
-```
-
-Outside the gem: LLM HTTP APIs (OpenAI-compatible and native), optional Docker daemon, optional ecosystem `registry.json` for `--pack`.
-
-### Dependency hierarchy
-
-```text
-CLI  ->  Commands  ->  Services (RunnerService, RepeatRunnerService, BatchRunnerService, ComparisonRunner)
-                         |
-                         +--> Agent / Tools
-                         +--> Execution (Sandbox, ContextHydrator)
-                         +--> Evaluation::Runner -> Judge -> Clients
-                         +--> Config
-                         +--> Models (Eval, Skill, Criteria, Provider)
-```
-
-Dependencies point inward: CLI does not call providers; agents do not load config files; clients do not know about evals. Adding a provider means a `Clients::Providers::*` class plus a `ProviderSchemas` entry. Adding a command means a `Cli::*Command` plus a `Commands::*` object. Do not reverse that.
-
----
-
-## Eval run lifecycle
-
-Exact order for `skill-bench run <eval> --skill <name>`:
-
-1. `SkillBench::CLI` shifts the subcommand and calls `Cli::RunCommand`.
-2. `RunCommand` parses flags (`--skill`, `--pack`, `--format`, `--all`, `--evals-dir`, `--runs`, `--summary`, `--cache`). `--cache` sets `SKILL_BENCH_CACHE=1`.
-3. `Commands::Run` calls `Services::RepeatRunnerService`, which hands a single run straight to `Services::RunnerService.call`. With `--runs N` it repeats steps 4 to 10 and 12 one after the other, bypasses the response cache for the repeats, records one trend entry, and merges the reports into a `MeanDeltaReport`.
-4. `EvalResolver` loads `task.md` and `criteria.json`, and checks the optional `follow_ups.json`. Path with `/` is used as-is; otherwise `evals/` is prepended.
-5. `SkillResolverService` resolves skills (local path, `skill_sources`, or `--pack` via `Registry::PackResolver`).
-6. `ProviderResolver` builds a `Models::Provider` from `Config` (defaults, then `~/.skill-bench.json`, then `./skill-bench.json`, then `ENV`).
-7. `ContextLoaderService` / `Execution::ContextHydrator` reads skill files. Allowed extensions: `.md`, `.rb`, `.json`, `.yml`, `.yaml`, `.txt`. Per-file cap 50_000 bytes. Total cap 1_000_000 bytes. Symlinks are skipped. Empty context is an error.
-8. `RunnerService` runs baseline and context agents concurrently (`Parallel.map`, two threads). `PromptBuilderService` gives both the same system prompt; the context agent's adds only a skill section. Each agent runs inside `Execution::Sandbox.run`: copy sources into `Dir.mktmpdir`, hardened `git init`, start Docker if available, yield, stop container, delete the tempdir.
-9. `Evaluation::Runner` judges baseline and context concurrently. Both judges get `skill_context: nil` (skill text is only for the executing agent). The judge never sees both outputs in one call.
-10. `DeltaReport` computes per-dimension deltas. Verdict is `context_total >= pass_threshold AND total_delta >= minimum_delta`.
-11. `TrendRecorderService` appends `.skill-bench-trends.json` and keeps `.skill-bench-trends.json.bak`.
-12. `CostCalculator` estimates USD from aggregated token usage.
-13. `Cli::ResultPrinter` / `SkillBench::OutputFormatter` prints human, json, junit, or html and returns exit 0 or 1.
-
-Batch mode (`--all` / `--evals-dir`) uses `BatchRunnerService`, which calls `RepeatRunnerService` once per eval. `compare` runs `RunnerService` twice via `ComparisonRunner`.
-
-Failure behavior:
-
-- Missing provider config returns a config error envelope; it does not raise through the CLI.
-- Agent `:error` status (provider or network failure) short-circuits judging.
-- A run that hits `max_iterations` gets `:cut_off` status. It is judged on its diff and last message, and the result's `cut_off` array names it in every output format. It is not added to the trend history.
-- Judge parse failure returns `{ success: false, response: { error: { message: } } }`.
-- `run_command` with no container and `allow_host_execution` false returns `HOST_EXECUTION_REFUSED` and does not exec.
-
----
+**Do not break this rule:** command execution on the host is fail-closed. `run_command` runs in a Docker container when the Docker daemon responds. Without a container it refuses, unless `allow_host_execution` is explicitly true.
 
 ## Components
 
-### `SkillBench::CLI`
+```text
+bin/skill-bench -> SkillBench::CLI
+  init / skill / eval / validate
+  compare -> Services::ComparisonRunner -> RunnerService, twice
+  run     -> Commands::Run -> Services::RepeatRunnerService -> RunnerService
+  run --all / --evals-dir -> Services::BatchRunnerService -> RepeatRunnerService per eval
 
-Owns ARGV dispatch and exit codes. Does not own eval scoring. Subcommands: `init`, `run`, `compare`, `skill`, `eval`, `validate`/`doctor`, `help`.
+Services::RunnerService
+  EvalResolver, SkillResolverService, ProviderResolver, ContextLoaderService
+  PromptBuilderService
+  two agents at once:  AgentSpawnerService -> Execution::Sandbox + Agent::ReactAgent
+  CostCalculator
+  two judges at once:  Evaluation::Runner -> Judge::Prompt, Judge::Judge
+  DeltaReport
+  TrendRecorderService
 
-### `Services::RunnerService`
+Result -> OutputFormatter (human / json / junit / html)
+```
 
-Owns one eval's baseline+context orchestration, token aggregation, and the envelope passed to the printer. Does not own HTTP or git. Depends on resolvers, sandbox/agent spawners, `Evaluation::Runner`, `TrendRecorderService`, `CostCalculator`.
+Dependencies point inward: the CLI calls commands and services, services call agents, the judge and clients. Agents do not load eval config, and clients know nothing about evals. No CLI command calls a provider directly. `validate` creates a client only to list its missing settings, without a network call.
+
+To add a provider or a command, follow [CONTRIBUTING.md](../CONTRIBUTING.md).
+
+## Eval run lifecycle
+
+The order for `skill-bench run <eval> --skill <name>`:
+
+1. `SkillBench::CLI` picks the subcommand and calls `Cli::RunCommand`, which parses the flags. `--cache` sets `SKILL_BENCH_CACHE=1`.
+2. `Commands::Run` calls `RepeatRunnerService`, which hands a single run straight to `RunnerService`.
+3. `EvalResolver` loads the eval. A name containing `/` is used as a path; otherwise `evals/` is prepended.
+4. `SkillResolverService` finds the skills: by path, by name, or through `Registry::PackResolver` with `--pack`.
+5. `ProviderResolver` reads `./skill-bench.json` and the provider's environment variables. A missing or malformed file falls back to the mock provider with a warning on stderr.
+6. `ContextLoaderService` reads each skill's `SKILL.md`. It reads no other file in the skill directory; step 7 has one exception. Empty content is an error.
+7. `PromptBuilderService` builds the baseline prompt, then the context prompt: the same text plus a skill section. For a `skill_bundle_xml` eval without a `source/` directory, that section also holds top-level files of the inferred skill directory, so they are sent to the provider. See [`Execution::ContextHydrator`](#executioncontexthydrator).
+8. Both agents run concurrently, each in its own `Execution::Sandbox`. The mock provider skips the agents and the sandbox.
+9. `CostCalculator` estimates USD from the tokens of the two agents. Judge calls are not counted.
+10. `Evaluation::Runner` judges both outputs concurrently, in separate requests. Neither judge gets the skill text or the other output.
+11. `DeltaReport` computes the deltas. The verdict is `context_total >= pass_threshold AND total_delta >= minimum_delta`.
+12. `TrendRecorderService` appends the result to `.skill-bench-trends.json`.
+13. `Cli::ResultPrinter` prints the result and returns the exit code.
+
+With `--runs N`, steps 3 to 11 repeat one after the other without the response cache. `MeanDeltaReport` merges the reports, and step 12 records one entry with the means.
+
+### Failures
+
+- A missing API key returns an error result before any agent starts.
+- If an agent ends with a provider, network or Docker error, the run stops before judging.
+- An agent that reaches `max_iterations` is marked `cut_off`. It is still judged, the result names it, and the run is not added to the trend history.
+- A judge reply that cannot be parsed fails the run.
+- Errors use `{ success: false, response: { error: { message: } } }`.
+
+## Main classes
 
 ### `Execution::Sandbox`
 
-Owns the temp directory, hardened git (`core.hooksPath=/dev/null`, no source `.git` copy), and container lifecycle. The eval's root `criteria.json` and `metadata.json` are not copied, so agents cannot read the rubric; same-named files in subfolders are fixtures and are copied. Image ref is `evaluator-sandbox:<VERSION>`. Docker run flags: `--network none`, non-root `--user uid:gid`, `--cap-drop ALL` (then CHOWN and DAC_OVERRIDE), `--security-opt no-new-privileges`, volume mount of the sandbox. Does not own command allowlisting (`Tools::RunCommand` does).
+Copies the eval directory into a temporary directory, creates a hardened git repository and starts the container.
 
-### `Execution::ContextHydrator`
+- It leaves out the root `criteria.json`, `follow_ups.json` and `metadata.json`, so the agent cannot read the rubric or later messages. The same names in subfolders are copied as fixtures.
+- It never copies a `.git` entry, and it rejects symlinks that point outside the eval.
+- It builds the `evaluator-sandbox:<VERSION>` image when it is missing. A failed build is a run error, not a fallback to the host.
+- `Tools::RunCommand`, not the sandbox, enforces the command allowlist.
 
-Owns packing skill files into XML for the agent system prompt. Does not own skill path resolution.
+See [docker.md](docker.md) for the image and container settings.
 
 ### `Agent::ReactAgent`
 
-Owns the Thought → Tool → Observation loop, capped at `max_iterations` (default 25). With follow-up messages the loop goes on after each final reply, and the cap covers the whole conversation, not each turn. Tools: `read_file`, `write_file`, `run_command`. Does not own judging.
+Loops over thought, tool call and observation, up to `config.max_iterations` steps (default 25). With follow-up messages the limit covers the whole conversation. The tools are `read_file`, `write_file` and `run_command`. The file tools run in the host process and are limited to the sandbox directory.
 
-### `Evaluation::Runner`
+### `Evaluation::Runner` and the judge
 
-Owns blind judging and the call to `DeltaReport`. Two judge HTTP calls, concurrent, order preserved. Each prompt has separate fenced sections for the final message, the diff, files left under `.git`, and the tool log (`Judge::EvidenceSections`). `Services::SkillBlinder` keeps skill names and skill file paths out of the log and the `.git` paths. Does not own agent execution.
-
-### `DeltaReport`
-
-Owns per-dimension arithmetic and the boolean verdict. Does not call the network.
+`Judge::EvidenceSections` gives each judge the final message, the diff, files left under `.git` and the tool log in separate fenced sections. `Services::SkillBlinder` removes skill names and failed reads of skill files from the log and the `.git` paths. See [blind-comparisons.md](blind-comparisons.md).
 
 ### `Clients::BaseClient` and `ProviderRegistry`
 
-Own HTTP to LLM providers (Faraday, retries, response normalization). Registered providers: openai, anthropic, gemini, ollama, azure, groq, deepseek, mistral, opencode, openrouter, xai, bedrock, plus mock and null. Do not own eval files.
+`BaseClient` handles HTTP, retries and response parsing. Each provider registers itself in `ProviderRegistry`. An unknown name gets `NullClient`. Requests time out after 120 seconds and get at most three attempts.
 
-### `Config`
+### Two config readers
 
-Owns the hierarchy Defaults → home JSON → local JSON → ENV. `EnvOverrides` maps `SKILL_BENCH_*` keys. Mistral has no env mapping; its key is `config.api_key` in JSON. Azure env key is `SKILL_BENCH_AZURE_OPENAI_API_KEY`.
+The agent and the judge do not read their settings from the same place.
 
-### `SkillBench::OutputFormatter`
+- The agent uses `Models::Provider#merged_config`: `SKILL_BENCH_<PROVIDER>_<SETTING>`, then `<PROVIDER>_<SETTING>`, then the `config` block of `./skill-bench.json`. If none of these names a model, it uses the model in the `Config` store, which can come from `~/skill-bench.json`, then the provider's default in `ProviderSchemas`.
+- The judge gets the API key, model and provider name from there. It reads transport settings such as `base_url`, `endpoint` and `location` from the `Config` store.
 
-Owns user-facing result text. Delegates to `JsonFormatter`, `JUnitFormatter`, `HtmlFormatter`, `DeltaTableFormatter`, `IterationFormatter`, `FeedbackGenerator`. Distinct from `Services::OutputFormatter`, which prepares a run's evidence for the judge.
+The `Config` store is layered: defaults, `~/skill-bench.json`, `./skill-bench.json`, then the variables listed in `Config::EnvOverrides`. It also supplies shared settings such as `allowed_commands`. The home file cannot set the provider or the API key of a run.
 
-### `ErrorLogger`
+See [configuration.md](configuration.md) for the settings that reach both.
 
-Logs message plus first five backtrace lines. Uses `Rails.logger` when `Rails` is defined; otherwise `warn`.
+### `Execution::ContextHydrator`
 
----
+Inlines files as XML, only for evals whose `metadata.json` has `"context_mode": "skill_bundle_xml"`. It reads the eval's `source/` directory into both prompts. Without one, it reads the inferred skill directory into the context prompt only. Only top-level `.md`, `.rb`, `.json`, `.yml`, `.yaml` and `.txt` files are read. Symlinks and files over 50,000 bytes are skipped. If the total exceeds 1,000,000 bytes, nothing is inlined.
 
-## Command isolation
+### Two output formatters
 
-See [docker.md](docker.md) for the image contract and `rake docker:build`. Live Docker tests are opt-in via `SKILL_BENCH_DOCKER_TESTS=1`.
-
----
+`SkillBench::OutputFormatter` prints results for the user. `Services::OutputFormatter` prepares a run's evidence for the judge.
 
 ## Source map
 
-| Concept | Authoritative file |
+| Concept | File |
 | --- | --- |
 | CLI dispatch | `lib/skill_bench/cli.rb` |
 | Single eval | `lib/skill_bench/services/runner_service.rb` |
-| Blind judge | `lib/skill_bench/evaluation/runner.rb` |
+| Repeated eval | `lib/skill_bench/services/repeat_runner_service.rb` |
+| Agent and judge prompts | `lib/skill_bench/services/prompt_builder_service.rb`, `lib/skill_bench/judge/prompt.rb` |
+| Blind judging | `lib/skill_bench/evaluation/runner.rb` |
 | Verdict | `lib/skill_bench/delta_report.rb` |
-| Sandbox + Docker | `lib/skill_bench/execution/sandbox.rb` |
-| Host exec gate | `lib/skill_bench/tools/run_command.rb` |
-| Context caps | `lib/skill_bench/constants.rb` (`ContextHydration`) |
-| Config hierarchy | `lib/skill_bench/config.rb` |
-| Provider env keys | `lib/skill_bench/config/env_overrides.rb` |
-| Provider list | `lib/skill_bench/clients/provider_schemas.rb` |
-| Image contract | `docs/docker.md` |
+| Sandbox and container | `lib/skill_bench/execution/sandbox.rb` |
+| Command checks | `lib/skill_bench/tools/run_command.rb` |
+| Limits and blocklist | `lib/skill_bench/constants.rb` |
+| Agent settings | `lib/skill_bench/models/provider.rb` |
+| Config store | `lib/skill_bench/config.rb` |
+| Provider list and default models | `lib/skill_bench/clients/provider_schemas.rb` |
 
-Deprecated entry points still in the tree, not on the live path: `SkillBench::Runner`, `EvaluateCommand`, `Task::Evaluator`.
+For the other files, see [`lib/skill_bench/README.md`](../lib/skill_bench/README.md) and the READMEs it links to.
 
----
+## Code that `skill-bench run` does not use
 
-## Verification
+These classes are still in the tree. Do not extend them:
 
-| Claim | Evidence |
-| --- | --- |
-| CLI subcommands | `SkillBench::CLI#call` case in `lib/skill_bench/cli.rb` |
-| Concurrent agents | `RunnerService#run_agents_concurrently` |
-| Concurrent judges | `Evaluation::Runner#run_judges_concurrently` |
-| Verdict formula | `DeltaReport#determine_verdict` |
-| Fail-closed host exec | `Tools::RunCommand` + `Sandbox` comments and `allow_host_execution` default |
-| Docker flags | `Sandbox#start_container` |
-| Context size caps | `Constants::ContextHydration` + `ContextHydrator#collect_context_files` |
-| `--cache` | `Cli::RunCommand` sets `ENV['SKILL_BENCH_CACHE']`; `HelpPrinter` documents it |
-| OpenRouter env | `EnvOverrides::ENV_TO_PROVIDER_SETTINGS` |
-
-Evidence gap: whether every provider in `ProviderSchemas` is registered at boot is covered by client tests under `test/evaluator/clients/`, not by a single registry integration test named in this document.
+- `SkillBench::Runner`, `EvaluateCommand` and `Task::Evaluator`, all marked `@deprecated`
+- `Agent::Runner`, `Agent::Summary` and `Task::FileReader`
+- `HistoryRecorder`, `Interactive` and `Migration::ProviderMigrator`
+- `Services::OptionParserService`, `ResultPrinterService`, `JudgeScoreParserService`, `OutputPersistenceService` and `SourcePathResolverService`

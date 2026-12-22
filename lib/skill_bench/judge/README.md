@@ -1,20 +1,13 @@
-# Judge Subsystem
+# Judge
 
-Evaluates AI-generated code modifications by calling an LLM judge.
-
-## Components
+Scores one agent output against the criteria. The judge does not see the skill or the other run. See [docs/blind-comparisons.md](../../../docs/blind-comparisons.md).
 
 | File | Class | Purpose |
-|------|-------|---------|
-| `judge.rb` | `Judge::Judge` | Orchestrates the LLM judge call |
-| `prompt.rb` | `Judge::Prompt` | Builds structured prompts from task + criteria |
-| `evidence_sections.rb` | `Judge::EvidenceSections` | Lays out the final message or conversation, diff, `.git` files and tool log as fenced sections |
-| `response.rb` | `Judge::Response` | Parses and validates judge JSON responses |
-| `variance.rb` | `Judge::Variance` | Sample mean/stddev/spread over repeated totals |
-| `test/fixtures/judge_traces/` | — | Golden judge JSON that must keep parsing |
+| --- | --- | --- |
+| `prompt.rb` | `Judge::Prompt` | Builds the prompt from the task, criteria and evidence |
+| `evidence_sections.rb` | `Judge::EvidenceSections` | Puts the final message or conversation, diff, `.git` files and tool log in fenced sections |
+| `judge.rb` | `Judge::Judge` | Calls the model: `Judge.call(prompt:, client_params: {})` |
+| `response.rb` | `Judge::Response` | Parses and checks the scores in the reply |
+| `variance.rb` | `Judge::Variance` | Mean, standard deviation and spread of repeated totals |
 
-## Usage
-
-```ruby
-response = SkillBench::Judge::Judge.new(task:, criteria:, output:).call
-```
+The replies in `test/fixtures/judge_traces/` must keep parsing.

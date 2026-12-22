@@ -1,120 +1,76 @@
-# Testing Guide: Evaluations & Workflows
+# Evals and output reference
 
-This guide explains how to run evaluations and how to create new evaluation tasks for skills and workflows.
+How eval files work, what the judge sees, and what each output format contains.
 
-## Running Evaluations
+- New here? Start with the [first eval guide](first-eval-guide.md).
+- Advice on writing good evals and reading scores: [recommended usage](recommended-usage.md).
+- Providers, keys, allowed commands, Docker: [configuration](configuration.md).
 
-The primary tool for running evaluations is the `skill-bench` CLI.
+`follow_ups.json` and `--runs` need version 2.2.0 or newer.
 
-### Basic Usage
+## Contents
 
-To run a specific evaluation task:
+- [Eval files](#eval-files)
+- [Should-not-trigger evals](#should-not-trigger-evals)
+- [Running evals](#running-evals)
+- [Verdict and exit codes](#verdict-and-exit-codes)
+- [Output formats](#output-formats)
+- [Trends file](#trends-file)
+- [Generating evals from Ruby](#generating-evals-from-ruby)
+- [CI and the GitHub Action](#ci-and-the-github-action)
 
-```bash
-skill-bench run my-eval --skill=my-skill
-```
+## Eval files
 
-Provider is read from `skill-bench.json` — no `--provider` flag needed.
+An eval is a directory, normally `evals/<name>/`:
 
-### Output Formats
+| File | Required | Purpose |
+|------|----------|---------|
+| `task.md` | Yes | The message both agents receive. |
+| `criteria.json` | Write one always | What the judge scores. Without it the run continues, but the scores mean nothing. |
+| `follow_ups.json` | No | Later user messages. |
+| `metadata.json` | No | Context mode, see [configuration](configuration.md#context-mode). |
+| Anything else | No | Starting files. Copied to the root of the agent's sandbox. |
 
-**Human-readable (default):**
+Each agent works in its own temporary copy of the directory. `criteria.json`, `follow_ups.json`, `metadata.json` and any `.git` entry are left out of the copy. A symlink that points outside the eval directory stops the run.
 
-```text
-═══════════════════════════════════════════════════════
-  Eval: my-eval
-  Skill: my-skill
-  Provider: openai
-═══════════════════════════════════════════════════════
+There are two ways to create one:
 
-  DIMENSION                BASELINE   CONTEXT    DELTA
-  ──────────────────────── ───────── ───────── ───────
-  Correctness (30)                12        28    +16
-  Skill Adherence (25)             5        22    +17
-  Code Quality (20)               10        16     +6
-  Test Coverage (15)               3        13    +10
-  Documentation (10)               2         8     +6
-  ──────────────────────── ───────── ───────── ───────
-  TOTAL                          32/100    87/100   +55
+- `skill-bench eval new my-eval` writes placeholder text for you to replace.
+- `skill-bench eval generate my-skill --name my-eval` sends `SKILL.md` to your provider and writes the reply as `task.md` and `criteria.json`. This is a paid request. Without `--name`, the eval is called `my-skill-eval`. With `mock` as the provider, or no `skill-bench.json`, it makes no request: it writes the same generic task for every skill and does not use `SKILL.md`. Otherwise treat the result as a draft: check that the task does not give away the skill's rules, and write your own `skill_adherence` description.
 
-  VERDICT: PASS (threshold: 70, minimum delta: 10)
-═══════════════════════════════════════════════════════
-```
-
-**JSON:**
-
-```bash
-skill-bench run my-eval --skill=my-skill --format json
-```
-
-**JUnit XML:**
-
-```bash
-skill-bench run my-eval --skill=my-skill --format=junit
-```
-
-### Batch Processing
-
-To run an eval with a path containing a slash:
-
-```bash
-skill-bench run evals/my-eval --skill=my-skill
-```
-
-The evaluator resolves the path automatically.
-
-### Overriding Skill Context
-
-By default, the evaluator infers the skill path from the evaluation path. If you need to test an evaluation against a different skill:
-
-```bash
-skill-bench run my-eval --skill=skills/custom-skill
-```
-
-## Creating New Evaluations
-
-An evaluation task consists of a directory containing at least two files: `task.md` and `criteria.json`. An optional `follow_ups.json` adds more user turns.
+Both overwrite an existing eval, and `eval generate` deletes the directory when the generated criteria are invalid. Always use a new name.
 
 ### 1. The Task (`task.md`)
 
-This file contains the instructions for the AI agent. It should describe a specific problem to solve or a feature to implement.
-
-**Best Practices:**
-
-- Provide clear context and requirements.
-- Include a description of the current codebase state.
-- Specify the desired outcome.
-- List acceptance criteria as numbered items (the judge checks these).
-
-**Example — Good task.md:**
+The agents and the judge get this file as written. Describe the starting state, the result you want, and requirements that can be checked one by one:
 
 ```markdown
-Create a `PasswordValidator` class that:
+Create a `PasswordValidator` class in `password_validator.rb` that:
 
-1. Accepts a `password` string
-2. Validates minimum length of 8 characters
-3. Validates presence of at least one uppercase letter
-4. Validates presence of at least one digit
-5. Returns `{ valid: true }` or `{ valid: false, errors: [...] }`
-6. Includes RSpec tests with 100% branch coverage
-7. Uses `# frozen_string_literal: true`
-8. Has YARD docs for the class and all public methods
+1. Accepts a `password` string.
+2. Requires at least 8 characters, one uppercase letter and one digit.
+3. Returns `{ valid: true }` or `{ valid: false, errors: [...] }`.
+4. Has RSpec tests for each rule, passing and failing.
 ```
-
-**Why this works:** Each numbered item is a discrete acceptance criterion the judge can verify independently. Vague tasks like "create a password validator" produce inconsistent scores because the judge has to guess what "good" means.
 
 ### 2. The Criteria (`criteria.json`)
 
-This file defines the evaluation dimensions, weights, and thresholds:
-
 ```json
 {
-  "context": "Evaluate whether the skill helps build a proper API REST collection",
+  "context": "Evaluate a password validator written as a service object",
   "dimensions": [
     { "name": "correctness", "max_score": 30 },
-    { "name": "skill_adherence", "max_score": 25 },
+    {
+      "name": "skill_adherence",
+      "max_score": 25,
+      "description": "The class has one public entry point, `.call`. Validation failures are returned as a hash, never raised."
+    },
     { "name": "code_quality", "max_score": 20 },
-    { "name": "test_coverage", "max_score": 15 },
+    {
+      "name": "test_coverage",
+      "max_score": 15,
+      "description": "Every rule has one passing and one failing test."
+    },
     { "name": "documentation", "max_score": 10 }
   ],
   "pass_threshold": 70,
@@ -122,31 +78,39 @@ This file defines the evaluation dimensions, weights, and thresholds:
 }
 ```
 
-**Fields:**
+| Field | Required | Description |
+|-------|----------|-------------|
+| `context` | No | One line telling the judge what the eval measures. |
+| `dimensions` | Yes | List of dimensions. The `max_score` values must add up to 100. |
+| `dimensions[].name` | Yes | All five names below must be present. You can add your own. |
+| `dimensions[].max_score` | Yes | Number. The weight of the dimension. |
+| `dimensions[].description` | No | Replaces the default text for the five core names. Always write one for a dimension you add: it has no default. |
+| `pass_threshold` | Yes for `validate` | Lowest context score that passes. An integer from 0 to 100. `run` uses 70 if it is missing. |
+| `minimum_delta` | Yes for `validate` | Smallest gain over the baseline that passes. An integer, may be negative. `run` uses 10 if it is missing. |
 
-| Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `context` | string | Yes | Shown to the judge. Describes what the eval measures. |
-| `dimensions` | array | Yes | Array of `{ name, max_score }` objects. Must include all 5 core dimensions. `max_score` values must sum to exactly 100. |
-| `pass_threshold` | integer | No | Minimum context score to pass. Default: 70. |
-| `minimum_delta` | integer | No | Minimum improvement over baseline to pass. Default: 10. May be negative, see [Should-not-trigger evals](#should-not-trigger-evals). |
-| `description` (per dimension) | string | No | Overrides the built-in default description for that dimension. |
+Default descriptions:
 
-**Custom dimension descriptions** are especially useful when a skill has specific hard rules. For example, if your skill requires the `.call` pattern, you can tell the judge exactly what to look for:
+| Dimension | Default description |
+|-----------|---------------------|
+| `correctness` | Does the output fulfill the task requirements? Are all specified behaviors present and correct? |
+| `skill_adherence` | Did the agent follow the specific patterns, hard gates, and workflows defined in the skill? |
+| `code_quality` | Is the code clean, well-structured, free of smells, follows SRP, and avoids duplication? |
+| `test_coverage` | Are there meaningful tests? Do they test the right things? Are they following TDD/best practices from the skill? |
+| `documentation` | Is there adequate YARD documentation, clear intent, and helpful inline comments where needed? |
 
-```json
-{
-  "name": "skill_adherence",
-  "max_score": 25,
-  "description": "Did the agent create a class with a `.call` class method that returns `{ success: bool, response: { ... } }`?"
-}
+**Always replace the `skill_adherence` description.** The judge never sees the skill, so it cannot check "defined in the skill". Name what should be visible in the result.
+
+Check the file before you spend tokens:
+
+```bash
+skill-bench validate --criteria evals/my-eval/criteria.json
 ```
 
-This produces more consistent scores than the generic default description.
+Without `--criteria`, `validate` looks only at `./criteria.json` and skips the check if it is not there. `validate` does not notice a missing core dimension or an invalid `follow_ups.json`. `run` stops on both, for example with `Failed to load criteria: missing required core dimensions: ...`. A run with the mock provider finds these for free.
 
 ### 3. Follow-Up Messages (`follow_ups.json`, optional)
 
-Some skills only show their value over several turns, such as an interview or holding a position under pushback. Add a `follow_ups.json` next to `task.md`: a JSON array of user messages, sent in order.
+Use follow-ups when a skill shows its value over several turns, such as an interview or holding a position under pushback. The file is a JSON array of user messages, sent in order:
 
 ```json
 [
@@ -155,108 +119,53 @@ Some skills only show their value over several turns, such as an interview or ho
 ]
 ```
 
-- Both agents get the same messages. Each one is sent after the agent's final reply (a reply without a tool call) to the one before.
-- The messages are fixed. They cannot react to what the agent asked, so write them to make sense after any reply.
-- `max_iterations` covers the whole conversation, not each turn. Raise it when you add follow-ups. If it runs out, the messages left are not sent and the run is scored as cut off.
-- The file is not copied to the agent's sandbox. An invalid file stops the eval before any model call.
-- Without the file, the eval has one turn.
+- Both agents get the same messages. Each is sent after the agent's final reply (one without a tool call) to the message before.
+- The messages are fixed. They cannot react to the agent, so write them to make sense after any reply.
+- `max_iterations` covers the whole conversation, not each turn. Raise it when you add follow-ups. If it runs out, the remaining messages are not sent and the run counts as cut off.
+- An invalid file stops the eval before any model call.
 
 ### 4. What the Judge Sees
 
-Understanding the judge prompt helps you write better tasks and criteria. The judge receives a structured prompt with these sections:
+The judge is a separate model request that scores one run. It is called twice per eval, once for the baseline and once for the context run, and never sees both together. Nothing tells it which run had the skill. The judge runs no code: it only reads this prompt.
 
 ```text
 ## Task
-[Contents of task.md]
+[task.md]
 
 ## Criteria
-Context: [Contents of criteria.json context]
+Context: [context from criteria.json]
 Dimensions:
 - correctness: max_score=30, description=...
-- skill_adherence: max_score=25, description=...
 ...
 
 ## Agent Final Message
-[The agent's last reply]
+[the agent's last reply]
 
 ## Code Changes (git diff)
-[Uncommitted changes in the working tree]
+[changes the agent has not committed, including new files]
 
 ## Files Written Under .git
-[Path and content of files the agent left under .git, such as drafts. Git's own files are left out.
- At most 20 files, 4,000 bytes each.]
+[files the agent left under .git, such as drafts; Git's own files are left out;
+ at most 20 files, 4,000 bytes each]
 
 ## Tool Log
 1. [success] read_file app/models/user.rb
 2. [error, exit 1] run_command bundle exec rspec spec/models/user_spec.rb
 3. [success] write_file app/models/user.rb
-[Every tool call in order: status, tool, path or command. Never tool output. Logs over 60 calls keep the first and last 30.]
 
 ## Instructions
-Score each dimension independently. Return JSON with:
-- "dimensions": object mapping each dimension name to { "score": number, "max_score": number, "reasoning": string }
-- "overall_reasoning": string summarizing the evaluation
+[score each dimension independently and return JSON]
 ```
 
-With follow-ups, a `## Conversation` section replaces the final message. It shows every turn, labelled `### Turn 1: User`, `### Turn 1: Agent` and so on, and each tool-log line names its turn.
+- The tool log lists the calls in order with its status, tool, and path or command. It never contains tool output. Logs over 60 calls keep the first 30 and the last 30. This lets you score process, for example "runs the spec before editing the class". Failed attempts to read files that belong to the skill are left out, because they would show which run had it. Do not write criteria that depend on them.
+- If the agent commits its work, the diff no longer shows it. Do not ask for a commit in `task.md`.
+- With follow-ups, a `## Conversation` section replaces the final message. It shows each turn, and each tool log line starts with its turn, as in `[turn 2] [success] ...`.
+- The task and the agent's output sit inside fences that mark them as untrusted. A `Harness note:` line says when a section is empty or the run was cut off.
+- Skill names are removed from the tool log and `.git` paths. Do not write criteria that depend on a path containing the skill's name. Details: [blind comparisons](blind-comparisons.md).
 
-The task and everything the agent produced sit inside fences that mark them as untrusted data. When a section is empty, or the run was cut off, a line starting with `Harness note:` outside the fence says so, and the judge is told not to score it as the agent's words.
+## Should-not-trigger evals
 
-The tool log lets you score process, for example "runs the spec before editing the class".
-
-**Important:** The judge is called **twice** per eval, once per run, and never sees both outputs in the same call. It is not given the skill, and nothing marks which run had it. In the tool log and the `.git` paths, skill names are removed and failed attempts to open the skill's own files are left out. A hyphenated or underscored name that `task.md` or a follow-up mentions stays, because both runs know it. Do not write criteria that depend on a path containing the skill's name.
-
----
-
-## Evaluating Workflows vs. Skills
-
-### Atomic Skills
-
-Skills are isolated blocks of logic (e.g., a specific API pattern). Evaluations for skills should focus strictly on the adherence to the patterns defined in the skill's `SKILL.md`.
-
-**Recommended weights for atomic skills:**
-
-```json
-{
-  "dimensions": [
-    { "name": "correctness", "max_score": 30 },
-    { "name": "skill_adherence", "max_score": 30 },
-    { "name": "code_quality", "max_score": 20 },
-    { "name": "test_coverage", "max_score": 10 },
-    { "name": "documentation", "max_score": 10 }
-  ],
-  "pass_threshold": 70,
-  "minimum_delta": 10
-}
-```
-
-Skill Adherence is weighted highest because the core question is "did the skill help?"
-
-### Workflows
-
-Workflows are sequences of skills or complex orchestrations (e.g., the full TDD loop). Evaluations for workflows should focus on the process, the ordering of tasks, and the successful completion of a multi-step objective.
-
-**Recommended weights for workflows:**
-
-```json
-{
-  "dimensions": [
-    { "name": "correctness", "max_score": 35 },
-    { "name": "skill_adherence", "max_score": 20 },
-    { "name": "code_quality", "max_score": 20 },
-    { "name": "test_coverage", "max_score": 15 },
-    { "name": "documentation", "max_score": 10 }
-  ],
-  "pass_threshold": 65,
-  "minimum_delta": 15
-}
-```
-
-Correctness is weighted higher because workflows are judged on end-to-end success. The `minimum_delta` is also higher (15 vs 10) because workflows are expected to show stronger skill impact.
-
-### Should-not-trigger evals
-
-Some evals check that a skill stays out of the way, for example answering a question without editing code. The right result is "no worse than the baseline", so do not require a gain. Set a negative `minimum_delta`:
+These check that a loaded skill does no harm on a task it does not fit, for example answering a question without editing code. The right result is "no worse than the baseline", so allow a small loss with a negative `minimum_delta`. These two fields go in the full `criteria.json`:
 
 ```json
 {
@@ -265,149 +174,322 @@ Some evals check that a skill stays out of the way, for example answering a ques
 }
 ```
 
-The context run must still reach `pass_threshold`, and may score at most 10 points below the baseline. For example, baseline=87 and context=82 (delta=-5) passes. With `0`, that small judge noise would fail the eval. Keep a positive value for evals where the skill is supposed to help: a negative one lets a skill that adds nothing pass.
+The context run must still reach `pass_threshold`, and may score at most 10 points below the baseline. For example, baseline 87 and context 82 (delta -5) passes. With `0`, small judge noise could fail the eval.
 
----
+Describe the dimensions so that the right behaviour can earn the points, for example "No files are changed" under `skill_adherence`. The default test and documentation text assumes the agent writes code.
 
-## Interpreting the Output
+Keep `minimum_delta` positive when the skill is supposed to help. A negative value lets a skill that adds nothing pass.
 
-### Human-Readable Format
+## Running evals
+
+```bash
+skill-bench run my-eval --skill my-skill
+```
+
+- The eval is a name (`my-eval` means `evals/my-eval`) or a path containing a slash.
+- `--skill` is required. It takes a name found under `skills/`, or a path to a directory with a `SKILL.md`. Repeat it to load several skills together. With `--pack`, names come from the pack's registry instead. See [finding skills](configuration.md#finding-skills).
+- The agent gets the text of `SKILL.md`. Other files in the skill directory are not sent by default.
+- The provider comes from `skill-bench.json`. There is no `--provider` flag. Always check the `Provider:` line in the output: with a missing or broken config, `run` warns and uses `mock`.
+
+| Option | Effect |
+|--------|--------|
+| `--format human\|json\|junit\|html` | Output format. Default `human`; an unknown value also prints `human`. |
+| `--runs N` | Repeat the eval N times and score the means. |
+| `--all` | Run every eval under `evals/`. |
+| `--evals-dir DIR` | Run every eval under `DIR`. |
+| `--summary` | Batch only. Print one JSON summary. |
+| `--cache` | Reuse identical model replies within one command. See [response cache](configuration.md#response-cache). |
+
+The `mock` provider calls no model and gives both runs the same score: 80% of each dimension, so 80 with the default weights. Rounding can change the total with other weights. It checks that your files load and shows the output format. With the default `minimum_delta` it always reports `FAIL`.
+
+### Repeated runs
+
+```bash
+skill-bench run my-eval --skill my-skill --runs 3
+```
+
+The table then holds mean scores, and a `RUNS` section shows the spread. Real output with the mock provider:
+
+```text
+  === RUNS (3 of 3 runs completed) ===
+                                MEAN       MIN     MAX
+  Baseline                      80.0        80      80
+  Context                       80.0        80      80
+  Delta                         +0.0        +0      +0
+```
+
+The verdict uses the means of the runs that completed. If some fail, they are listed here and the rest still decide the verdict, so check the "x of N" line. The step-by-step timeline is not printed; read it from `response.runs.results` in the JSON output.
+
+### Batch runs
+
+```bash
+skill-bench run --all --skill my-skill
+skill-bench run --evals-dir evals/my-skill --skill my-skill
+```
+
+```text
+FAIL  evals/my-eval
+PASS  evals/stay-out
+
+Summary: 1 passed / 1 failed (2 total)
+```
+
+- A batch finds every directory with a `task.md`, at any depth, and runs two evals at a time. If the scanned directory itself has a `task.md`, the evals below it are ignored. With `--all` the command then stops with an error, so do not put a `task.md` directly in `evals/`.
+- The same skill applies to every eval. Group evals in one directory per skill if you have several.
+- An eval that cannot be loaded stops the whole batch. `validate` does not catch every cause, so try the batch with the mock provider first.
+
+`--summary` prints JSON. `--format json` prints the same document, and `--summary` wins over any other `--format`:
+
+```json
+{
+  "passed": 1,
+  "failed": 1,
+  "total": 2,
+  "tokens": 0,
+  "cost": null,
+  "worst_delta": {
+    "eval_name": "evals/my-eval",
+    "delta": 0
+  },
+  "cut_off": []
+}
+```
+
+With `--runs`, a `runs` list adds the spread for each eval.
+
+### Comparing two variants
+
+```bash
+skill-bench compare my-skill --variant-a skills/my-skill-v2 --variant-b skills/my-skill --eval evals/my-eval
+```
+
+The skill name, both variants and `--eval` are required. A variant is a skill name, a path, or `pack:<name>`. Paths outside the project and `pack:` variants work only if their skills directory is listed in [`skill_sources`](configuration.md#skill_sources).
+
+`compare` runs one full eval per variant and prints a table of the context scores:
+
+```text
+=== Comparison Report ===
+| Dimension | skills/my-skill-v2 | skills/my-skill | Delta |
+|-----------|----------|----------|-------|
+| correctness |     24.0 |     24.0 |  +0.0 |
+...
+| TOTAL     |     80.0 |     80.0 |  +0.0 |
+| A: FAIL | B: FAIL |
+```
+
+- `Delta` is A minus B, so put the new version in A.
+- Read the last line for the verdicts. The exit code is 1 even when both variants pass.
+- The output is always this table, including with `--format json`.
+- An empty table means one variant failed to run. Run it alone with `run` to see the error.
+- There is no `--runs`. For a decision you can rely on, see [comparing two versions](recommended-usage.md#compare-two-versions-of-a-skill).
+
+## Verdict and exit codes
+
+```text
+PASS when context_total >= pass_threshold AND total_delta >= minimum_delta
+```
+
+With `--runs`, the check uses the exact means, while the report rounds them to two decimals. A context mean of 69.999 is shown as 70.0 but fails a threshold of 70.
+
+| Baseline | Context | Delta | Verdict with 70 and 10 | Why |
+|----------|---------|-------|------------------------|-----|
+| 53 | 82 | +29 | PASS | Good result, clear gain. |
+| 80 | 80 | 0 | FAIL | The skill did not help. |
+| 10 | 25 | +15 | FAIL | It helped, but the result is still poor. |
+
+| Exit code | Meaning |
+|-----------|---------|
+| 0 | The eval passed. In a batch, every eval passed. |
+| 1 | The eval failed, or an error stopped it. |
+| 130 | Interrupted with Ctrl-C. |
+
+## Output formats
+
+If you save the output to a file and Docker is running, [build the sandbox image](docker.md#building-the-image) once before the first real run. Otherwise the automatic build prints an image ID into the same output, and the JSON or XML is invalid.
+
+### Human
+
+Example with invented scores:
 
 ```text
 ═══════════════════════════════════════════════════════
   Eval: my-eval
   Skill: my-skill
-  Provider: openai
+  Provider: anthropic
+  Tokens: 18432  |  Est. Cost: $0.0934
+  Cut off at the step limit (max_iterations): baseline
 ═══════════════════════════════════════════════════════
+
+  === BASELINE ITERATIONS ===
+  Step 1: Read the controller first. → Tool: read_file → Observation: class OrdersController
+  ...
+  === CONTEXT ITERATIONS ===
+  ...
 
   DIMENSION                BASELINE   CONTEXT    DELTA
   ──────────────────────── ───────── ───────── ───────
-  Correctness (30)                12        28     +16
-  Skill Adherence (25)             5        22     +17
-  Code Quality (20)               10        16      +6
-  Test Coverage (15)               3        13     +10
-  Documentation (10)               2         8      +6
+  Correctness (30)                22        27      +5
+  Skill Adherence (25)             8        21     +13
+  Code Quality (20)               14        17      +3
+  Test Coverage (15)               4         9      +5
+  Documentation (10)               5         8      +3
   ──────────────────────── ───────── ───────── ───────
-  TOTAL                          32/100    87/100   +55
+  TOTAL                       53/100    82/100     +29
 
-  TREND: baseline ↑ (+2), context ↑ (+7)
   VERDICT: PASS (threshold: 70, minimum delta: 10)
 ═══════════════════════════════════════════════════════
+
+  === WHAT WENT WELL ===
+  Correctness (27/30, baseline: 22/30)
+    All six cases are handled.
+  ...
+
+  === WHAT WENT WRONG ===
+  Test Coverage (9/15, baseline: 4/15)
+    Covers success only; the failure path has no test.
+
+  === ADVICE ===
+  Test Coverage: Are there meaningful tests? Do they test the right things? Are they following TDD/best practices from the skill?
 ```
 
-**Reading the table:**
+- `BASELINE` is the run without the skill, `CONTEXT` the run with it.
+- Tokens and cost cover the two agents. Judge requests are not included. Cost is an estimate, and shows `—` for a model with no known price.
+- `Cut off` appears only when a run hit `max_iterations`. The unfinished work was still scored, so do not trust the numbers.
+- A dimension goes under `WHAT WENT WELL` when the context run earned 80% or more of its points. The text below it is the judge's reasoning. `ADVICE` repeats your dimension's description.
 
-- **BASELINE:** What the agent produced *without* the skill. Think of this as "raw" ability.
-- **CONTEXT:** What the agent produced *with* the skill. Think of this as "aided" ability.
-- **DELTA:** The improvement. `+16` means the skill added 16 points to that dimension.
-- **TOTAL:** Sum of all dimension scores. The `/100` reminds you of the maximum.
-
-**Verdict logic:**
-
-```ruby
-pass = context_total >= pass_threshold && total_delta >= minimum_delta
-```
-
-Both must be true. This prevents two failure modes:
-
-1. **High absolute, no improvement:** baseline=80, context=80, delta=0 → FAIL (skill didn't help)
-2. **Low absolute, small improvement:** baseline=10, context=20, delta=10 → FAIL (still terrible)
-
-**TREND line:**
-
-```text
-TREND: baseline ↑ (+2), context ↑ (+7)
-```
-
-This compares the current run against the **previous run of the same eval + skill** (stored in `.skill-bench-trends.json`).
-
-- `↑` = improved since last run
-- `↓` = regressed since last run
-- `→` = unchanged
-
-The numbers in parentheses are the point differences. This helps you track whether your skill is getting better over time.
-
-### JSON Format
+### JSON
 
 ```bash
-skill-bench run my-eval --skill=my-skill --format json
+skill-bench run my-eval --skill my-skill --format json
 ```
 
-Returns a structured hash with:
+| Key | Content |
+|-----|---------|
+| `success` | The eval ran and was scored. It does not mean PASS. |
+| `eval_name`, `skill_name`, `provider_name` | What was run. |
+| `tokens`, `cost` | Agent usage, added up over all runs with `--runs`. `cost` is `null` when the price is unknown. |
+| `cut_off` | `"baseline"` and/or `"context"` if that run hit the step limit. |
+| `response.report.verdict` | `true` for PASS, `false` for FAIL. |
+| `response.report.baseline_total`, `context_total`, `total_delta` | Totals. |
+| `response.report.criteria` | `pass_threshold` and `minimum_delta` used. |
+| `response.report.deltas`, `baseline_scores`, `context_scores` | One number per dimension. |
+| `response.report.dimensions` | `baseline` and `context` per dimension, each with `score`, `max_score` and `reasoning`. |
+| `response.trend` | Change since the previous run, see [Trends file](#trends-file). `null` on the first run. |
+| `response.baseline_iterations`, `context_iterations` | Each step: `step_number`, `thought`, `tools_used`, `observation_summary`, `tool_log`. With `--runs`, they are inside each entry of `response.runs.results`. |
+| `response.runs` | Only with `--runs` above 1: `requested`, `completed`, `failures`, the `mean`, `min` and `max` of `baseline`, `context` and `delta`, and every run in `results`. |
 
-- `eval_name`, `skill_name`, `provider_name`, `tokens`, `cost`
-- `response.report` containing:
-  - `verdict` (`true` or `false`), `baseline_total`, `context_total`, `total_delta`
-  - `criteria`: `pass_threshold` and `minimum_delta`
-  - `deltas`, `baseline_scores`, `context_scores`: one number per dimension
-  - `dimensions`: per dimension, the `baseline` and `context` objects with `score`, `max_score` and `reasoning`
-- `response.trend` (if history exists): `baseline_trend`, `context_trend`, `baseline_delta`, `context_delta`, `previous_run`
-
-With `--runs N`, the report holds the mean scores and `response.runs` adds `requested`, `completed`, `failures`, the `mean` / `min` / `max` of `baseline`, `context` and `delta`, and the full `results` of each run. The top-level `cut_off` names a side when any of its runs was cut off; the `cut_off` of each entry in `results` says which run.
-
-Useful for CI/CD pipelines and automated reporting.
-
-### JUnit XML Format
+With `--runs`, `cut_off` names a side if any run was cut off. The `cut_off` inside each entry of `results` says which run.
 
 ```bash
-skill-bench run my-eval --skill=my-skill --format junit
+skill-bench run my-eval --skill my-skill --format json | jq '.response.report.total_delta'
 ```
 
-Returns standard JUnit XML. Useful for GitHub Actions, Jenkins, and other CI systems that parse JUnit reports.
+If a run fails, `success` is `false` and the cause is in `response.error.message`. If the eval or skill cannot be loaded, nothing is written to stdout and the error goes to stderr.
 
----
+### JUnit XML
 
-## Running the Test Suite
+```xml
+<?xml version="1.0"?>
+<testsuite name="SkillBench" tests="1" failures="1">
+  <testcase name="my-eval" classname="SkillBench">
+    <failure message="Score: 80">Eval failed</failure>
+  </testcase>
+</testsuite>
+```
 
-The project uses Minitest with 440+ tests covering:
+Each eval is one test case. The message holds the context score. When it is empty, the run hit an error; use `--format json` to see it.
 
-- Core evaluation engine (`test/evaluator/`)
-- CLI commands and models (`test/agent_eval/`)
-- Provider clients (`test/clients/`)
-- Skill services (`test/skills/`)
+### HTML
 
 ```bash
-# Run all tests
-bundle exec rake test
-
-# Run with coverage report
-bundle exec rake test COVERAGE=true
-
-# Run specific test file
-bundle exec ruby -Itest test/integration_test.rb
-
-# Run lint checks
-bundle exec rake rubocop
-bundle exec rake reek
+skill-bench run my-eval --skill my-skill --format html > report.html
 ```
 
-### Test Isolation
+A single self-contained page for one eval: scores, verdict and iteration timeline. It leaves out the judge's reasoning. Batch runs have no HTML output and print the human list.
 
-Tests use temporary directories and restore the original working directory:
+## Trends file
+
+Every scored run, PASS or FAIL, adds an entry to `.skill-bench-trends.json` in the current directory. `--runs` adds one entry with the means, or none if any scored repeat was cut off. Runs that fail with an error or are cut off add nothing.
+
+The trend is in the JSON output only:
+
+```bash
+skill-bench run my-eval --skill my-skill --format json | jq '.response.trend'
+```
+
+```json
+{
+  "baseline_trend": "unchanged",
+  "context_trend": "unchanged",
+  "baseline_delta": 0,
+  "context_delta": 0,
+  "previous_run": "2026-12-22T00:16:46-06:00",
+  "judge_variance": { "n": 5, "mean": 80.0, "stddev": 0.0, "spread": 0.0 }
+}
+```
+
+- The trend values are `improved`, `regressed` or `unchanged`. The two deltas are the point changes since the previous run.
+- `judge_variance` covers the context totals of all recorded runs of this eval and skill. It includes runs from before you edited the skill, so it mixes noise with real changes. Use `--runs` to measure noise alone.
+- History is matched on the eval and skill exactly as typed. `my-eval` and `evals/my-eval` have separate histories. Batch runs use the path.
+- `.skill-bench-trends.json.bak` is a copy of the previous version, read automatically if the main file is damaged.
+- Add `.skill-bench-trends.json*` to your `.gitignore`, or commit the file if your team wants shared history.
+- Two `skill-bench` processes in the same directory can lose an entry. Run them one after the other.
+
+## Generating evals from Ruby
+
+`TemplateRegistry` returns starter text for an eval and a skill. The CLI does not use it.
 
 ```ruby
-def setup
-  @original_dir = Dir.pwd
-  @tmp_dir = Dir.mktmpdir('test')
-  Dir.chdir(@tmp_dir)
-end
+require 'skill_bench'
+require 'fileutils'
 
-def teardown
-  Dir.chdir(@original_dir)
-  FileUtils.rm_rf(@tmp_dir)
-end
+templates = SkillBench::Services::TemplateRegistry
+FileUtils.mkdir_p(['evals/payments', 'skills/payments'])
+
+File.write('evals/payments/task.md', templates.call(:task_md, :api, skill_name: 'PaymentGateway'))
+File.write('evals/payments/criteria.json', templates.call(:criteria_json, :api))
+File.write('skills/payments/SKILL.md', templates.call(:skill_md, :api, skill_name: 'PaymentGateway'))
 ```
 
-### Environment Variable Handling
+- Types: `task_md`, `criteria_json`, `skill_md`.
+- Categories: `crud`, `api`, `background_job`, `controller`, `model`, `migration`, `concern`, `policy`, `form_object`, `view_component`.
+- `skill_name` is the only variable. Others are ignored. An unknown type or category raises `ArgumentError`.
 
-Tests that modify ENV must restore original values:
+Treat the result as a draft. The task is generic, and the `skill_adherence` text still refers to the skill, so replace both.
 
-```ruby
-def test_something
-  original_key = ENV.fetch('SKILL_BENCH_OPENAI_API_KEY', nil)
-  ENV.delete('SKILL_BENCH_OPENAI_API_KEY')
-  # ... test code ...
-ensure
-  ENV['SKILL_BENCH_OPENAI_API_KEY'] = original_key if original_key
-end
+## CI and the GitHub Action
+
+What to run on a pull request and what to run on demand is covered in [recommended usage](recommended-usage.md#use-it-in-ci).
+
+The action installs the gem and runs `skill-bench run --all` over a directory. This workflow runs on demand:
+
+```yaml
+name: Skill evals
+on: workflow_dispatch
+
+jobs:
+  evals:
+    runs-on: ubuntu-latest
+    env:
+      SKILL_BENCH_ANTHROPIC_API_KEY: ${{ secrets.SKILL_BENCH_ANTHROPIC_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: igmarin/ruby-skill-bench@v2.1.1
+        with:
+          evals-dir: evals
+          skill: my-skill
+          format: junit
 ```
+
+| Input | Default | Description |
+|-------|---------|-------------|
+| `evals-dir` | `evals` | Directory to scan. |
+| `skill` | empty | Skill for every eval. Required in practice, also with a pack. |
+| `format` | `junit` | `human`, `json` or `junit`. |
+| `ruby-version` | `3.3` | Ruby to install. |
+| `args` | empty | Extra options, for example `--runs 3`. |
+
+- Pin a [release tag](https://github.com/igmarin/ruby-skill-bench/tags) or a commit. The tag fixes the action only: it always installs the newest published gem.
+- Commit `skill-bench.json` with the provider and model, but no key. The action has no input for the key, so set it in `env`.
+- The report goes to the job log. The action writes no file. To save a JUnit file, use your own workflow, as in the [CI example](https://github.com/igmarin/ruby-skill-bench/blob/main/examples/ci/README.md).
+- `--summary` in `args` replaces JUnit output with JSON.

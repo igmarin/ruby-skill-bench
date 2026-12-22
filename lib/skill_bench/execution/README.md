@@ -1,18 +1,18 @@
-# Execution Environment
-
-Provides isolated execution environments for agent evaluation.
-
-## Components
+# Execution
 
 | File | Class | Purpose |
-|------|-------|---------|
-| `context_hydrator.rb` | `Execution::ContextHydrator` | Loads source context and wraps in XML tags |
-| `git_dir_files.rb` | `Execution::GitDirFiles` | Reports files the agent left under `.git` |
-| `sandbox.rb` | `Execution::Sandbox` | Creates isolated tempdir with git init |
-| `source_path_resolver.rb` | `Execution::SourcePathResolver` | Resolves skill paths from eval names |
-
-## Usage
+| --- | --- | --- |
+| `sandbox.rb` | `Execution::Sandbox` | Copies an eval into a temporary git repository and manages its container |
+| `git_dir_files.rb` | `Execution::GitDirFiles` | Lists files the agent left under `.git`, which the diff does not show |
+| `context_hydrator.rb` | `Execution::ContextHydrator` | Inlines files for evals that use `skill_bundle_xml` |
+| `source_path_resolver.rb` | `Execution::SourcePathResolver` | Finds the skill directory that matches an eval path |
+| `docker/` | | Build context of the sandbox image, described in [docs/docker.md](../../../docs/docker.md) |
 
 ```ruby
-sandbox = SkillBench::Execution::Sandbox.new(source_path:).prepare
+SkillBench::Execution::Sandbox.run('evals/my-eval') do |sandbox|
+  sandbox.path         # temporary directory
+  sandbox.container_id # nil without Docker
+end
 ```
+
+This builds the image and starts a container when the Docker daemon responds.
