@@ -104,7 +104,7 @@ module SkillBench
       FileUtils.mkdir_p(%w[skills/s evals])
       File.write('skills/s/SKILL.md', '# S')
       File.symlink(@outside, 'evals/x')
-      Client.expects(:call).never
+      Evaluation::Generator.any_instance.expects(:generate_eval).never
 
       result = Evaluation::Generator.new(skill_name: 's', eval_name: 'x', force: true).call
 
