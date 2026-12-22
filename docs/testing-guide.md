@@ -302,9 +302,13 @@ skill-bench run my-eval --skill=my-skill --format json
 
 Returns a structured hash with:
 
-- `eval_name`, `skill_name`, `provider_name`
-- `report` containing: `verdict`, `baseline_total`, `context_total`, `deltas`, `baseline_scores`, `context_scores`, `criteria`
-- `trend` (if history exists): `baseline_trend`, `context_trend`, `baseline_delta`, `context_delta`, `previous_run`
+- `eval_name`, `skill_name`, `provider_name`, `tokens`, `cost`
+- `response.report` containing:
+  - `verdict` (`true` or `false`), `baseline_total`, `context_total`, `total_delta`
+  - `criteria`: `pass_threshold` and `minimum_delta`
+  - `deltas`, `baseline_scores`, `context_scores`: one number per dimension
+  - `dimensions`: per dimension, the `baseline` and `context` objects with `score`, `max_score` and `reasoning`
+- `response.trend` (if history exists): `baseline_trend`, `context_trend`, `baseline_delta`, `context_delta`, `previous_run`
 
 Useful for CI/CD pipelines and automated reporting.
 
