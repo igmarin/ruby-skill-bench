@@ -11,9 +11,9 @@ A clear and concise description of what the bug is.
 
 ## Steps to Reproduce
 
-1. Go to '...'
-2. Run command '...'
-3. See error
+1. The exact command, for example `skill-bench run my-eval --skill my-skill`
+2. Your `skill-bench.json`, without API keys
+3. What you see
 
 ## Expected Behavior
 
@@ -25,13 +25,15 @@ A clear and concise description of what actually happened.
 
 ## Environment
 
-- Ruby version:
-- Ruby Skill Bench version:
+- Ruby version (`ruby -v`):
+- Ruby Skill Bench version (`gem list ruby-skill-bench`):
+- Provider and model:
+- Docker running (yes / no):
 - Operating system:
 
 ## Logs / Error Messages
 
-Please paste any error messages and stack traces below. If the output is long, consider using a `<details>` block.
+Paste any error messages and stack traces below. **Remove API keys first.** If the output is long, consider using a `<details>` block.
 
 ```text
 Paste logs here

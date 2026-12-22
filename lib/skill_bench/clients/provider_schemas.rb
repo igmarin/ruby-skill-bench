@@ -12,7 +12,7 @@ module SkillBench
         }.freeze,
         anthropic: {
           api_key: nil,
-          model: 'claude-sonnet-5-5'
+          model: 'claude-sonnet-5-6'
         }.freeze,
         gemini: {
           api_key: nil,

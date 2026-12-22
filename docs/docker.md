@@ -1,45 +1,61 @@
-# Evaluator sandbox Docker image
+# Docker sandbox
 
-Part of milestone **container-isolation-v1**. This document is the image contract
-for `evaluator-sandbox`, the container SkillBench uses for isolated `run_command`
-execution when a Docker daemon is available.
+When Docker is running, SkillBench runs the agent's commands in a container. You do not need to set anything up: the first run with a real provider builds the image, which needs network access and takes longer. The mock provider does not use Docker.
 
-## Contract (MVP)
+Only commands the agent runs through `run_command` go to the container. The agent's file tools run on your machine, on the same temporary directory. See the [threat model](https://github.com/igmarin/ruby-skill-bench/blob/main/SECURITY.md#threat-model).
+
+## What happens in each case
+
+| Docker state | Result |
+|---|---|
+| Running, image present | Commands run in the container. |
+| Running, image missing | The image is built first. |
+| Running, but the build or the start fails | The run fails. It does not fall back to your machine. |
+| Not installed, or the daemon is stopped | Commands are refused, unless [`allow_host_execution`](configuration.md#commands-the-agent-may-run) is `true`. |
+
+A container starts for each agent, even if you allow no commands.
+
+## What is in the image
 
 | Item | Value |
-|------|--------|
-| Image name | `evaluator-sandbox` (`Constants::Sandbox::DOCKER_IMAGE_NAME`) |
-| Tags | `evaluator-sandbox:<SkillBench::VERSION>` and `evaluator-sandbox:latest` |
-| Base | `ruby:3.4-bookworm` (commands inside the container use Ruby 3.4; the gem also supports Ruby 3.3 and 4.0 on the host) |
-| Preinstalled | Ruby (from base), `git`, minimal Debian tools from base image |
-| Working directory | `/sandbox` (host sandbox dir is bind-mounted here read-write) |
-| Default process | `sleep infinity` — container stays up for `docker exec` |
-| Network at runtime | **none** (`--network none`) — no `apt`/`bundle install` during evals |
-| User | Host `uid:gid` via `docker run --user` |
-| Privileges | `no-new-privileges`, `cap-drop ALL`, add back `CHOWN` + `DAC_OVERRIDE` only |
+|---|---|
+| Base | `ruby:3.4-bookworm` |
+| Added | `git` |
+| Working directory | `/sandbox`, the temporary copy of your eval directory |
 
-## Build
+The image has no RSpec and none of your project's gems. Containers start with `--network none`, so `bundle install` cannot download anything during a run. To run tests in the container, include everything they need in the eval directory, built for Linux.
 
-From the repo root (or any install that includes the packaged context):
+SkillBench also [blocks some commands](configuration.md#commands-the-agent-may-run), `ruby` and `bash` among them, even though the image has them.
+
+## Building the image
+
+You need this only to see a build error, or to have the image ready before a run. Build it first in CI, and when you pipe `--format json` or `--format junit` to a file, because an automatic build prints the image ID into that output.
+
+With the gem installed:
+
+```bash
+image="$(ruby -e 'require "skill_bench"; puts SkillBench::Constants::Sandbox.image_ref')"
+context="$(ruby -e 'require "skill_bench"; puts SkillBench::Constants::Sandbox.docker_context_path')"
+docker build -t "$image" "$context"
+```
+
+In a clone of this repository:
 
 ```bash
 bundle exec rake docker:build
 ```
 
-This builds from `lib/skill_bench/execution/docker` and tags:
+The image is named `evaluator-sandbox:<gem version>`, so upgrading the gem builds a new one. You cannot choose another image or Dockerfile for one eval. Old images stay on disk until you remove them. Build on the machine that runs the evals: an image built on Apple Silicon does not match an amd64 CI runner.
 
-- `evaluator-sandbox:<version>` (from `SkillBench::VERSION`)
-- `evaluator-sandbox:latest`
+## Container settings
 
-## Multi-arch notes
+| Flag | Effect |
+|---|---|
+| `--user <uid>:<gid>` | Runs as your user. This is root only if you run SkillBench as root. |
+| `--security-opt no-new-privileges` | Prevents gaining privileges. |
+| `--cap-drop ALL`, `--cap-add CHOWN`, `--cap-add DAC_OVERRIDE` | Keeps only two capabilities. |
+| `--network none` | No network. |
+| `-v <temporary directory>:/sandbox:rw` | The only host directory it can see. |
+| `--rm` | The container is deleted when it stops. |
 
-Build on the machine (or CI runner) that will run evals. Docker Desktop on Apple
-Silicon produces arm64 images; GitHub `ubuntu-latest` produces amd64. Do not
-assume a single cached image works across both without multi-platform build.
-
-## Out of scope (MVP)
-
-- Full Bundler/dev toolchain prebake
-- Per-eval custom Dockerfiles
-- Read-only root filesystem (documented as future hardening)
-- gVisor / Firecracker
+Not set: limits on memory, CPU or processes, and a read-only root filesystem.

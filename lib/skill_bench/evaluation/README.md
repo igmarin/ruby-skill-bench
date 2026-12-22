@@ -1,20 +1,8 @@
-# Evaluation Orchestration
-
-Manages evaluation workflows across multiple tasks.
-
-## Components
+# Evaluation
 
 | File | Class | Purpose |
-|------|-------|---------|
-| `runner.rb` | `Evaluation::Runner` | Runs evaluations across multiple task directories |
-| `generator.rb` | `Evaluation::Generator` | Generates evals from skills using LLM |
+| --- | --- | --- |
+| `runner.rb` | `Evaluation::Runner` | Judges one baseline output and one context output, then builds the `DeltaReport` |
+| `generator.rb` | `Evaluation::Generator` | Writes an eval from a skill with an LLM, for `skill-bench eval generate` |
 
-## Usage
-
-```ruby
-# Run evaluation
-SkillBench::Evaluation::Runner.new(evals: ['my-eval'], skills: ['my-skill']).call
-
-# Generate eval
-SkillBench::Evaluation::Generator.new(skill_name:, eval_name:).call
-```
+`Services::RunnerService` calls the runner. Batches are handled by `Services::BatchRunnerService`.

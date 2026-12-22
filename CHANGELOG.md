@@ -16,10 +16,14 @@ Baseline and context scores, deltas and trends are not comparable with earlier v
 - Optional `follow_ups.json` next to `task.md` sends more user messages, one after each agent reply. The judge sees the whole conversation. (#135)
 - `minimum_delta` accepts a negative integer such as `-10`, for evals where a skill should stay out of the way. (#132)
 - The judge gets separate sections for the final message, the diff, files written under `.git/` and an ordered tool log. Text added by the harness is labelled. (#134)
+- Claude Opus 5.6 is priced at $4/$20 per million tokens, and Claude Sonnet 5.6 at $2/$10.
 
 ### Changed
 - Baseline and context agents get the same base instructions, so the delta measures only the skill. The shared text no longer assumes Rails or that code must change. In `skill_bundle_xml` mode, an eval's `source/` files go to both agents. (#129)
 - `PromptBuilderService.build_context` requires the baseline prompt as its fourth argument. (#129)
+- The judge prompt asks for the JSON object only, with no `<<...>>` markers. An "Invalid JSON" error now shows how the judge's reply ended.
+- A missing or invalid `skill-bench.json`, or one without a `provider`, is now an error. It used to give mock scores with only a warning, which could pass in CI. Use `skill-bench init --mock` to work offline. (#150)
+- Default Anthropic model is `claude-sonnet-5-6`. Its default effort is `medium` (`high` on `claude-sonnet-5-5`), so scores may not compare with earlier runs. Set `config.model` to keep the old model.
 - The judge prompt asks for the JSON object only, with no `<<...>>` markers. An "Invalid JSON" error now shows how the judge's reply ended.
 
 ### Fixed
@@ -27,6 +31,7 @@ Baseline and context scores, deltas and trends are not comparable with earlier v
 - The agent sandbox no longer contains the eval's own `criteria.json`, `metadata.json` or `follow_ups.json`, so the agent cannot read the rubric. (#128)
 - The provider's default model is sent to the agent and the judge when none is configured. The home config's `config.model` is used before that default. (#130)
 - `--format json` includes the verdict, totals, delta, thresholds, and each dimension's scores and reasoning. (#131)
+- `compare` exits 0 when both variants pass. It always exited 1. It also prints why a variant failed. (#151)
 - A judge reply that closes its JSON with a marker such as `<<END_JSON>>` is scored. It failed the whole eval with "Invalid JSON". Other text after the JSON still fails. (#126)
 - `Registry::PackResolver` follows a deprecated skill to `new_name` when the entry sets one, instead of looking up the old name in the `moved_to` pack. A rename inside the same pack (`moved_to` is the pack's own source) now resolves; it returned nil before because the pack was marked visited.
 - `scripts/ecosystem_audit.rb` treats `"moved_to": null` as removed with no replacement and passes it. A `deprecated_skills` entry with no `moved_to` key still fails.

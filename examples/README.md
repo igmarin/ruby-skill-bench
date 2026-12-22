@@ -1,59 +1,40 @@
 # Examples
 
-Runnable, copy-paste examples for `ruby-skill-bench`. Each one is offline by
-default — they use the built-in `mock` provider, so they need **no API key and
-no network access**.
+These examples use the built-in `mock` provider, so they need no API key and no network. The gem does not include them. Clone the repository and run `bundle install` first.
 
-> Tip: run `skill-bench init --mock` to scaffold that offline mock config
-> (`{"provider":"mock","max_execution_time":30}`) automatically. As a fallback,
-> you can write that same JSON to `skill-bench.json` by hand.
+The mock provider gives both runs 80/100. With the usual `minimum_delta` of 10, every mock run ends in `VERDICT: FAIL` with exit code 1. That is the expected result here. It shows that the eval loads and the report works, not that the skill is bad.
 
-## Index
+## `offline-quickstart/`
 
-### `offline-quickstart/`
-
-A complete, self-contained eval (`evals/improve-greeting` + the
-`skills/greeting-skill` skill) run end-to-end with the `mock` provider. Use this
-to see the full flow — run, score, and the recorded trend file — without any
-credentials.
-
-Proof command:
+A complete eval: a config, a task, criteria and a skill.
 
 ```bash
 cd examples/offline-quickstart
 bundle exec skill-bench run evals/improve-greeting --skill skills/greeting-skill
 ```
 
-This passes and exits `0`, and records the run to `.skill-bench-trends.json`
-in that directory (gitignored — safe to delete). The convenience wrapper
-`offline-quickstart/run.sh` runs the same command and prints the exit code and
-the trend file.
+The run is recorded in `.skill-bench-trends.json` in that directory. You can delete the file. `./run.sh` runs the same command, then prints the exit code and the recorded file.
 
-### `api/`
+To test a real model, replace the config with `bundle exec skill-bench init --<provider> --force` and set your key. See [configuration](../docs/configuration.md). Do not copy this eval as a model for your own: its task already states most of the skill's rules, so the run without the skill can follow them too. The [first eval guide](../docs/first-eval-guide.md) shows a better one.
 
-The Ruby API example — drive `ruby-skill-bench` from code instead of the CLI.
+## `api/generate_scaffold.rb`
 
-Proof command:
+Creates an eval and a skill from templates, runs the eval from Ruby code and prints the verdict. Run it from the repository root:
 
 ```bash
 bundle exec ruby examples/api/generate_scaffold.rb
 ```
 
-The script is in this repo: `examples/api/generate_scaffold.rb`.
+The generated files go to `examples/api/out/`, which Git ignores.
 
-### `ci/`
+## `template_registry_demo.rb`
 
-A copy-paste GitHub Actions workflow (`ci/github-action.yml`) that gates a skill
-change on every pull request. It checks out the repo, sets up Ruby, installs the
-gem, runs the offline-quickstart eval with `--format junit` writing `junit.xml`
-(mock provider — no secrets), and uploads the report as an artifact.
-
-The eval's process exit code is `0` on PASS and non-zero on FAIL, so the run
-step gates the build. To preview the JUnit output locally:
+Prints the eval templates that `TemplateRegistry` can produce. It does not run an eval and writes no files.
 
 ```bash
-cd examples/offline-quickstart
-bundle exec skill-bench run evals/improve-greeting --skill skills/greeting-skill --format junit
+bundle exec ruby examples/template_registry_demo.rb
 ```
 
-See `ci/README.md` for how to adopt it in your own repo.
+## `ci/`
+
+A GitHub Actions workflow to copy into your own repository. Read [ci/README.md](ci/README.md) first, because the template needs a real provider and an API key.
