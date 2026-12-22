@@ -37,6 +37,7 @@ module SkillBench
           cost: total_cost,
           worst_delta: worst_delta,
           cut_off: cut_off_evals,
+          **failed_with_error,
           **repeated_runs
         )
       end
@@ -50,6 +51,17 @@ module SkillBench
       # @return [Array<String>] Eval names.
       def cut_off_evals
         results.reject { |result| Array(result[:cut_off]).empty? }.map { |result| result[:eval_name] }
+      end
+
+      # Lists the evals that failed with an error, such as an invalid file, and why.
+      #
+      # @return [Hash] {:errors} with one entry per eval, or empty when there are none.
+      def failed_with_error
+        entries = results.filter_map do |result|
+          message = result.dig(:response, :error, :message)
+          { eval_name: result[:eval_name], message: valid_text(message) } if message
+        end
+        entries.empty? ? {} : { errors: entries }
       end
 
       # Sums total_tokens across every result, treating missing usage as 0.
@@ -104,9 +116,21 @@ module SkillBench
       def repeated_runs
         entries = results.filter_map do |result|
           runs = result.dig(:response, :runs)
-          { eval_name: result[:eval_name], **runs.except(:results) } if runs
+          next unless runs
+
+          failures = Array(runs[:failures]).map { |failure| failure.merge(message: valid_text(failure[:message])) }
+          { eval_name: result[:eval_name], **runs.except(:results), failures: failures }
         end
         entries.empty? ? {} : { runs: entries }
+      end
+
+      # Replaces bytes that are not valid UTF-8, which JSON refuses. An error message
+      # can quote them from an invalid file or a provider reply.
+      #
+      # @param message [String, nil] An error message.
+      # @return [String] The message as valid UTF-8.
+      def valid_text(message)
+        message.to_s.dup.force_encoding(Encoding::UTF_8).scrub
       end
     end
   end

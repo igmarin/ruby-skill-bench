@@ -55,6 +55,53 @@ module SkillBench
         assert_includes output, '1 check(s) failed.'
       end
 
+      def test_criteria_that_run_refuses_fail
+        write_config(provider: 'mock')
+        only_one_dimension = { dimensions: [{ name: 'correctness', max_score: 100 }], pass_threshold: 70, minimum_delta: 10 }
+
+        { only_one_dimension.to_json => 'missing required core dimensions: skill_adherence', '[]' => 'must be a JSON object' }.each do |json, message|
+          File.write('criteria.json', json)
+          output = capture_stdout { assert_equal 1, ValidateCommand.call([]) }
+
+          assert_includes output, '[FAIL] criteria'
+          assert_includes output, message
+        end
+      end
+
+      def test_invalid_files_next_to_the_criteria_fail
+        write_config(provider: 'mock')
+        FileUtils.mkdir_p('evals/my-eval')
+        File.write('evals/my-eval/criteria.json', valid_criteria_json)
+
+        %w[follow_ups.json metadata.json].each do |file|
+          File.write("evals/my-eval/#{file}", '{')
+          output = capture_stdout { assert_equal 1, ValidateCommand.call(['--criteria', 'evals/my-eval/criteria.json']) }
+
+          assert_includes output, '[PASS] criteria'
+          assert_match(/^\[FAIL\] eval files .*#{file}/, output)
+          File.delete("evals/my-eval/#{file}")
+        end
+      end
+
+      def test_metadata_without_a_criteria_file_is_not_an_eval_file
+        write_config(provider: 'mock')
+        File.write('metadata.json', '[]')
+
+        output = capture_stdout { assert_equal 0, ValidateCommand.call([]) }
+
+        refute_includes output, 'eval files'
+      end
+
+      def test_valid_files_next_to_the_criteria_pass
+        write_config(provider: 'mock')
+        File.write('criteria.json', valid_criteria_json)
+        File.write('follow_ups.json', '["Next"]')
+
+        output = capture_stdout { assert_equal 0, ValidateCommand.call([]) }
+
+        assert_match(/^\[PASS\] eval files .*follow_ups.json/, output)
+      end
+
       def test_missing_criteria_is_skipped_not_failed
         write_config(provider: 'mock', max_execution_time: 30)
 

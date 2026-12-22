@@ -47,6 +47,19 @@ module SkillBench
         assert_equal 2, aggregate[:summary][:failed]
       end
 
+      def test_an_invalid_eval_is_reported_as_failed_and_the_others_still_run
+        File.write('evals/eval-a/follow_ups.json', '{')
+        RunnerService.stubs(:call).with { |kw| Models::Eval.load(kw[:eval_name]) }.returns(pass_result.merge(eval_name: 'evals/eval-b'))
+
+        aggregate = BatchRunnerService.call(evals_dir: 'evals', skill_names: %w[one two])
+        broken = aggregate[:results].first
+
+        assert_equal({ total: 2, passed: 1, failed: 1 }, aggregate[:summary])
+        refute broken[:success]
+        assert_equal ['evals/eval-a', 'one, two'], broken.values_at(:eval_name, :skill_name)
+        assert_match(/Failed to load follow_ups.json/, broken.dig(:response, :error, :message))
+      end
+
       def test_forwards_skill_pack_and_manifest_to_runner_service
         RunnerService.expects(:call).with do |kw|
           kw[:skill_names] == ['test-skill'] && kw[:pack] == 'my-pack' && kw[:registry_manifest] == 'reg.json'

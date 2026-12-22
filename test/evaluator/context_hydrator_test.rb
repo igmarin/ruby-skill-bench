@@ -80,7 +80,7 @@ module SkillBench
         result = Execution::ContextHydrator.call(source_path: '../foo-evil', base_path: Pathname.new(base))
 
         refute result[:success]
-        assert_match(/does not exist/, result[:response][:error][:message])
+        assert_equal "Source path ../foo-evil is outside the project directory #{base}", result[:response][:error][:message]
       end
     end
 
@@ -140,7 +140,19 @@ module SkillBench
         result = Execution::ContextHydrator.call(source_path: '.', base_path: Pathname.new(dir))
 
         refute result[:success]
-        assert_match(/does not exist/, result[:response][:error][:message])
+        assert_equal 'Files in . total 1029000 bytes, over the limit of 1000000', result[:response][:error][:message]
+      end
+    end
+
+    def test_reports_skipped_files_with_the_reason
+      Dir.mktmpdir do |dir|
+        File.write(File.join(dir, 'small.md'), 'small')
+        File.write(File.join(dir, 'large.rb'), 'x' * 50_001)
+        File.symlink('small.md', File.join(dir, 'link.md'))
+
+        result = Execution::ContextHydrator.call(source_path: '.', base_path: Pathname.new(dir))
+
+        assert_equal ['large.rb (over 50000 bytes)', 'link.md (symlink)'], result[:response][:skipped].sort
       end
     end
 

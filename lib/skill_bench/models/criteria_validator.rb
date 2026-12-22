@@ -29,6 +29,8 @@ module SkillBench
         return data unless data[:success]
 
         parsed = data[:response][:data]
+        return { success: false, response: { error: { message: 'Criteria must be a JSON object' } } } unless parsed.is_a?(Hash)
+
         validation = validate(parsed)
         return validation unless validation[:success]
 

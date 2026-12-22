@@ -40,7 +40,7 @@ jobs:
           test "$count" -gt 0
 ```
 
-The job fails when there are no evals, or when an eval or the skill cannot be loaded. It ignores the mock verdict: `success` in the JSON means "ran and was scored", not PASS. Both commands are needed, because `validate` does not notice a missing core dimension or an empty `SKILL.md`.
+The job fails when there are no evals, or when an eval or the skill cannot be loaded. It ignores the mock verdict: `success` in the JSON means "ran and was scored", not PASS. Both commands are needed, because `validate` does not read the skill, and `run` fills in missing pass limits.
 
 `init --mock --force` replaces the config in the CI checkout. Do not run it on your own copy. This job therefore does not check your real `skill-bench.json`.
 

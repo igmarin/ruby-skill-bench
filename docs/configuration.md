@@ -278,7 +278,7 @@ skill-bench run my-eval --skill code-review --pack rails
 - The pack's repository must already be on disk, in `../<repo>`, `../../<repo>` or `~/.agent-mcp-runtime/cache/<repo>`.
 - If the pack does not have the skill, its redirects for moved skills are tried, then the packs it depends on.
 
-`skill-bench compare` accepts `pack:<name>` too, but has no `--registry-manifest` option. It also needs that pack's skills directory listed in `skill_sources`.
+`skill-bench compare` accepts `pack:<name>` too, but has no `--registry-manifest` option.
 
 ## Context mode
 
@@ -299,7 +299,7 @@ Normally the context agent gets the text of `SKILL.md` and nothing else from the
 | `evals/skills/<category>/<skill>/<eval>` | `skills/<category>/<skill>/` |
 | `evals/workflows/<name>/<eval>` | `workflows/<name>/` |
 
-Only top-level `.md`, `.rb`, `.json`, `.yml`, `.yaml` and `.txt` files inside the project are read. A file over 50,000 bytes is skipped without a message. If the total is over 1,000,000 bytes, nothing is inlined. These limits do not apply to `SKILL.md` or `task.md`.
+Only top-level `.md`, `.rb`, `.json`, `.yml`, `.yaml` and `.txt` files inside the current directory are read. Symlinks and files over 50,000 bytes are skipped. If the total is over 1,000,000 bytes, or the directory is outside the current directory, nothing is inlined. A warning on stderr says what was left out and why. These limits do not apply to `SKILL.md` or `task.md`.
 
 ## Response cache
 
@@ -379,7 +379,7 @@ An agent could not start. This message hides the real error. The usual cause is 
 The skill is outside the current directory. Add its `skills` directory to [`skill_sources`](#skill_sources).
 
 **`Skill not found: ...`**
-No directory with that name has a `SKILL.md`. `skill new` writes one only in its default `simple` mode.
+No directory with that name has a `SKILL.md`.
 
 **`Multiple skills found with name '...'`**
 Pass the path instead of the name.

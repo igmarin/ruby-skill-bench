@@ -77,6 +77,18 @@ module SkillBench
         assert_equal({}, eval.metadata)
       end
 
+      def test_raises_a_clear_error_when_metadata_json_is_not_an_object
+        Dir.mktmpdir do |dir|
+          %w[null [] 5].each do |json|
+            File.write(File.join(dir, 'metadata.json'), json)
+
+            error = assert_raises(RuntimeError) { Eval.load(dir) }
+
+            assert_equal 'Failed to load metadata.json: expected a JSON object', error.message
+          end
+        end
+      end
+
       def test_raises_on_malformed_metadata_json
         eval_dir = File.join(@tmp_dir, 'test-eval')
         FileUtils.mkdir_p(eval_dir)

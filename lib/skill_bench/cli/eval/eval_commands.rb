@@ -80,8 +80,9 @@ module SkillBench
             skill_name = argv.shift
             return error_missing('skill name is required') unless skill_name
 
-            eval_name = options_parser.options[:eval_name] || "#{skill_name}-eval"
-            result = Evaluation::Generator.new(skill_name: skill_name, eval_name: eval_name).call
+            options = { eval_name: "#{skill_name}-eval", **options_parser.options }
+            eval_name = options[:eval_name]
+            result = Evaluation::Generator.new(skill_name: skill_name, **options).call
 
             if result[:success]
               puts "Generated eval: #{eval_name} from skill: #{skill_name}"
@@ -102,8 +103,9 @@ module SkillBench
         # @return [Integer] Exit code 0
         def call(_argv)
           puts 'Usage: skill-bench eval new <name> [options]'
-          puts '  --runtime TYPE  rails, ruby, etc. (default: ruby)'
-          puts 'Usage: skill-bench eval generate <skill-name> [--name <eval-name>]'
+          puts '  --runtime TYPE  ruby or rails (default: ruby)'
+          puts '  --force         Overwrite existing files'
+          puts 'Usage: skill-bench eval generate <skill-name> [--name <eval-name>] [--force]'
           0
         end
       end

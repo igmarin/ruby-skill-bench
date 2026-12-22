@@ -88,6 +88,51 @@ module SkillBench
       def test_camelize
         assert_equal 'MySkill', SkillNew.camelize('my_skill')
         assert_equal 'MySkill', SkillNew.camelize('my skill')
+        assert_equal 'MySkill', SkillNew.camelize('my-skill')
+      end
+
+      def test_every_mode_creates_a_skill_that_run_can_resolve
+        %w[simple advanced rails].each do |mode|
+          SkillNew.run(name: "my-#{mode}", mode: mode)
+
+          skill = Services::SkillResolver.call("my-#{mode}")
+
+          assert_includes Services::ContextLoaderService.call([skill]), "# Skill: my-#{mode}"
+        end
+      end
+
+      def test_generated_ruby_is_valid_for_a_hyphenated_name
+        SkillNew.run(name: 'my-skill', mode: 'advanced')
+
+        content = File.read('skills/my-skill/skill.rb')
+
+        assert_includes content, 'class MySkill'
+        assert RubyVM::InstructionSequence.compile(content)
+      end
+
+      def test_run_refuses_to_overwrite_and_writes_nothing
+        FileUtils.mkdir_p('skills/my-skill')
+        File.write('skills/my-skill/service.rb', 'mine')
+
+        error = assert_raises(ArgumentError) { SkillNew.run(name: 'my-skill', mode: 'rails') }
+
+        assert_equal 'skills/my-skill/service.rb already exists. Use --force to overwrite.', error.message
+        assert_equal 'mine', File.read('skills/my-skill/service.rb')
+        refute_path_exists 'skills/my-skill/SKILL.md'
+      end
+
+      def test_run_overwrites_with_force
+        2.times { SkillNew.run(name: 'my-skill', mode: 'advanced', force: true) }
+
+        assert_path_exists 'skills/my-skill/skill.rb'
+      end
+
+      def test_invalid_mode_or_template_leaves_nothing_behind
+        [{ mode: 'invalid' }, { mode: 'rails', template: 'invalid' }].each do |options|
+          assert_raises(ArgumentError) { SkillNew.run(name: 'my-skill', **options) }
+
+          refute_path_exists 'skills/my-skill'
+        end
       end
     end
   end

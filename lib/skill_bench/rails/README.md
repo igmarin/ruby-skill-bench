@@ -8,4 +8,4 @@
 | `concern` | `concern.rb` |
 | `active_record_model` | `model.rb` |
 
-This mode does not write a `SKILL.md`. Add one before you use the skill with `skill-bench run`.
+It also writes a `SKILL.md`. Only that file reaches the agent in `skill-bench run`.

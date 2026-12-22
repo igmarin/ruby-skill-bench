@@ -61,10 +61,24 @@ class SandboxContainerLifecycleTest < Minitest::Test
       '-t', image,
       '-t', "#{SkillBench::Constants::Sandbox::DOCKER_IMAGE_NAME}:latest",
       context,
-      '--quiet'
+      '--quiet',
+      out: :err
     ).returns(true)
 
     sandbox.send(:ensure_image)
+  end
+
+  # The baseline and context agents each start a sandbox, at the same time.
+  def test_two_sandboxes_build_the_image_once_and_keep_stdout_clean
+    with_fake_docker do |log|
+      out, err = capture_subprocess_io do
+        Array.new(2) { Thread.new { SkillBench::Execution::Sandbox.new(@source_dir).send(:ensure_image) } }.each(&:join)
+      end
+
+      assert_empty out
+      assert_includes err, 'sha256:fake'
+      assert_equal 1, File.readlines(log).size
+    end
   end
 
   def test_start_container_sets_container_id_without_rebuild_when_image_present
@@ -119,5 +133,25 @@ class SandboxContainerLifecycleTest < Minitest::Test
     ref = SkillBench::Execution::Sandbox.image_ref
 
     assert_equal "evaluator-sandbox:#{SkillBench::VERSION}", ref
+  end
+
+  private
+
+  # Puts a `docker` script first on PATH. Its build is slow, prints an image ID and
+  # adds a line to the yielded log; `docker image inspect` succeeds after a build.
+  def with_fake_docker
+    original_path = ENV.fetch('PATH')
+    Dir.mktmpdir do |dir|
+      log = File.join(dir, 'builds.log')
+      File.write(File.join(dir, 'docker'), <<~SH)
+        #!/bin/sh
+        if [ "$1" = build ]; then sleep 0.2; echo build >> "#{log}"; echo sha256:fake; else test -f "#{log}"; fi
+      SH
+      FileUtils.chmod(0o755, File.join(dir, 'docker'))
+      ENV['PATH'] = "#{dir}:#{original_path}"
+      yield log
+    end
+  ensure
+    ENV['PATH'] = original_path
   end
 end

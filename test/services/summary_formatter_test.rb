@@ -73,6 +73,32 @@ module SkillBench
         assert_equal ['evals/eval-b'], JSON.parse(SummaryFormatter.format(aggregate))['cut_off']
       end
 
+      def test_lists_errors_only_when_an_eval_failed_with_one
+        aggregate = sample_aggregate
+
+        refute_includes JSON.parse(SummaryFormatter.format(aggregate)), 'errors'
+
+        aggregate[:results] << { success: false, eval_name: 'evals/bad', response: { error: { message: 'boom' } } }
+
+        assert_equal [{ 'eval_name' => 'evals/bad', 'message' => 'boom' }],
+                     JSON.parse(SummaryFormatter.format(aggregate))['errors']
+      end
+
+      # JSON parse errors quote the bytes of the invalid file; provider messages can be binary strings.
+      def test_error_messages_with_invalid_bytes_do_not_break_the_json
+        ["bad \xFF".dup, "bad \xFF".b].each do |message|
+          results = [
+            { success: false, eval_name: 'evals/bad', response: { error: { message: message } } },
+            { success: true, eval_name: 'evals/repeated', response: { runs: { requested: 2, failures: [{ run: 1, message: message }] } } }
+          ]
+
+          summary = JSON.parse(SummaryFormatter.format(results: results, summary: { total: 2, passed: 1, failed: 1 }))
+
+          assert_equal "bad \uFFFD", summary['errors'].first['message']
+          assert_equal [{ 'run' => 1, 'message' => "bad \uFFFD" }], summary['runs'].first['failures']
+        end
+      end
+
       def test_output_is_pretty_printed
         output = SummaryFormatter.format(sample_aggregate)
 

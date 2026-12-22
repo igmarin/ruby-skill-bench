@@ -10,23 +10,49 @@ module SkillBench
       # @param name [String] Skill name
       # @param mode [String] "simple", "advanced", or "rails"
       # @param template [String] Rails template type (service_object, concern, active_record_model)
+      # @param force [Boolean] Whether to overwrite existing files
       # @return [void]
-      # @raise [ArgumentError] if mode is invalid
-      def self.run(name:, mode: 'simple', template: 'service_object')
+      # @raise [ArgumentError] if mode or template is invalid, or a file exists and force is false
+      def self.run(name:, mode: 'simple', template: 'service_object', force: false)
         skill_path = File.join('skills', name)
+        targets = ['SKILL.md', *ruby_file(mode, template)].map { |file| File.join(skill_path, file) }
+        existing = targets.select { |path| File.exist?(path) }
+        raise ArgumentError, "#{existing.join(', ')} already exists. Use --force to overwrite." if existing.any? && !force
+
         FileUtils.mkdir_p(skill_path)
+        create_simple_skill(skill_path, name)
 
         case mode
-        when 'simple'
-          create_simple_skill(skill_path, name)
-        when 'advanced'
-          create_advanced_skill(skill_path, name)
-        when 'rails'
-          create_rails_skill(skill_path, name, template)
-        else
-          raise ArgumentError, "Invalid mode: #{mode}. Use 'simple', 'advanced', or 'rails'."
+        when 'advanced' then create_advanced_skill(skill_path, name)
+        when 'rails' then create_rails_skill(skill_path, name, template)
         end
       end
+
+      # Names the Ruby file a mode writes next to SKILL.md.
+      # @param mode [String] "simple", "advanced", or "rails"
+      # @param template [String] Rails template type
+      # @return [String, nil] File name, or nil when the mode writes none
+      # @raise [ArgumentError] if mode or template is invalid
+      def self.ruby_file(mode, template)
+        case mode
+        when 'simple' then nil
+        when 'advanced' then 'skill.rb'
+        when 'rails' then rails_file(template)
+        else raise ArgumentError, "Invalid mode: #{mode}. Use 'simple', 'advanced', or 'rails'."
+        end
+      end
+      private_class_method :ruby_file
+
+      # Names the Ruby file a Rails template writes.
+      # @param template [String] Rails template type
+      # @return [String] File name
+      # @raise [ArgumentError] if template is invalid
+      def self.rails_file(template)
+        RAILS_TEMPLATES.fetch(template) do
+          raise ArgumentError, "Invalid template: #{template}. Use one of: #{RAILS_TEMPLATES.keys.join(', ')}."
+        end
+      end
+      private_class_method :rails_file
 
       # Create a simple skill with SKILL.md
       # @param path [String] Skill directory path
@@ -62,11 +88,11 @@ module SkillBench
         MARKDOWN
       end
 
-      # Convert snake_case to CamelCase
+      # Convert snake_case or kebab-case to CamelCase
       # @param string [String] String to convert
       # @return [String] CamelCase string
       def self.camelize(string)
-        string.split(/[_\s]+/).map(&:capitalize).join
+        string.split(/[-_\s]+/).map(&:capitalize).join
       end
 
       # Generate advanced skill template
@@ -103,8 +129,7 @@ module SkillBench
       # @param template [String] Template type (service_object, concern, active_record_model)
       # @return [void]
       def self.create_rails_skill(path, name, template)
-        file_name = RAILS_TEMPLATES[template]
-        raise ArgumentError, "Invalid template: #{template}. Use one of: #{RAILS_TEMPLATES.keys.join(', ')}." unless file_name
+        file_name = rails_file(template)
 
         # Lazily load the scaffold generator so a normal `skill-bench run` does
         # not pull it (and its dependencies) in at boot.

@@ -38,7 +38,7 @@ There are two ways to create one:
 - `skill-bench eval new my-eval` writes placeholder text for you to replace.
 - `skill-bench eval generate my-skill --name my-eval` sends `SKILL.md` to your provider and writes the reply as `task.md` and `criteria.json`. This is a paid request. Without `--name`, the eval is called `my-skill-eval`. With `mock` as the provider, or no `skill-bench.json`, it makes no request: it writes the same generic task for every skill and does not use `SKILL.md`. Otherwise treat the result as a draft: check that the task does not give away the skill's rules, and write your own `skill_adherence` description.
 
-Both overwrite an existing eval, and `eval generate` deletes the directory when the generated criteria are invalid. Always use a new name.
+Neither changes an existing eval unless you add `--force`, which replaces `task.md` and `criteria.json` and keeps your other files. When the generated criteria are invalid, `eval generate` writes nothing.
 
 ### 1. The Task (`task.md`)
 
@@ -106,7 +106,7 @@ Check the file before you spend tokens:
 skill-bench validate --criteria evals/my-eval/criteria.json
 ```
 
-Without `--criteria`, `validate` looks only at `./criteria.json` and skips the check if it is not there. `validate` does not notice a missing core dimension or an invalid `follow_ups.json`. `run` stops on both, for example with `Failed to load criteria: missing required core dimensions: ...`. A run with the mock provider finds these for free.
+Without `--criteria`, `validate` looks only at `./criteria.json` and skips the check if it is not there. It refuses every criteria file that `run` refuses, for example one with a missing core dimension. It also checks a `follow_ups.json` and `metadata.json` in the same directory.
 
 ### 3. Follow-Up Messages (`follow_ups.json`, optional)
 
@@ -235,9 +235,9 @@ PASS  evals/stay-out
 Summary: 1 passed / 1 failed (2 total)
 ```
 
-- A batch finds every directory with a `task.md`, at any depth, and runs two evals at a time. If the scanned directory itself has a `task.md`, the evals below it are ignored. With `--all` the command then stops with an error, so do not put a `task.md` directly in `evals/`.
+- A batch finds every directory with a `task.md`, at any depth, and runs two evals at a time. If the scanned directory itself has a `task.md`, the evals below it are ignored. With `--all` the command then fails, so do not put a `task.md` directly in `evals/`.
 - The same skill applies to every eval. Group evals in one directory per skill if you have several.
-- An eval that cannot be loaded stops the whole batch. `validate` does not catch every cause, so try the batch with the mock provider first.
+- An eval that cannot be run, for example because of an invalid `follow_ups.json`, is reported as failed with the reason. The other evals still run, and the exit code is 1.
 
 `--summary` prints JSON. `--format json` prints the same document, and `--summary` wins over any other `--format`:
 
@@ -256,7 +256,7 @@ Summary: 1 passed / 1 failed (2 total)
 }
 ```
 
-With `--runs`, a `runs` list adds the spread for each eval.
+When an eval fails with an error, an `errors` list adds its `eval_name` and `message`. With `--runs`, a `runs` list adds the spread for each eval.
 
 ### Comparing two variants
 
@@ -264,7 +264,7 @@ With `--runs`, a `runs` list adds the spread for each eval.
 skill-bench compare my-skill --variant-a skills/my-skill-v2 --variant-b skills/my-skill --eval evals/my-eval
 ```
 
-The skill name, both variants and `--eval` are required. A variant is a skill name, a path, or `pack:<name>`. Paths outside the project and `pack:` variants work only if their skills directory is listed in [`skill_sources`](configuration.md#skill_sources).
+The skill name, both variants and `--eval` are required. A variant is a skill name, a path, or `pack:<name>`. A path outside the project works only if its skills directory is listed in [`skill_sources`](configuration.md#skill_sources). A `pack:` variant does not need that; it is found like [`--pack`](configuration.md#packs).
 
 `compare` runs one full eval per variant and prints a table of the context scores:
 
@@ -307,8 +307,6 @@ With `--runs`, the check uses the exact means, while the report rounds them to t
 | 130 | Interrupted with Ctrl-C. |
 
 ## Output formats
-
-If you save the output to a file and Docker is running, [build the sandbox image](docker.md#building-the-image) once before the first real run. Otherwise the automatic build prints an image ID into the same output, and the JSON or XML is invalid.
 
 ### Human
 

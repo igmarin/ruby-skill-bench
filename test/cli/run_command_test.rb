@@ -145,6 +145,26 @@ module SkillBench
         assert_equal 2, parsed['total']
       end
 
+      def test_batch_with_an_invalid_eval_reports_it_in_every_format
+        FileUtils.mkdir_p('evals/broken')
+        File.write('evals/broken/task.md', 'Task')
+        File.write('evals/broken/follow_ups.json', '{')
+
+        human, junit, json = %w[human junit json].map do |format|
+          capture_io { assert_equal 1, RunCommand.call(['--all', '--skill=test-skill', "--format=#{format}"]) }.first
+        end
+
+        assert_match(%r{^FAIL  evals/broken — Failed to load follow_ups.json}, human)
+        assert_includes human, 'PASS  evals/test-eval'
+        assert_includes junit, 'tests="2" failures="1"'
+        assert_includes junit, '<testcase name="evals/broken"'
+        summary = JSON.parse(json)
+
+        assert_equal [1, 1], summary.values_at('passed', 'failed')
+        assert_equal 'evals/broken', summary['errors'].first['eval_name']
+        assert_match(/Failed to load follow_ups.json/, summary['errors'].first['message'])
+      end
+
       def test_batch_without_skill_returns_error
         SkillBench::Services::BatchRunnerService.expects(:call).never
 

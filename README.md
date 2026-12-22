@@ -52,7 +52,7 @@ You now have these files:
 | `evals/my-first-eval/task.md` | The prompt both runs receive |
 | `evals/my-first-eval/criteria.json` | What the judge scores, and the pass limits |
 
-`skill new` and `eval new` overwrite existing files without asking. Do not run them again with the same name after you edit.
+`skill new` and `eval new` do not overwrite existing files unless you add `--force`.
 
 ### 2. Run it with a real model
 

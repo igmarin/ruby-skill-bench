@@ -38,18 +38,21 @@ module SkillBench
               --eval       Path to the eval directory
               --cache      Enable content-addressed response caching
 
-            skill new <name> [--mode MODE] [--template TYPE]
+            skill new <name> [--mode MODE] [--template TYPE] [--force]
               Create a new skill
               --mode     simple, advanced, or rails (default: simple)
               --template service_object, concern, active_record_model (default: service_object)
+              --force    Overwrite existing files
 
-            eval new <name> [--runtime TYPE]
+            eval new <name> [--runtime TYPE] [--force]
               Create a new eval
-              --runtime  rails, ruby, etc. (default: ruby)
+              --runtime  ruby or rails (default: ruby)
+              --force    Overwrite existing files
 
-            eval generate <skill-name> [--name <eval-name>]
+            eval generate <skill-name> [--name <eval-name>] [--force]
               Auto-generate an eval from a skill
               --name     Name for the generated eval (optional)
+              --force    Replace the task and criteria of an existing eval
 
             validate (alias: doctor) [--criteria PATH] [--config PATH]
               Run read-only pre-flight checks (no eval, no network)

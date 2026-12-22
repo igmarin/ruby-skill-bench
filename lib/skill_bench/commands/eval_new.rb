@@ -13,12 +13,17 @@ module SkillBench
       # Run the eval new command
       # @param name [String] Eval name
       # @param runtime [String] "ruby" or "rails" (default: ruby)
+      # @param force [Boolean] Whether to overwrite existing files
       # @return [void]
-      # @raise [ArgumentError] if runtime is not in ALLOWED_RUNTIMES.
-      def self.run(name:, runtime: 'ruby')
+      # @raise [ArgumentError] if runtime is not in ALLOWED_RUNTIMES, or a file exists and force is false
+      def self.run(name:, runtime: 'ruby', force: false)
         raise ArgumentError, "Unsupported runtime '#{runtime}'. Allowed: #{ALLOWED_RUNTIMES.join(', ')}" unless ALLOWED_RUNTIMES.include?(runtime)
 
         eval_path = File.join('evals', name)
+        files = ['task.md', 'criteria.json', *('rails_helper.rb' if runtime == 'rails')]
+        existing = files.map { |file| File.join(eval_path, file) }.select { |path| File.exist?(path) }
+        raise ArgumentError, "#{existing.join(', ')} already exists. Use --force to overwrite." if existing.any? && !force
+
         FileUtils.mkdir_p(eval_path)
 
         create_task_md(eval_path, name)

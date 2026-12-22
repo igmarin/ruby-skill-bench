@@ -46,7 +46,7 @@ module SkillBench
       # @param dir_path [String] Path to eval directory
       # @return [SkillBench::Models::Eval] Loaded eval instance
       # @raise [Errno::ENOENT] if eval directory does not exist
-      # @raise [RuntimeError] if criteria.json or follow_ups.json is invalid
+      # @raise [RuntimeError] if criteria.json, follow_ups.json or metadata.json is invalid
       def self.load(dir_path)
         path = Pathname.new(dir_path)
         raise Errno::ENOENT, "Eval directory not found: #{dir_path}" unless path.exist?
@@ -59,6 +59,18 @@ module SkillBench
         follow_ups = FollowUps.load(path)
 
         new(name: name, path: dir_path, task: task, criteria: criteria, metadata: metadata, follow_ups: follow_ups)
+      end
+
+      # Checks the optional JSON files of an eval without loading the rest of it.
+      # @param dir_path [String] Path to eval directory
+      # @return [Array<String>] Names of the files that exist
+      # @raise [RuntimeError, JSON::ParserError] if one of them is invalid
+      def self.check_optional_files(dir_path)
+        path = Pathname.new(dir_path)
+        FollowUps.load(path)
+        load_metadata(path)
+
+        [FollowUps::FILENAME, 'metadata.json'].select { |file| path.join(file).exist? }
       end
 
       # Load task description from task.md
@@ -87,12 +99,19 @@ module SkillBench
       # Load metadata from metadata.json
       # @param path [Pathname] Path to eval directory
       # @return [Hash] Parsed metadata or empty hash if file doesn't exist
-      # @raise [JSON::ParserError] if JSON is malformed
+      # @raise [JSON::ParserError] if JSON is malformed; the message names the file
+      # @raise [RuntimeError] if the file holds no JSON object
       def self.load_metadata(path)
         metadata_file = path.join('metadata.json')
         return {} unless metadata_file.exist?
 
-        JSON.parse(File.read(metadata_file))
+        metadata = JSON.parse(File.read(metadata_file))
+        # A lone string has always been accepted and ignored.
+        return metadata if metadata.is_a?(Hash) || metadata.is_a?(String)
+
+        raise 'Failed to load metadata.json: expected a JSON object'
+      rescue JSON::ParserError => e
+        raise JSON::ParserError, "Failed to load metadata.json: #{e.message}"
       end
 
       private_class_method :load_task, :load_criteria, :load_metadata

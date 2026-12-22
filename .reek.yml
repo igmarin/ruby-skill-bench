@@ -209,6 +209,9 @@ detectors:
     exclude:
       - "SkillBench::Cli::BatchResultPrinter#self.call"    # summary: documented CI signature gate
       - "SkillBench::Commands::Init#self.run"
+      - "SkillBench::Commands::SkillNew#self.run"          # force: overwrite gate, same as Init
+      - "SkillBench::Commands::EvalNew#self.run"           # force: overwrite gate, same as Init
+      - "SkillBench::Evaluation::Generator#initialize"     # force: overwrite gate, same as Init
       - "SkillBench::Clients::BaseUrlValidator#self.call"  # has_credential/allow_insecure security inputs
 
   UnusedParameters:

@@ -2,11 +2,14 @@
 
 require 'json'
 require 'fileutils'
+require 'tmpdir'
 require_relative '../clients/response_parser'
 require_relative '../services/skill_resolver'
 require_relative '../error_logger'
 require_relative '../models/config'
 require_relative '../models/criteria_validator'
+require_relative '../dimension'
+require_relative '../criteria'
 
 module SkillBench
   module Evaluation
@@ -45,9 +48,11 @@ module SkillBench
 
       # @param skill_name [String] Name of the skill to base the eval on.
       # @param eval_name [String] Name for the new eval directory.
-      def initialize(skill_name:, eval_name:)
+      # @param force [Boolean] Whether to replace the task and criteria of an existing eval.
+      def initialize(skill_name:, eval_name:, force: false)
         @skill_name = skill_name
         @eval_name = eval_name
+        @force = force
       end
 
       # Generates the eval files.
@@ -57,6 +62,12 @@ module SkillBench
         sanitized = sanitize_eval_name(eval_name)
         return invalid_name_result unless sanitized
 
+        eval_dir = File.join('evals', sanitized)
+        if File.exist?(eval_dir) && !@force
+          message = "#{eval_dir} already exists. Use --force to overwrite."
+          return { success: false, response: { error: { message: message } } }
+        end
+
         skill = resolve_skill
         return skill_not_found_result unless skill
 
@@ -64,16 +75,14 @@ module SkillBench
         generated = generate_eval(skill_content)
         return generated unless generated[:success]
 
-        write_eval_files(sanitized, generated[:response][:data])
+        data = generated[:response][:data]
+        criteria_json = JSON.pretty_generate(build_criteria_hash(data))
+        validation = validate_criteria(criteria_json)
+        return validation unless validation[:success]
 
-        criteria_path = File.join('evals', sanitized, 'criteria.json')
-        validation = SkillBench::Models::CriteriaValidator.call(path: criteria_path)
-        unless validation[:success]
-          FileUtils.rm_rf(File.join('evals', sanitized))
-          return validation
-        end
+        write_eval_files(eval_dir, data['task'], criteria_json)
 
-        { success: true, response: { eval_path: "evals/#{sanitized}" } }
+        { success: true, response: { eval_path: eval_dir } }
       rescue StandardError => e
         SkillBench::ErrorLogger.log_error(e, 'Evaluation::Generator Error')
         { success: false, response: { error: { message: e.message } } }
@@ -158,18 +167,29 @@ module SkillBench
       def parse_generated_json(json_text)
         data = Clients::ResponseParser.parse_final_json(json_text)
         raise JSON::ParserError, 'expected a JSON object' unless data.is_a?(Hash)
+        raise JSON::ParserError, 'it has no task' unless data['task'].is_a?(String) && data['task'].match?(/\S/)
 
         { success: true, response: { data: data } }
       rescue JSON::ParserError => e
         { success: false, response: { error: { message: "Failed to parse generated eval: #{e.message}" } } }
       end
 
-      def write_eval_files(sanitized_name, data)
-        eval_dir = File.join('evals', sanitized_name)
+      # Checks the criteria in a temporary file, so an invalid reply never touches `evals/`.
+      # Applies the rules of `validate` and those of `run`.
+      def validate_criteria(criteria_json)
+        Dir.mktmpdir do |dir|
+          path = File.join(dir, 'criteria.json')
+          File.write(path, criteria_json)
+          validation = SkillBench::Models::CriteriaValidator.call(path: path)
+          validation[:success] ? SkillBench::Criteria.call(path: path) : validation
+        end
+      end
+
+      def write_eval_files(eval_dir, task, criteria_json)
         FileUtils.mkdir_p(eval_dir)
 
-        File.write(File.join(eval_dir, 'task.md'), data['task'] || data[:task] || '')
-        File.write(File.join(eval_dir, 'criteria.json'), JSON.pretty_generate(build_criteria_hash(data)))
+        File.write(File.join(eval_dir, 'task.md'), task)
+        File.write(File.join(eval_dir, 'criteria.json'), criteria_json)
       end
 
       def build_criteria_hash(data)

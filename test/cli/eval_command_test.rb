@@ -35,6 +35,17 @@ module SkillBench
         assert_equal 'Evaluate rails task', config['context']
       end
 
+      def test_call_new_overwrites_only_with_force
+        EvalCommand.call(%w[new my-eval])
+        File.write('evals/my-eval/task.md', 'mine')
+        _, err = capture_io { assert_equal 1, EvalCommand.call(%w[new my-eval]) }
+
+        assert_includes err, 'Use --force to overwrite'
+        assert_equal 'mine', File.read('evals/my-eval/task.md')
+        assert_equal 0, EvalCommand.call(%w[new my-eval --force])
+        refute_equal 'mine', File.read('evals/my-eval/task.md')
+      end
+
       def test_call_new_without_name_returns_error
         exit_code = EvalCommand.call(['new'])
 

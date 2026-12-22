@@ -8,9 +8,10 @@ module SkillBench
     # Handles the `skill-bench validate` / `doctor` subcommand.
     #
     # Runs read-only pre-flight checks and prints a PASS/FAIL report:
-    #   1. Criteria JSON structure (via {Models::CriteriaValidator}).
-    #   2. skill-bench.json shape (hand-rolled, lightweight schema check).
-    #   3. Provider credentials for the configured non-mock provider.
+    #   1. Criteria JSON structure (via {Models::CriteriaValidator}) and the rules of `run` (via {Criteria}).
+    #   2. follow_ups.json and metadata.json next to the criteria file, when there are any.
+    #   3. skill-bench.json shape (hand-rolled, lightweight schema check).
+    #   4. Provider credentials for the configured non-mock provider.
     #
     # It never runs an eval and never makes a network call.
     class ValidateCommand
@@ -37,9 +38,10 @@ module SkillBench
         config_data = load_config_data(config_path)
         results = [
           check_criteria(options),
+          check_eval_files(options),
           check_config(config_path, config_data),
           check_provider_key(config_data)
-        ]
+        ].compact
         print_report(results)
         results.any? { |result| result[:status] == :fail } ? 1 : 0
       rescue HelpRequested
@@ -79,17 +81,26 @@ module SkillBench
           return skip_result('criteria', "no #{DEFAULT_CRITERIA} found (skipped)")
         end
 
-        result = Models::CriteriaValidator.call(path:)
-        return pass_result('criteria', "#{path} is valid") if result[:success]
-
-        fail_result('criteria', "#{path}: #{criteria_error(result)}")
+        failed = [Models::CriteriaValidator, Criteria].lazy.map { |rules| rules.call(path:) }.find { |result| !result[:success] }
+        failed ? fail_result('criteria', "#{path}: #{criteria_error(failed)}") : pass_result('criteria', "#{path} is valid")
       end
 
       def criteria_error(result)
         result.dig(:response, :error, :message) || 'invalid criteria'
       end
 
-      # --- Check (b): config shape -------------------------------------------
+      # --- Check (b): other eval files ----------------------------------------
+
+      # @return [Hash, nil] Check result, or nil when the eval has no such files
+      def check_eval_files(options)
+        dir, name = File.split(options[:criteria] || DEFAULT_CRITERIA)
+        files = File.exist?(File.join(dir, name)) ? Models::Eval.check_optional_files(dir) : []
+        pass_result('eval files', "#{dir}: #{files.join(', ')} valid") if files.any?
+      rescue StandardError => e
+        fail_result('eval files', "#{dir}: #{e.message}")
+      end
+
+      # --- Check (c): config shape -------------------------------------------
 
       def check_config(path, config_data)
         case config_data[:status]
@@ -135,7 +146,7 @@ module SkillBench
         ["'max_execution_time' must be a positive integer"]
       end
 
-      # --- Check (c): provider key -------------------------------------------
+      # --- Check (d): provider key -------------------------------------------
 
       def check_provider_key(config_data)
         return skip_result('provider key', 'skipped (no usable config)') unless config_data[:status] == :ok

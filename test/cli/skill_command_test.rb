@@ -31,6 +31,17 @@ module SkillBench
         assert_path_exists 'skills/my-skill/skill.rb'
       end
 
+      def test_call_new_overwrites_only_with_force
+        SkillCommand.call(%w[new my-skill])
+        File.write('skills/my-skill/SKILL.md', 'mine')
+        _, err = capture_io { assert_equal 1, SkillCommand.call(%w[new my-skill]) }
+
+        assert_includes err, 'Use --force to overwrite'
+        assert_equal 'mine', File.read('skills/my-skill/SKILL.md')
+        assert_equal 0, SkillCommand.call(%w[new my-skill --force])
+        refute_equal 'mine', File.read('skills/my-skill/SKILL.md')
+      end
+
       def test_call_new_without_name_returns_error
         exit_code = SkillCommand.call(['new'])
 
