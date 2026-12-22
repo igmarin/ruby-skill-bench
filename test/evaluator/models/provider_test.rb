@@ -8,6 +8,8 @@ module SkillBench
       def setup
         @original_env = ENV.to_h
         ENV.clear
+        # The Config store is global; keep other tests' models out of these.
+        SkillBench::Config.stubs(:for_provider).returns({})
       end
 
       def teardown
@@ -79,7 +81,89 @@ module SkillBench
         assert_includes error.message, 'Invalid provider name'
       end
 
+      def test_merged_config_uses_the_default_model_of_every_provider
+        Clients::ProviderSchemas.names.each do |name|
+          [{}, { model: nil }, { model: '' }].each do |settings|
+            assert_equal Clients::ProviderSchemas.for(name)[:model], merged_model(name.to_s, settings),
+                         "default model for #{name} with #{settings}"
+          end
+        end
+      end
+
+      def test_merged_config_prefers_config_file_model_over_default
+        Clients::ProviderSchemas.names.each do |name|
+          assert_equal 'file-model', merged_model(name.to_s, { model: 'file-model' })
+        end
+      end
+
+      def test_merged_config_prefers_env_model_over_config_file_and_default
+        %w[SKILL_BENCH_ANTHROPIC_MODEL ANTHROPIC_MODEL].each do |var|
+          with_env(var => 'env-model') do
+            assert_equal 'env-model', merged_model('anthropic', {})
+            assert_equal 'env-model', merged_model('anthropic', { model: 'file-model' })
+          end
+        end
+      end
+
+      # Azure's env names carry an OPENAI segment that only EnvOverrides maps,
+      # so they reach the provider through the Config store.
+      def test_merged_config_prefers_azure_openai_env_model_over_default
+        SkillBench::Config.unstub(:for_provider)
+        original_store = SkillBench::Config.instance_variable_get(:@store)
+
+        with_env('HOME' => Dir.tmpdir, 'SKILL_BENCH_AZURE_OPENAI_MODEL' => 'my-deployment') do
+          SkillBench::Config.reset
+
+          assert_equal 'my-deployment', merged_model('azure', {})
+        end
+      ensure
+        SkillBench::Config.instance_variable_set(:@store, original_store)
+      end
+
+      # The home file has the same shape as the local one, with its model under `config`.
+      def test_merged_config_prefers_home_file_model_over_default
+        SkillBench::Config.unstub(:for_provider)
+        original_store = SkillBench::Config.instance_variable_get(:@store)
+
+        Dir.mktmpdir do |home|
+          File.write(File.join(home, 'skill-bench.json'), { provider: 'anthropic', config: { model: 'home-model' } }.to_json)
+          SkillBench::Config.stubs(:home_config_path).returns(Pathname.new(home).join('skill-bench.json'))
+          SkillBench::Config.reset
+
+          assert_equal 'home-model', merged_model('anthropic', {})
+        end
+      ensure
+        SkillBench::Config.instance_variable_set(:@store, original_store)
+      end
+
+      # An exported but empty env variable lands in the store as an empty string.
+      def test_merged_config_ignores_blank_model_from_config_store
+        SkillBench::Config.stubs(:for_provider).returns({ model: '' })
+
+        assert_equal 'claude-sonnet-5-5', merged_model('anthropic', {})
+      end
+
+      def test_agent_and_judge_both_get_the_default_model
+        provider = Models::Config.new({ provider: 'anthropic', config: { api_key: 'key' } }).to_provider
+        merged = provider.merged_config
+        sandbox = stub(path: Dir.tmpdir, container_id: nil, agent_git_files: { files: [], omitted: 0 })
+        Execution::Sandbox.stubs(:run).yields(sandbox)
+        Execution::Sandbox.stubs(:capture_diff).returns('')
+        Agent::ReactAgent.expects(:call).with { |params| params[:client_params][:model] == 'claude-sonnet-5-5' }
+                         .returns({ success: true, response: { content: 'done' } })
+
+        evaluation = Eval.new(name: 'test-eval', path: Dir.tmpdir, task: 'Task')
+        Services::AgentSpawnerService.call(evaluation, 'System', provider, merged)
+
+        assert_equal 'claude-sonnet-5-5', Services::JudgeParamsBuilder.call(provider, merged)[:model]
+      end
+
       private
+
+      def merged_model(name, settings)
+        Provider.new(name: name, runtime: name, llm: name, config: { api_key: 'key' }.merge(settings))
+                .merged_config[:model]
+      end
 
       def with_env(vars)
         vars.each { |k, v| ENV[k] = v }
