@@ -7,10 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-22
+
+Baseline and context scores, deltas and trends are not comparable with earlier versions, because both agents now start from the same instructions.
+
+### Added
+- `skill-bench run --runs N` repeats an eval and reports the mean, minimum and maximum of the baseline, context and delta. The verdict uses the means, tokens and cost cover all runs, and a failed run is listed without discarding the others. The repeats bypass the response cache. (#133)
+- Optional `follow_ups.json` next to `task.md` sends more user messages, one after each agent reply. The judge sees the whole conversation. (#135)
+- `minimum_delta` accepts a negative integer such as `-10`, for evals where a skill should stay out of the way. (#132)
+- The judge gets separate sections for the final message, the diff, files written under `.git/` and an ordered tool log. Text added by the harness is labelled. (#134)
+
 ### Changed
+- Baseline and context agents get the same base instructions, so the delta measures only the skill. The shared text no longer assumes Rails or that code must change. In `skill_bundle_xml` mode, an eval's `source/` files go to both agents. (#129)
+- `PromptBuilderService.build_context` requires the baseline prompt as its fourth argument. (#129)
 - The judge prompt asks for the JSON object only, with no `<<...>>` markers. An "Invalid JSON" error now shows how the judge's reply ended.
 
 ### Fixed
+- A run that reaches `max_iterations` is scored on its diff and last message instead of failing. Every output format flags it as cut off, and it stays out of the trend history. (#127)
+- The agent sandbox no longer contains the eval's own `criteria.json`, `metadata.json` or `follow_ups.json`, so the agent cannot read the rubric. (#128)
+- The provider's default model is sent to the agent and the judge when none is configured. The home config's `config.model` is used before that default. (#130)
+- `--format json` includes the verdict, totals, delta, thresholds, and each dimension's scores and reasoning. (#131)
 - A judge reply that closes its JSON with a marker such as `<<END_JSON>>` is scored. It failed the whole eval with "Invalid JSON". Other text after the JSON still fails. (#126)
 - `Registry::PackResolver` follows a deprecated skill to `new_name` when the entry sets one, instead of looking up the old name in the `moved_to` pack. A rename inside the same pack (`moved_to` is the pack's own source) now resolves; it returned nil before because the pack was marked visited.
 - `scripts/ecosystem_audit.rb` treats `"moved_to": null` as removed with no replacement and passes it. A `deprecated_skills` entry with no `moved_to` key still fails.
