@@ -214,6 +214,4 @@ detectors:
   UnusedParameters:
     enabled: true
     exclude:
-      - "SkillBench::Skills::New#initialize"
-      - "SkillBench::Skills::TestService#initialize"
       - "SkillBench::Cli::Eval::BaseEvalCommand#call"      # abstract base — argv is subclass contract
