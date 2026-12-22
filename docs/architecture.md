@@ -71,9 +71,10 @@ With `--runs N`, steps 3 to 11 repeat one after the other without the response c
 
 ### `Execution::Sandbox`
 
-Copies the eval directory into a temporary directory, creates a hardened git repository and starts the container.
+Copies the eval directory into a temporary directory, creates a git repository and starts the container. `Execution::SandboxRepository` runs git.
 
 - It leaves out the root `criteria.json`, `follow_ups.json` and `metadata.json`, so the agent cannot read the rubric or later messages. The same names in subfolders are copied as fixtures.
+- The diff uses a copy of the git directory outside the sandbox. **Do not run host git on the sandbox's own `.git`:** the agent can write to it.
 - It never copies a `.git` entry, and it rejects symlinks that point outside the eval.
 - It builds the `evaluator-sandbox:<VERSION>` image when it is missing. A failed build is a run error, not a fallback to the host.
 - `Tools::RunCommand`, not the sandbox, enforces the command allowlist.
@@ -97,7 +98,7 @@ Loops over thought, tool call and observation, up to `config.max_iterations` ste
 The agent and the judge do not read their settings from the same place.
 
 - The agent uses `Models::Provider#merged_config`: `SKILL_BENCH_<PROVIDER>_<SETTING>`, then `<PROVIDER>_<SETTING>`, then the `config` block of `./skill-bench.json`. If none of these names a model, it uses the model in the `Config` store, which can come from `~/skill-bench.json`, then the provider's default in `ProviderSchemas`.
-- The judge gets the API key, model and provider name from there. It reads transport settings such as `base_url`, `endpoint` and `location` from the `Config` store.
+- The judge gets the same key, model, provider name and transport settings, such as `base_url`.
 
 The `Config` store is layered: defaults, `~/skill-bench.json`, `./skill-bench.json`, then the variables listed in `Config::EnvOverrides`. It also supplies shared settings such as `allowed_commands`. The home file cannot set the provider or the API key of a run.
 

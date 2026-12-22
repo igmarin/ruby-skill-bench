@@ -22,13 +22,13 @@ class SandboxTest < Minitest::Test
       assert_path_exists File.join(sandbox.path, '.git')
 
       # Test diff is empty initially
-      diff = SkillBench::Execution::Sandbox.capture_diff(sandbox.path)
+      diff = sandbox.capture_diff
 
       assert_equal 'No code changes made.', diff
 
       # Make a change
       File.write(File.join(sandbox.path, 'test_file.txt'), 'hello updated')
-      diff = SkillBench::Execution::Sandbox.capture_diff(sandbox.path)
+      diff = sandbox.capture_diff
 
       assert_includes diff, 'hello updated'
     end
@@ -104,7 +104,7 @@ class SandboxTest < Minitest::Test
   # Fix (b): every git invocation carries the hardening flags that disable
   # in-repo/user attribute, hook, and fsmonitor drivers (DRY: one constant).
   def test_git_command_centralizes_hardening_flags
-    argv = SkillBench::Execution::Sandbox.git_command('add', '.')
+    argv = SkillBench::Execution::SandboxRepository.command('add', '.')
 
     assert_equal 'git', argv.first
     assert_equal %w[add .], argv.last(2)
@@ -122,7 +122,7 @@ class SandboxTest < Minitest::Test
 
   # End-to-end: a malicious in-tree `.gitattributes` diff driver paired with a
   # `.git/config` definition must not execute any external program during the
-  # host-side git lifecycle (setup_git + capture_diff).
+  # host-side git lifecycle (setup and diff).
   def test_malicious_gitattributes_diff_driver_does_not_execute
     stub_docker
     sentinel = File.join(Dir.mktmpdir('sandbox_sentinel_'), 'pwned')
@@ -131,7 +131,7 @@ class SandboxTest < Minitest::Test
 
     SkillBench::Execution::Sandbox.run(@source_dir) do |sandbox|
       File.write(File.join(sandbox.path, 'test_file.txt'), 'hello updated')
-      diff = SkillBench::Execution::Sandbox.capture_diff(sandbox.path)
+      diff = sandbox.capture_diff
 
       refute_path_exists sentinel, 'malicious diff driver must not run'
       assert_includes diff, 'hello updated', 'honest diff content must be preserved'
@@ -150,7 +150,7 @@ class SandboxTest < Minitest::Test
       assert_path_exists File.join(sandbox.path, '.gitattributes')
 
       File.write(File.join(sandbox.path, 'test_file.txt'), "hello world\nsecond line\n")
-      diff = SkillBench::Execution::Sandbox.capture_diff(sandbox.path)
+      diff = sandbox.capture_diff
 
       assert_includes diff, 'diff --git a/test_file.txt b/test_file.txt'
       assert_includes diff, '+second line'

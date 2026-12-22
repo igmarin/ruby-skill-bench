@@ -30,6 +30,13 @@ module SkillBench
       # exceeds its execution deadline.
       TERM_GRACE_PERIOD = 2
 
+      # Variables that point git at a repository. A git hook sets some of them, and
+      # the agent's git would then change that repository instead of the sandbox.
+      GIT_REPOSITORY_VARIABLES = %w[
+        GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_PREFIX GIT_NAMESPACE
+        GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES
+      ].freeze
+
       # @return [Hash] The tool definition for the LLM API.
       def self.definition
         {
@@ -158,11 +165,11 @@ module SkillBench
       # @param argv [Array<String>] The tokenized command and arguments.
       # @param working_dir_path [Pathname] The host directory for host execution.
       # @param container_id [String, nil] The Docker container ID for isolated execution.
-      # @return [Array(Array<String>, Hash)] The full command array and spawn options.
+      # @return [Array(Array, Hash)] The full command array, led by an environment hash on the host, and spawn options.
       def self.resolve_invocation(argv, working_dir_path, container_id)
         return [['docker', 'exec', '-w', '/sandbox', container_id, *argv], { pgroup: true }] if container_id
 
-        [argv, { chdir: working_dir_path.to_s, pgroup: true }]
+        [[GIT_REPOSITORY_VARIABLES.to_h { |name| [name, nil] }, *argv], { chdir: working_dir_path.to_s, pgroup: true }]
       end
       private_class_method :resolve_invocation
 
@@ -170,7 +177,7 @@ module SkillBench
       # or hung child never deadlocks the reader, and enforces the deadline with a
       # watchdog that kills the process group when the command overruns.
       #
-      # @param command [Array<String>] The full command array (no shell).
+      # @param command [Array] The command array from {.resolve_invocation} (no shell).
       # @param spawn_opts [Hash] Options passed to the spawner (includes `pgroup`).
       # @param max_time [Integer] Maximum execution time in seconds.
       # @return [Array(String, String, Process::Status), Symbol] STDOUT, STDERR, and

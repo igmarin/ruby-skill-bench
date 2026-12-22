@@ -4,6 +4,10 @@ module SkillBench
   module Services
     # Builds judge parameters from provider configuration.
     class JudgeParamsBuilder
+      # Settings that decide where a request goes. The judge must use the agents'
+      # values, or it sends their API key to another host.
+      TRANSPORT_SETTINGS = %i[base_url request_path endpoint location project_id api_version allow_insecure_base_url].freeze
+
       # Builds judge parameters from provider configuration.
       #
       # @param provider [Object] The resolved provider
@@ -22,7 +26,11 @@ module SkillBench
 
       # Builds judge parameters from provider configuration.
       #
-      # @return [Hash] Judge parameters with api_key, model, and provider
+      # Transport settings are passed exactly as the agents pass them, nil included.
+      # Leaving out a nil would make the client look for another value in the
+      # `Config` store, and the judge could then use a different host.
+      #
+      # @return [Hash] Judge parameters with api_key, model, provider and any transport settings
       def call
         return { provider: :mock } if @provider.name == 'mock'
 
@@ -32,7 +40,8 @@ module SkillBench
         {
           api_key: config[:api_key],
           model: config[:model] || @provider.llm,
-          provider: @provider.runtime.to_sym
+          provider: @provider.runtime.to_sym,
+          **config.slice(*TRANSPORT_SETTINGS)
         }
       rescue KeyError, NoMethodError
         # Expected errors from missing config keys or nil config

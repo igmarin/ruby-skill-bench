@@ -44,7 +44,7 @@ Top level:
 |---|---|---|
 | `provider` | required | The provider for the agents and the judge. See [Providers](#providers). |
 | `config` | `{}` | Settings for that provider. See the next table. |
-| `providers` | `{}` | Extra settings, keyed by provider name. The judge reads its URL, endpoint and region here. See [URLs, endpoints and regions](#urls-endpoints-and-regions). |
+| `providers` | `{}` | Extra settings, keyed by provider name. Rarely needed. See [URLs, endpoints and regions](#urls-endpoints-and-regions). |
 | `max_execution_time` | `30` | Seconds one agent command may run. |
 | `allowed_commands` | none | Commands the agent may run. |
 | `allow_host_execution` | `false` | Lets those commands run on your machine when Docker is not active. |
@@ -102,12 +102,7 @@ Set `config.model` yourself instead of relying on a default. It keeps your score
 
 ## URLs, endpoints and regions
 
-The agents and the judge read these settings from different places:
-
-- The agents use `config`.
-- The judge takes only the key and the model from `config`. It takes everything else from `providers.<name>`.
-
-So when you set `base_url`, `request_path`, `endpoint`, `api_version`, `location`, `project_id` or `allow_insecure_base_url` in the file, write it in **both** places:
+Write `base_url`, `request_path`, `endpoint`, `api_version`, `location`, `project_id` and `allow_insecure_base_url` under `config`. The agents and the judge both use them:
 
 ```json
 {
@@ -115,28 +110,18 @@ So when you set `base_url`, `request_path`, `endpoint`, `api_version`, `location
   "config": {
     "model": "gpt-4o",
     "base_url": "https://gateway.example.com"
-  },
-  "providers": {
-    "openai": {
-      "base_url": "https://gateway.example.com"
-    }
   }
 }
 ```
 
-**Warning:** with `base_url` only under `config`, the judge sends its requests, with your gateway key, to the provider's public host. The same happens with base URL variables that are not listed below, such as `ANTHROPIC_BASE_URL`: only the agents read them.
+Except for `request_path` and `allow_insecure_base_url`, you can also set them with `SKILL_BENCH_<PROVIDER>_<SETTING>`, for example `SKILL_BENCH_OPENAI_BASE_URL`. Environment variables win over the file. Ollama is different, see [below](#ollama).
 
-These environment variables reach both the agents and the judge, so they need no repetition: `SKILL_BENCH_OPENAI_BASE_URL`, `SKILL_BENCH_OPENCODE_BASE_URL`, `SKILL_BENCH_OLLAMA_BASE_URL`, `SKILL_BENCH_GEMINI_PROJECT_ID` and `SKILL_BENCH_GEMINI_LOCATION`.
-
-Environment variables win over the file. Some reach only the judge, so unset them or make them match the file:
-
-- `AWS_REGION` and `SKILL_BENCH_BEDROCK_REGION`
-- `AZURE_OPENAI_ENDPOINT` and `AZURE_OPENAI_API_VERSION`, with or without the `SKILL_BENCH_` prefix
+Do not put them under `providers.<name>`. Only `request_path`, `allow_insecure_base_url` and Ollama's `base_url` are read there.
 
 Rules for a base URL:
 
 - It must be an absolute `http` or `https` URL.
-- `http` is allowed only for localhost, unless you set `allow_insecure_base_url` to `true`. The agents do not apply this check to a URL under `providers.ollama`, so never combine a remote `http` URL there with a real key.
+- `http` is allowed only for localhost, unless you set `allow_insecure_base_url` to `true`. The check does not cover a full URL in `request_path` or an address under `providers.ollama`, and can miss one in `OLLAMA_BASE_URL`, so use `https` there.
 - Give the host only. A path such as `/v1` in `base_url` is dropped. To use another path, set `request_path`.
 
 ### Azure
@@ -149,16 +134,11 @@ Rules for a base URL:
   "config": {
     "model": "my-deployment",
     "endpoint": "https://my-resource.openai.azure.com"
-  },
-  "providers": {
-    "azure": {
-      "endpoint": "https://my-resource.openai.azure.com"
-    }
   }
 }
 ```
 
-Set the key with `SKILL_BENCH_AZURE_API_KEY`. The API version defaults to `2024-02-15-preview`; to change it, set `api_version` in both places. `validate` names missing settings `AZURE_OPENAI_*`, but a run does not read a key from `SKILL_BENCH_AZURE_OPENAI_API_KEY` or `AZURE_OPENAI_API_KEY`.
+Set the key with `SKILL_BENCH_AZURE_API_KEY`. The API version defaults to `2024-02-15-preview`; to change it, set `api_version` under `config`. `validate` names missing settings `AZURE_OPENAI_*`, but a run does not read a key from `SKILL_BENCH_AZURE_OPENAI_API_KEY` or `AZURE_OPENAI_API_KEY`.
 
 ### Gemini
 
@@ -237,7 +217,7 @@ export SKILL_BENCH_OPENCODE_BASE_URL="https://llm.example.com"
 
 Uses a Bedrock API key and the OpenAI-compatible Runtime path. IAM (SigV4) signing is not supported.
 
-The region defaults to `us-east-1`. For another one, set `location` in both places:
+The region defaults to `us-east-1`. For another one, set `location`:
 
 ```json
 {
@@ -245,16 +225,11 @@ The region defaults to `us-east-1`. For another one, set `location` in both plac
   "config": {
     "model": "amazon.nova-lite-v1:0",
     "location": "eu-west-1"
-  },
-  "providers": {
-    "bedrock": {
-      "location": "eu-west-1"
-    }
   }
 }
 ```
 
-Do not rely on `AWS_BEARER_TOKEN_BEDROCK` for the key; a run does not read it. `AWS_REGION` changes the region for the judge only, so make it match `location` or unset it.
+Do not rely on `AWS_BEARER_TOKEN_BEDROCK` for the key; a run does not read it. `AWS_REGION` is not read either.
 
 ## Commands the agent may run
 
@@ -275,7 +250,7 @@ While Docker is running, commands always go to the container, and RSpec is [not 
 
 A command runs only if it passes these checks, in this order:
 
-1. **It is not on the blocklist.** Shells, `ruby`, `python`, `node`, `curl`, `sudo` and similar names are refused even if you allow them. The full list is `DANGEROUS_COMMANDS` in [`constants.rb`](https://github.com/igmarin/ruby-skill-bench/blob/main/lib/skill_bench/constants.rb).
+1. **It is not on the blocklist.** Shells, `ruby`, `python`, `node`, `curl`, `sudo` and similar names are refused even if you allow them. A full path such as `/bin/sh` is not caught. The full list is `DANGEROUS_COMMANDS` in [`constants.rb`](https://github.com/igmarin/ruby-skill-bench/blob/main/lib/skill_bench/constants.rb).
 2. **It is in `allowed_commands`.**
 3. **No argument contains a text listed for it in `command_argument_constraints`.** The text can match anywhere in the argument, so `-r` would also refuse `spec/my-rails_spec.rb`.
 4. **It has somewhere to run.** With Docker running, that is a [container without network or project gems](docker.md). Without Docker, it is your machine, and only if `allow_host_execution` is `true`.
@@ -291,7 +266,7 @@ Both name checks look at the first word only. Allowing `bundle`, `rake`, `find`,
 | Value | How it is found |
 |---|---|
 | `my-service` | Any directory with that name and a `SKILL.md`, at any depth under `skills/` and every `skill_sources` directory. |
-| `skills/my-service` | Contains a `/`, so it is a path to the skill directory or its `SKILL.md`. It must be inside the current directory or a `skill_sources` directory. |
+| `skills/my-service` | Contains a `/`, so it is a path to the skill directory or its `SKILL.md`. It must be inside the current directory or a `skill_sources` directory. Symlinks are followed. |
 
 ### `skill_sources`
 
@@ -384,7 +359,6 @@ A pass means the settings are present, not that a run will work. `validate` does
 
 - a wrong key, model or URL
 - an Ollama setup without the placeholder key
-- settings missing from `providers.<name>` for the judge
 - criteria without the [five core dimensions](testing-guide.md#2-the-criteria-criteriajson)
 
 It can also report a missing model for `azure`, `gemini` or `ollama` when the file has `"model": null`. Set the model, or remove the key.
@@ -407,10 +381,10 @@ Set the variable named in the message, or `config.api_key`. A key under `provide
 `provider` is misspelled or not supported. See [Providers](#providers).
 
 **`Base URL not set for Opencode`, `AZURE_OPENAI_ENDPOINT not set for Azure` or `GEMINI_PROJECT_ID not set for Gemini`**
-After `Baseline agent failed:`, the agents lack the setting. Without that prefix, the judge lacks it. Put it in [both places](#urls-endpoints-and-regions).
+Set it under [`config`](#urls-endpoints-and-regions).
 
 **`Insecure provider base_url: refusing to send a credential over cleartext http ...`**
-Use `https`, or set `allow_insecure_base_url` to `true` in both places.
+Use `https`, or set `allow_insecure_base_url` to `true` under `config`.
 
 **`API Request failed: 429 - ...`**
 Rate limit. SkillBench tries a request up to three times for 429 and temporary server errors, then the run fails. Wait, or check your quota. Other 4xx errors are not retried.

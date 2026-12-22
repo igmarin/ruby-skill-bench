@@ -28,7 +28,7 @@ Small classes, most with a `.call` method. Some have other entry points, such as
 | `output_formatter.rb` | Turns a run's evidence into text for the judge |
 | `tool_log_formatter.rb` | Formats the tool log |
 | `skill_blinder.rb` | Removes signs of the skill from the log and `.git` paths |
-| `judge_params_builder.rb` | Passes the API key, model and provider to the judge |
+| `judge_params_builder.rb` | Passes the API key, model, provider and URL settings to the judge |
 
 ## Printing results
 

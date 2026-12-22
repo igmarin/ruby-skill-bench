@@ -26,7 +26,7 @@ module SkillBench
         git(sandbox, 'tag', '-a', 'v1', '-m', 'tag')
         git(sandbox, 'pack-refs', '--all')
         git(sandbox, 'reset', '--quiet', '--hard', 'HEAD~1')
-        Execution::Sandbox.capture_diff(sandbox.path)
+        sandbox.capture_diff
 
         assert_equal [
           { path: 'agent/ticket/pr-body.md', content: 'AC1 done' },
@@ -149,7 +149,7 @@ module SkillBench
     end
 
     def git(sandbox, *)
-      assert system(*Execution::Sandbox.git_command(*), chdir: sandbox.path)
+      assert system(*Execution::SandboxRepository.command(*), chdir: sandbox.path)
     end
   end
 end

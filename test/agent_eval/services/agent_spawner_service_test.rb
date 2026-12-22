@@ -44,7 +44,7 @@ module SkillBench
               }
             }
           )
-          Execution::Sandbox.stubs(:capture_diff).returns('No code changes made.')
+          Execution::Sandbox.any_instance.stubs(:capture_diff).returns('No code changes made.')
 
           result = AgentSpawnerService.call(evaluation, @system_prompt, provider, config)
 

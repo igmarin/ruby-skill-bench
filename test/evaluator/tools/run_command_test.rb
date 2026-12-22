@@ -171,6 +171,20 @@ module SkillBench
         end
       end
 
+      def test_host_commands_do_not_inherit_git_variables
+        SkillBench::Config.stubs(:allowed_commands).returns(%w[env])
+        SkillBench::Config.stubs(:allow_host_execution).returns(true)
+        saved = ENV.fetch('GIT_DIR', nil)
+        ENV['GIT_DIR'] = '/another/repository'
+
+        result = Dir.mktmpdir { |dir| RunCommand.call('env', Pathname.new(dir)) }
+
+        assert_includes result, 'Exit Status: 0'
+        refute_includes result, 'GIT_DIR'
+      ensure
+        ENV['GIT_DIR'] = saved
+      end
+
       def test_call_enforces_argument_constraints_loaded_from_json_config
         config = {
           provider: 'mock',

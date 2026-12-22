@@ -177,5 +177,4 @@ A score means something only next to another score made the same way. Start a ne
 - Believing one run.
 - Editing the skill and the criteria at the same time.
 - Lowering `minimum_delta` until the eval passes.
-- Asking the agent to commit. The judge only sees uncommitted changes.
 - Reading mock scores as real ones. Check the `Provider:` line.

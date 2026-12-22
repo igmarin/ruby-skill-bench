@@ -406,7 +406,7 @@ module SkillBench
         Agent::ReactAgent.stubs(:call).with { |params| !baseline_prompt?(params[:system_prompt]) }.returns(
           { success: true, response: { content: 'CONTEXT ANSWER', iterations: [] } }
         )
-        Execution::Sandbox.stubs(:capture_diff).returns('No code changes made.')
+        Execution::Sandbox.any_instance.stubs(:capture_diff).returns('No code changes made.')
 
         captured = { baseline: nil, context: nil }
         SkillBench::Evaluation::Runner.stubs(:call).with do |params|
@@ -510,7 +510,7 @@ module SkillBench
         assert_equal 1, prompts.map { |prompt| prompt.gsub(/[0-9a-f]{32}/, 'S') }.uniq.size
         assert_includes prompts.first, "1. [success] read_file task.md\n2. [success] write_file .git/draft.md\n"
         assert_includes prompts.first, "--- .git/draft.md ---\nDRAFT\n"
-        assert_includes prompts.first, 'Harness note: the run left no uncommitted file changes.'
+        assert_includes prompts.first, 'Harness note: the run left no file changes, not counting gitignored files.'
         refute_includes prompts.first, 'No code changes made.'
       end
 
@@ -627,7 +627,7 @@ module SkillBench
           { success: true, response: { content: 'Agent result', iterations: context_iterations } }
         )
 
-        Execution::Sandbox.stubs(:capture_diff).returns('+added line')
+        Execution::Sandbox.any_instance.stubs(:capture_diff).returns('+added line')
       end
 
       def baseline_prompt?(system_prompt)

@@ -142,7 +142,7 @@ Dimensions:
 [the agent's last reply]
 
 ## Code Changes (git diff)
-[changes the agent has not committed, including new files]
+[everything the agent changed, including new files and commits]
 
 ## Files Written Under .git
 [files the agent left under .git, such as drafts; Git's own files are left out;
@@ -158,7 +158,7 @@ Dimensions:
 ```
 
 - The tool log lists the calls in order with its status, tool, and path or command. It never contains tool output. Logs over 60 calls keep the first 30 and the last 30. This lets you score process, for example "runs the spec before editing the class". Failed attempts to read files that belong to the skill are left out, because they would show which run had it. Do not write criteria that depend on them.
-- If the agent commits its work, the diff no longer shows it. Do not ask for a commit in `task.md`.
+- The diff also includes work the agent committed, but not its commit messages.
 - With follow-ups, a `## Conversation` section replaces the final message. It shows each turn, and each tool log line starts with its turn, as in `[turn 2] [success] ...`.
 - The task and the agent's output sit inside fences that mark them as untrusted. A `Harness note:` line says when a section is empty or the run was cut off.
 - Skill names are removed from the tool log and `.git` paths. Do not write criteria that depend on a path containing the skill's name. Details: [blind comparisons](blind-comparisons.md).

@@ -116,6 +116,86 @@ module SkillBench
       assert_equal 80, backup.first[:context_total]
     end
 
+    # A cloned repository can contain these links.
+    def test_recording_never_writes_through_a_symlink
+      target = File.join(@tmp_dir, 'target')
+      ['', '.bak', '.tmp'].each do |suffix|
+        File.write(target, 'original')
+        FileUtils.rm_f(Dir.glob("#{@history_file}*"))
+        File.write(@history_file, '[]') unless suffix.empty?
+        File.symlink(target, "#{@history_file}#{suffix}")
+
+        assert TrendTracker.new(history_file: @history_file).record(build_result)[:success]
+        assert_equal 'original', File.read(target), "wrote through the link at '#{suffix}'"
+        refute File.symlink?(@history_file)
+        assert_equal 1, JSON.parse(File.read(@history_file)).size
+      end
+    end
+
+    def test_linked_files_are_never_read_into_the_history
+      target = File.join(@tmp_dir, 'target')
+      File.write(target, '[{"token":"PRIVATE"}]')
+
+      ['', '.bak'].each do |suffix|
+        FileUtils.rm_f(Dir.glob("#{@history_file}*"))
+        File.write(@history_file, '{broken') unless suffix.empty?
+        File.symlink(target, "#{@history_file}#{suffix}")
+        2.times { TrendTracker.new(history_file: @history_file).record(build_result) }
+
+        Dir.glob("#{@history_file}*").each { |file| refute_includes File.read(file), 'PRIVATE' }
+      end
+    end
+
+    def test_a_damaged_history_does_not_replace_a_good_backup
+      ['{broken', 'null'].each do |damaged|
+        File.write(@history_file, damaged)
+        File.write("#{@history_file}.bak", '[{"old":1}]')
+
+        TrendTracker.new(history_file: @history_file).record(build_result)
+
+        assert_equal '[{"old":1}]', File.read("#{@history_file}.bak")
+        assert_equal 2, JSON.parse(File.read(@history_file)).size
+      end
+    end
+
+    def test_a_damaged_history_without_a_backup_is_kept_as_the_backup
+      File.write(@history_file, '{broken')
+
+      TrendTracker.new(history_file: @history_file).record(build_result)
+
+      assert_equal '{broken', File.read("#{@history_file}.bak")
+    end
+
+    def test_backup_does_not_copy_the_target_of_a_linked_history
+      target = File.join(@tmp_dir, 'target')
+      File.write(target, 'private')
+      File.symlink(target, @history_file)
+
+      TrendTracker.new(history_file: @history_file).record(build_result)
+
+      refute_path_exists "#{@history_file}.bak"
+    end
+
+    def test_recording_keeps_the_file_mode_and_leaves_no_temporary_file
+      tracker = TrendTracker.new(history_file: @history_file)
+      tracker.record(build_result)
+
+      assert_equal 0o666 & ~File.umask, File.stat(@history_file).mode & 0o777
+
+      FileUtils.chmod(0o600, @history_file)
+      tracker.record(build_result)
+
+      ["#{@history_file}.bak", @history_file].each { |file| assert_equal 0o600, File.stat(file).mode & 0o777 }
+      assert_equal %w[history.json history.json.bak], Dir.children(@tmp_dir).sort
+    end
+
+    def test_a_failed_write_leaves_no_temporary_file
+      FileUtils.mkdir_p(File.join(@history_file, 'not_empty'))
+
+      refute TrendTracker::Persistence.new(@history_file).write([])[:success]
+      assert_equal ['history.json'], Dir.children(@tmp_dir)
+    end
+
     private
 
     def build_result(baseline_total: 30, context_total: 80, eval_name: 'test-eval', skill_names: ['test-skill'])

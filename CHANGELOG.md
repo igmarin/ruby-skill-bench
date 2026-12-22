@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Baseline and context scores, deltas and trends are not comparable with earlier versions, because both agents now start from the same instructions.
 
+### Security
+- The judge uses the same `base_url` and other URL settings under `config` as the agents. It ignored them, and sent its requests to the provider's public host.
+- The sandbox and the trend history handle files from untrusted evals, agents and repositories more safely. Upgrading is recommended.
+
 ### Added
 - `skill-bench run --runs N` repeats an eval and reports the mean, minimum and maximum of the baseline, context and delta. The verdict uses the means, tokens and cost cover all runs, and a failed run is listed without discarding the others. The repeats bypass the response cache. (#133)
 - Optional `follow_ups.json` next to `task.md` sends more user messages, one after each agent reply. The judge sees the whole conversation. (#135)
@@ -19,14 +23,21 @@ Baseline and context scores, deltas and trends are not comparable with earlier v
 - Claude Opus 5.6 is priced at $4/$20 per million tokens, and Claude Sonnet 5.6 at $2/$10.
 
 ### Changed
+- The judge no longer reads `base_url`, `endpoint`, `api_version`, `location` or `project_id` from `providers.<name>`. Put them under `config`. Ollama's `base_url` is still read there.
+- The diff the judge reads compares the final files with the source, so work that an agent commits now appears in it. Gitignored files do not.
+- `Execution::Sandbox.capture_diff(path)` is now the instance method `#capture_diff`. `Sandbox.git_command` and `GIT_HARDENING` moved to `Execution::SandboxRepository`.
+- A symlinked `.skill-bench-trends.json` counts as an empty history and is replaced by a regular file.
+- The git commands SkillBench runs in a sandbox ignore your personal and system git configuration, including your ignore file.
 - Baseline and context agents get the same base instructions, so the delta measures only the skill. The shared text no longer assumes Rails or that code must change. In `skill_bundle_xml` mode, an eval's `source/` files go to both agents. (#129)
 - `PromptBuilderService.build_context` requires the baseline prompt as its fourth argument. (#129)
-- The judge prompt asks for the JSON object only, with no `<<...>>` markers. An "Invalid JSON" error now shows how the judge's reply ended.
 - A missing or invalid `skill-bench.json`, or one without a `provider`, is now an error. It used to give mock scores with only a warning, which could pass in CI. Use `skill-bench init --mock` to work offline. (#150)
 - Default Anthropic model is `claude-sonnet-5-6`. Its default effort is `medium` (`high` on `claude-sonnet-5-5`), so scores may not compare with earlier runs. Set `config.model` to keep the old model.
 - The judge prompt asks for the JSON object only, with no `<<...>>` markers. An "Invalid JSON" error now shows how the judge's reply ended.
 
 ### Fixed
+- SkillBench no longer writes to another repository when `GIT_DIR` or a similar variable is set, as in some git hooks.
+- A diff with text that is not valid UTF-8 no longer fails the run.
+- A damaged trend history no longer replaces a good backup.
 - A run that reaches `max_iterations` is scored on its diff and last message instead of failing. Every output format flags it as cut off, and it stays out of the trend history. (#127)
 - The agent sandbox no longer contains the eval's own `criteria.json`, `metadata.json` or `follow_ups.json`, so the agent cannot read the rubric. (#128)
 - The provider's default model is sent to the agent and the judge when none is configured. The home config's `config.model` is used before that default. (#130)
