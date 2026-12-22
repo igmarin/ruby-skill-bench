@@ -12,6 +12,20 @@ module SkillBench
       class Ollama < BaseClient
         SkillBench::Clients::ProviderRegistry.register(:ollama, self)
 
+        # Address of a local Ollama server.
+        DEFAULT_BASE_URL = 'http://localhost:11434'
+
+        # Chooses the address first, so {ProviderConfig} checks the one that is used.
+        # The environment variables win, then the configured `base_url`, then
+        # `providers.ollama` in the evaluator config, then localhost.
+        #
+        # @param options [Hash] Configuration overrides.
+        def initialize(options = {})
+          chosen = SkillBench::Config::EnvOverrides.resolve(provider: :ollama, setting: :base_url, configured: options[:base_url])
+          candidates = [chosen, SkillBench::Config.for_provider(:ollama)[:base_url], DEFAULT_BASE_URL]
+          super(options.merge(base_url: candidates.find { |url| !url.to_s.strip.empty? }))
+        end
+
         # Returns the provider identifier.
         #
         # @return [Symbol]
@@ -20,20 +34,6 @@ module SkillBench
         end
 
         protected
-
-        # Returns the base URL for Ollama service.
-        # Checks the OLLAMA_BASE_URL env var, then the evaluator config, then falls back to localhost.
-        #
-        # @return [String]
-        def base_url
-          env_url = ENV.fetch('OLLAMA_BASE_URL', nil)
-          return env_url unless env_url.to_s.empty?
-
-          config_url = SkillBench::Config.llm_providers_config.dig(:ollama, :base_url)
-          return config_url unless config_url.to_s.empty?
-
-          'http://localhost:11434'
-        end
 
         # Returns the request path for chat completions.
         #

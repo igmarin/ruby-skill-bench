@@ -5,8 +5,9 @@ module SkillBench
     # Builds configuration overrides from evaluator environment variables.
     class EnvOverrides
       # Mapping from environment variable names to provider configuration keys.
-      # Supports both prefixed (SKILL_BENCH_*) and unprefixed variants for
-      # backward compatibility. Prefixed variants are the documented standard.
+      # {resolve} also accepts `SKILL_BENCH_<PROVIDER>_<SETTING>` and
+      # `<PROVIDER>_<SETTING>` for every provider, so an entry here is only
+      # needed for another name or for the `Config` store.
       ENV_TO_PROVIDER_SETTINGS = {
         'SKILL_BENCH_OPENAI_API_KEY' => %i[openai api_key],
         'OPENAI_API_KEY' => %i[openai api_key],
@@ -69,6 +70,45 @@ module SkillBench
         new(env:).call
       end
 
+      # Resolves one provider setting. The first value that is not blank wins:
+      #
+      # 1. `SKILL_BENCH_<PROVIDER>_<SETTING>`
+      # 2. another `SKILL_BENCH_` name, such as `SKILL_BENCH_AZURE_OPENAI_API_KEY`
+      # 3. `<PROVIDER>_<SETTING>`
+      # 4. the configured value
+      # 5. a vendor name, such as `AWS_REGION`. It comes last because it is often
+      #    exported for other tools.
+      #
+      # @param provider [String, Symbol] provider name
+      # @param setting [Symbol] provider setting name
+      # @param configured [Object, nil] value from the config file
+      # @param env [Hash] environment-like object keyed by variable name
+      # @return [Object, nil] the resolved value; `configured` when no variable is set
+      def self.resolve(provider:, setting:, configured: nil, env: ENV)
+        own, vendor = names(provider, setting)
+        [*env.values_at(*own), configured, *env.values_at(*vendor)].find { |value| !blank?(value) } || configured
+      end
+
+      # Lists the variable names of a setting, each group in order of precedence.
+      #
+      # @param provider [String, Symbol] provider name
+      # @param setting [Symbol] provider setting name
+      # @return [Array<Array<String>>] names that win over the config file, then vendor names
+      def self.names(provider, setting)
+        name = "#{provider}_#{setting}".upcase
+        mapped = ENV_TO_PROVIDER_SETTINGS.select { |_, target| target == [provider.to_sym, setting] }.keys
+        own = ["SKILL_BENCH_#{name}", *mapped.grep(/\ASKILL_BENCH_/), name].uniq
+        [own, mapped - own]
+      end
+      private_class_method :names
+
+      # @param value [Object, nil] value to check
+      # @return [Boolean] true when the value is nil, empty or whitespace
+      def self.blank?(value)
+        value.to_s.strip.empty?
+      end
+      private_class_method :blank?
+
       # Initializes the override builder.
       #
       # @param env [Hash] environment-like object keyed by variable name
@@ -116,8 +156,8 @@ module SkillBench
       private
 
       def provider_overrides
-        ENV_TO_PROVIDER_SETTINGS.each_with_object(ProviderOverrides.new) do |(env_key, (provider, setting)), overrides|
-          value = @env.fetch(env_key, nil)
+        ENV_TO_PROVIDER_SETTINGS.values.uniq.each_with_object(ProviderOverrides.new) do |(provider, setting), overrides|
+          value = self.class.resolve(provider:, setting:, env: @env)
           overrides.assign(provider, setting, value) if value
         end.to_h
       end

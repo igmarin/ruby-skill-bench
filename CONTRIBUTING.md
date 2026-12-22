@@ -92,7 +92,7 @@ Copy `lib/skill_bench/clients/providers/xai.rb` for an API that is compatible wi
 6. Add tests in `test/evaluator/clients/providers/`, and the provider name to the list in `test/test_helper.rb`.
 7. Add the provider to [docs/configuration.md](docs/configuration.md).
 
-`SKILL_BENCH_MY_AI_API_KEY` and `SKILL_BENCH_MY_AI_MODEL` then work without more code. If users must set a `base_url`, `endpoint`, `location`, `project_id` or `api_version` through the environment, also map those variables in `lib/skill_bench/config/env_overrides.rb`, with the same `SKILL_BENCH_<PROVIDER>_<SETTING>` names. Without that mapping the agent sees them but the judge does not. A default other than the model, such as `location`, must also be in `lib/skill_bench/config/defaults.rb` for the judge to use it.
+`SKILL_BENCH_MY_AI_<SETTING>` and `MY_AI_<SETTING>` then work without more code for `api_key`, `model`, `base_url`, `endpoint`, `location`, `project_id` and `api_version`. Map a variable in `lib/skill_bench/config/env_overrides.rb` only if the vendor uses another name, such as `AWS_REGION`. The agents and the judge get the same values. Put a default other than the model in the provider class, as `DEFAULT_REGION` in `bedrock.rb` does.
 
 Cost shows as `—` until the model has a price in `lib/skill_bench/services/cost_calculator.rb`.
 

@@ -67,12 +67,16 @@ SkillBench ignores keys it does not know. In particular, `model` at the top leve
 
 ## Precedence
 
-For the API key and the model, the first one found wins:
+For `api_key`, `model`, `base_url`, `endpoint`, `api_version`, `location` and `project_id`, the first one that is not empty wins. `validate`, the agents and the judge use the same order:
 
-1. `SKILL_BENCH_<PROVIDER>_API_KEY` or `SKILL_BENCH_<PROVIDER>_MODEL`
-2. `<PROVIDER>_API_KEY` or `<PROVIDER>_MODEL`
-3. `config.api_key` or `config.model` in `./skill-bench.json`
-4. For the model only: a model in the home file, then the provider's default
+1. `SKILL_BENCH_<PROVIDER>_<SETTING>`, for example `SKILL_BENCH_OPENAI_API_KEY`
+2. `SKILL_BENCH_AZURE_OPENAI_<SETTING>` for `azure`, or `SKILL_BENCH_BEDROCK_REGION`
+3. `<PROVIDER>_<SETTING>`, for example `OPENAI_API_KEY`
+4. The setting under `config` in `./skill-bench.json`
+5. The vendor's own name: `AZURE_OPENAI_<SETTING>` for `azure`; `AWS_BEARER_TOKEN_BEDROCK` (key) and `AWS_REGION` for `bedrock`
+6. For the model only: a model in the home file, then the provider's default
+
+The vendor's own names come after the file because they are often exported for other tools.
 
 For the other top-level settings, `./skill-bench.json` wins over `~/skill-bench.json`, which wins over the built-in defaults.
 
@@ -80,25 +84,25 @@ The home file is named `~/skill-bench.json`, with no leading dot. Use it for sha
 
 ## Providers
 
-`<PROVIDER>` in a variable name is the provider name in capitals. Each variable also works without the `SKILL_BENCH_` prefix, for example `OPENAI_API_KEY`. Set only one of the two forms.
+`<PROVIDER>` in a variable name is the provider name in capitals. Each variable also works without the `SKILL_BENCH_` prefix, for example `OPENAI_API_KEY`. If both are set, the one with the prefix wins.
 
 | `provider` | Key variable | Default model | Also needs |
 |---|---|---|---|
 | `openai` | `SKILL_BENCH_OPENAI_API_KEY` | `gpt-4o` | |
 | `anthropic` | `SKILL_BENCH_ANTHROPIC_API_KEY` | `claude-sonnet-5-6` | |
-| `gemini` | `SKILL_BENCH_GEMINI_API_KEY` | `gemini-1.5-flash-latest` | [project and location](#gemini) |
+| `gemini` | `SKILL_BENCH_GEMINI_API_KEY` | `gemini-3.8-flash` | [project and location](#gemini) |
 | `azure` | `SKILL_BENCH_AZURE_API_KEY` | `gpt-4` | [endpoint and deployment name](#azure) |
-| `ollama` | `SKILL_BENCH_OLLAMA_API_KEY` | `qwen:7b` | [any non-empty key](#ollama) |
-| `groq` | `SKILL_BENCH_GROQ_API_KEY` | `llama-3.3-70b-versatile` | [a request path](#groq) |
-| `deepseek` | `SKILL_BENCH_DEEPSEEK_API_KEY` | `deepseek-chat` | |
+| `ollama` | none needed | `qwen:7b` | [a server address, if not localhost](#ollama) |
+| `groq` | `SKILL_BENCH_GROQ_API_KEY` | `openai/gpt-oss-120b` | |
+| `deepseek` | `SKILL_BENCH_DEEPSEEK_API_KEY` | `deepseek-flash` | |
 | `mistral` | `SKILL_BENCH_MISTRAL_API_KEY` | `mistral-large-latest` | |
 | `opencode` | `SKILL_BENCH_OPENCODE_API_KEY` | none usable | [your own endpoint and model](#opencode) |
-| `openrouter` | `SKILL_BENCH_OPENROUTER_API_KEY` | `anthropic/claude-3.5-sonnet` | |
+| `openrouter` | `SKILL_BENCH_OPENROUTER_API_KEY` | `anthropic/claude-sonnet-5.6` | |
 | `xai` | `SKILL_BENCH_XAI_API_KEY` | `grok-4` | |
 | `bedrock` | `SKILL_BENCH_BEDROCK_API_KEY` | `amazon.nova-lite-v1:0` | [a region, if not `us-east-1`](#bedrock) |
 | `mock` | none | | Offline. Runs no agent and gives fixed scores. |
 
-Set `config.model` yourself instead of relying on a default. It keeps your scores tied to one model, and providers retire old model names.
+Set `config.model` yourself instead of relying on a default. It keeps your scores tied to one model, and providers retire old model names. `init` writes the default into your file, so a file from an older version can still name a retired model.
 
 ## URLs, endpoints and regions
 
@@ -114,14 +118,14 @@ Write `base_url`, `request_path`, `endpoint`, `api_version`, `location`, `projec
 }
 ```
 
-Except for `request_path` and `allow_insecure_base_url`, you can also set them with `SKILL_BENCH_<PROVIDER>_<SETTING>`, for example `SKILL_BENCH_OPENAI_BASE_URL`. Environment variables win over the file. Ollama is different, see [below](#ollama).
+Except for `request_path` and `allow_insecure_base_url`, you can also set them with `SKILL_BENCH_<PROVIDER>_<SETTING>`, for example `SKILL_BENCH_OPENAI_BASE_URL`. These variables win over the file, see [Precedence](#precedence).
 
 Do not put them under `providers.<name>`. Only `request_path`, `allow_insecure_base_url` and Ollama's `base_url` are read there.
 
 Rules for a base URL:
 
 - It must be an absolute `http` or `https` URL.
-- `http` is allowed only for localhost, unless you set `allow_insecure_base_url` to `true`. The check does not cover a full URL in `request_path` or an address under `providers.ollama`, and can miss one in `OLLAMA_BASE_URL`, so use `https` there.
+- With a key, `http` is allowed only for localhost, unless you set `allow_insecure_base_url` to `true`. The check does not cover a full URL in `request_path`, so use `https` there.
 - Give the host only. A path such as `/v1` in `base_url` is dropped. To use another path, set `request_path`.
 
 ### Azure
@@ -138,71 +142,43 @@ Rules for a base URL:
 }
 ```
 
-Set the key with `SKILL_BENCH_AZURE_API_KEY`. The API version defaults to `2024-02-15-preview`; to change it, set `api_version` under `config`. `validate` names missing settings `AZURE_OPENAI_*`, but a run does not read a key from `SKILL_BENCH_AZURE_OPENAI_API_KEY` or `AZURE_OPENAI_API_KEY`.
+Set the key with `SKILL_BENCH_AZURE_API_KEY`. The API version defaults to `2024-02-15-preview`; to change it, set `api_version` under `config`.
+
+The Azure names `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_VERSION` and `AZURE_OPENAI_MODEL` work too, for settings that are not in the file. `init --azure` writes a model, so remove it to use `AZURE_OPENAI_MODEL`. With the prefix `SKILL_BENCH_` they win over the file.
 
 ### Gemini
 
-Requests go to the Vertex AI endpoint, with the key as a Bearer token. The location defaults to `us-central1`.
+Requests go to the Vertex AI endpoint, with the key as a Bearer token. `init --gemini` writes the location `global`, because the default model is not served from `us-central1`. If you switch an older file to this model, change `location` too.
 
 ```bash
 export SKILL_BENCH_GEMINI_API_KEY="your-token"
 export SKILL_BENCH_GEMINI_PROJECT_ID="my-project"
-export SKILL_BENCH_GEMINI_LOCATION="us-central1"
+export SKILL_BENCH_GEMINI_LOCATION="global"
 ```
 
-Set the location even if you use the default, unless `init --gemini` wrote it to your file.
+Set the location, unless `init --gemini` wrote it to your file.
 
 ### Ollama
 
-Ollama has no key, but a run stops if the setting is empty. Use any text:
+Ollama needs no key. The server defaults to `http://localhost:11434`; for another one, set `base_url`:
 
 ```json
 {
   "provider": "ollama",
   "config": {
-    "api_key": "ollama",
-    "model": "qwen:7b"
+    "model": "qwen:7b",
+    "base_url": "http://192.168.1.5:11434"
   }
 }
 ```
 
-The server defaults to `http://localhost:11434`. `config.base_url` is ignored. For another port, set `SKILL_BENCH_OLLAMA_BASE_URL`. For another machine over `http`, use the file:
+`SKILL_BENCH_OLLAMA_BASE_URL` wins over the file. An address under `providers.ollama` still works, and is used when neither is set.
 
-```json
-{
-  "provider": "ollama",
-  "config": {
-    "api_key": "ollama",
-    "model": "qwen:7b"
-  },
-  "providers": {
-    "ollama": {
-      "base_url": "http://192.168.1.5:11434",
-      "allow_insecure_base_url": true
-    }
-  }
-}
-```
+If your server is behind a proxy that wants a key, set `SKILL_BENCH_OLLAMA_API_KEY`. The [rules for a base URL](#urls-endpoints-and-regions) then apply, so `http` to another machine also needs `"allow_insecure_base_url": true`.
 
 ### Groq
 
-The default request goes to `https://api.groq.com/chat/completions`, without Groq's `/openai/v1` prefix. Set the path yourself:
-
-```json
-{
-  "provider": "groq",
-  "config": {
-    "model": "llama-3.3-70b-versatile"
-  },
-  "providers": {
-    "groq": {
-      "request_path": "/openai/v1/chat/completions"
-    }
-  }
-}
-```
-
-`request_path` under `providers` reaches both the agents and the judge, as long as `config` does not set another one.
+Requests go to `https://api.groq.com/openai/v1/chat/completions`. If you set your own `base_url`, the path is `/chat/completions`; set `request_path` for another one.
 
 ### OpenCode
 
@@ -229,7 +205,7 @@ The region defaults to `us-east-1`. For another one, set `location`:
 }
 ```
 
-Do not rely on `AWS_BEARER_TOKEN_BEDROCK` for the key; a run does not read it. `AWS_REGION` is not read either.
+`AWS_BEARER_TOKEN_BEDROCK` and `AWS_REGION` are read when the file has no `api_key` or `location`. `init --bedrock` writes a `location`, so remove it to use `AWS_REGION`, or set `SKILL_BENCH_BEDROCK_REGION`, which wins over the file.
 
 ## Commands the agent may run
 
@@ -333,7 +309,7 @@ skill-bench compare my-service \
   --cache
 ```
 
-A single `run` gains almost nothing, because judge requests are never identical. The cache is in memory only, is not used with `--runs` above 1, and reused replies still count in the reported tokens and cost.
+A single `run` gains almost nothing, because judge requests are never identical. Failed requests are not cached. The cache is in memory only, is not used with `--runs` above 1, and reused replies still count in the reported tokens and cost.
 
 ## Checking your setup
 
@@ -358,8 +334,6 @@ Without `--criteria` it looks for `./criteria.json`, and skips that check if the
 A pass means the settings are present, not that a run will work. `validate` does not notice:
 
 - a wrong key, model or URL
-- an Ollama setup without the placeholder key
-- criteria without the [five core dimensions](testing-guide.md#2-the-criteria-criteriajson)
 
 It can also report a missing model for `azure`, `gemini` or `ollama` when the file has `"model": null`. Set the model, or remove the key.
 
@@ -375,7 +349,7 @@ Often a missing or extra comma. The warning before the report names the line.
 Add one of the names in [Providers](#providers).
 
 **`Configuration error: API key not found for provider '...'`**
-Set the variable named in the message, or `config.api_key`. A key under `providers` or in the home file is not used. Ollama needs a [placeholder key](#ollama).
+Set the variable named in the message, or `config.api_key`. A key under `providers` or in the home file is not used.
 
 **`Configuration error: Invalid provider name: ...`**
 `provider` is misspelled or not supported. See [Providers](#providers).

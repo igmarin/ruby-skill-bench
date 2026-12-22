@@ -28,7 +28,7 @@ module SkillBench
           begin
             result = OpenRouter.call(
               api_key: 'test_openrouter_key',
-              model: 'anthropic/claude-3.5-sonnet',
+              model: 'anthropic/claude-sonnet-5.6',
               system_prompt: 'System',
               messages: [{ role: 'user', content: 'Hi' }]
             )
@@ -68,7 +68,7 @@ module SkillBench
           begin
             result = OpenRouter.call(
               api_key: 'test_openrouter_key',
-              model: 'anthropic/claude-3.5-sonnet',
+              model: 'anthropic/claude-sonnet-5.6',
               system_prompt: 'System',
               messages: [{ role: 'user', content: 'Hi' }]
             )

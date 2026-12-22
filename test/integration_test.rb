@@ -73,7 +73,7 @@ module SkillBench
       File.write('skill-bench.json', JSON.generate({
                                                      provider: 'deepseek',
                                                      max_execution_time: 30,
-                                                     config: { api_key: 'sk-test-key', model: 'deepseek-chat' }
+                                                     config: { api_key: 'sk-test-key', model: 'deepseek-flash' }
                                                    }))
 
       # The agent uses deepseek client which will try to make a real HTTP call.
@@ -89,7 +89,7 @@ module SkillBench
           params[:context_output][:final_message] == 'agent output' &&
           params.key?(:judge_params) &&
           params[:judge_params][:api_key] == 'sk-test-key' &&
-          params[:judge_params][:model] == 'deepseek-chat' &&
+          params[:judge_params][:model] == 'deepseek-flash' &&
           params[:judge_params][:provider] == :deepseek
       end.returns({
                     success: true,

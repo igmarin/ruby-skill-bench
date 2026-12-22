@@ -27,16 +27,16 @@ module SkillBench
             anthropic: { api_key: nil, model: 'claude-sonnet-5-6' },
             gemini: {
               api_key: nil,
-              model: 'gemini-1.5-flash-latest',
-              location: 'us-central1',
+              model: 'gemini-3.8-flash',
+              location: 'global',
               project_id: nil
             },
             ollama: { api_key: nil, model: 'qwen:7b', base_url: nil },
             azure: { api_key: nil, model: 'gpt-4', endpoint: nil, api_version: nil },
-            groq: { api_key: nil, model: 'llama-3.3-70b-versatile' },
-            deepseek: { api_key: nil, model: 'deepseek-chat' },
+            groq: { api_key: nil, model: 'openai/gpt-oss-120b' },
+            deepseek: { api_key: nil, model: 'deepseek-flash' },
             opencode: { api_key: nil, model: 'opencode-model', base_url: nil },
-            openrouter: { api_key: nil, model: 'anthropic/claude-3.5-sonnet' },
+            openrouter: { api_key: nil, model: 'anthropic/claude-sonnet-5.6' },
             xai: { api_key: nil, model: 'grok-4' },
             bedrock: { api_key: nil, model: 'amazon.nova-lite-v1:0', location: 'us-east-1' }
           }

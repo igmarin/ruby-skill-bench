@@ -33,7 +33,7 @@ module SkillBench
         config = JSON.parse(File.read(SkillBench::Config::CONFIG_FILENAME), symbolize_names: true)
 
         assert_equal 'gemini', config[:provider]
-        assert_equal 'us-central1', config[:config][:location]
+        assert_equal 'global', config[:config][:location]
       end
 
       def test_call_with_anthropic_provider

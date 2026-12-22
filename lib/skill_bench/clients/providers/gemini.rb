@@ -26,9 +26,12 @@ module SkillBench
         protected
 
         # Returns the base URL for Gemini's Vertex AI endpoint.
+        # The `global` location has no region in its host name.
         #
         # @return [String]
         def base_url
+          return 'https://aiplatform.googleapis.com' if @location.to_s == 'global'
+
           "https://#{CGI.escape(@location.to_s)}-aiplatform.googleapis.com"
         end
 

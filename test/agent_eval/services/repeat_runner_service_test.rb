@@ -122,7 +122,7 @@ module SkillBench
         result = run_eval([60, 80], [50, 85], [55, 60])
 
         assert_equal({ prompt_tokens: 6000, completion_tokens: 3000, total_tokens: 9000 }, result[:tokens])
-        assert_in_delta 0.075, result[:cost]
+        assert_in_delta 0.045, result[:cost]
       end
 
       def test_failed_runs_are_reported_and_still_counted_in_usage
@@ -137,7 +137,7 @@ module SkillBench
         )
         assert_in_delta 85.0, result[:response][:report].context_total
         assert_equal 12_000, result[:tokens][:total_tokens]
-        assert_in_delta 0.1, result[:cost]
+        assert_in_delta 0.06, result[:cost]
       end
 
       def test_returns_one_error_when_every_run_fails
