@@ -24,6 +24,7 @@ module SkillBench
         'claude-opus-4-7' => { input: 0.005, output: 0.025 },
         'claude-opus-4-8' => { input: 0.005, output: 0.025 },
         'claude-opus-5-5' => { input: 0.004, output: 0.020 },
+        'claude-opus-5-6' => { input: 0.004, output: 0.020 },
         'claude-sonnet-4' => { input: 0.003, output: 0.015 },
         'claude-sonnet-5-5' => { input: 0.002, output: 0.010 },
         'claude-3-5-sonnet' => { input: 0.003, output: 0.015 },

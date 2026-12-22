@@ -49,7 +49,7 @@ module SkillBench
         usage = { prompt_tokens: 1000, completion_tokens: 1000, total_tokens: 2000 }
 
         { 'claude-opus-4-5-20251101' => 0.030, 'claude-opus-4-6' => 0.030, 'claude-opus-4-8' => 0.030,
-          'claude-opus-5-5' => 0.024 }.each do |model, cost|
+          'claude-opus-5-5' => 0.024, 'claude-opus-5-6' => 0.024 }.each do |model, cost|
           assert_in_delta cost, CostCalculator.call(usage: usage, model: model), 1e-6, model
         end
       end
