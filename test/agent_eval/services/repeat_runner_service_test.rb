@@ -191,6 +191,14 @@ module SkillBench
         assert_in_delta 75.0, history.first['context_total']
       end
 
+      def test_a_mean_with_a_cut_off_repeat_stays_out_of_the_trend_history
+        result = run_eval([60, 80], [50, 85, :context], [55, 60])
+
+        assert result[:success]
+        assert_nil result[:response][:trend]
+        refute_path_exists '.skill-bench-trends.json'
+      end
+
       def test_a_run_cut_off_in_any_repeat_is_flagged_in_every_output_format
         result = run_eval([60, 80], [50, 85, :context], [55, 60, :baseline])
         batch = { results: [result], summary: { passed: 1, failed: 0, total: 1 } }

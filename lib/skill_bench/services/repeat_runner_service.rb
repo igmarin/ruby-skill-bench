@@ -92,11 +92,14 @@ module SkillBench
           reports: completed.map { |result| result.dig(:response, :report) },
           run_numbers: completed.map { |result| result[:run] }
         ).dig(:response, :delta_report)
-        envelope(attempts, completed.first, report: report, trend: record_trend(report), runs: summary.merge(report.spread, results: attempts))
+        envelope(attempts, completed.first, report: report, trend: record_trend(report, completed), runs: summary.merge(report.spread, results: attempts))
       end
 
+      # A mean with a cut-off run stays out of the history, like a single cut-off run.
       # A failed trend write is logged by the recorder and does not discard paid runs.
-      def record_trend(report)
+      def record_trend(report, completed)
+        return if completed.any? { |result| result[:cut_off].any? }
+
         TrendRecorderService.call({ response: { report: report } }, @options[:eval_name], @options[:skill_names])[:trend]
       end
 
