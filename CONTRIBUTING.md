@@ -67,7 +67,7 @@ The remaining tests are directly under `test/`.
 - A test that writes files works in a temporary directory and restores the original one in `teardown`.
 - `test/test_helper.rb` removes provider variables from the environment. A test that sets one must restore it.
 - `WebMock::NetConnectNotAllowedError` means a request has no stub. Add or fix the stub.
-- "E2E sibling repositories not present" is a normal skip. Those tests need `agent-mcp-runtime` cloned next to this repository.
+- "E2E sibling repositories not present" is a normal skip. Those tests need `agent-mcp-runtime` and the four pack repositories in its `registry.json` cloned next to this repository. Two of them fail when `rails-agent-skills` or `ruby-core-skills` has no `tile.json`.
 
 ## Code style
 

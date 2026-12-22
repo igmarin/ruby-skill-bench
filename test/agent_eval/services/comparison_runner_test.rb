@@ -12,13 +12,13 @@ module SkillBench
         @eval_path = 'evals/test'
       end
 
-      def test_call_runs_both_variants
-        Services::RunnerService.stubs(:call).returns(success: true, response: {}).twice
+      def test_call_runs_each_variant_with_its_own_skill
+        RunnerService.stubs(:call).with(eval_name: @eval_path, skill_names: ['/path/to/skill-a']).returns(:a)
+        RunnerService.stubs(:call).with(eval_name: @eval_path, skill_names: ['/path/to/skill-b']).returns(:b)
 
         result = ComparisonRunner.call(@variant_a, @variant_b, @skill_name, @eval_path)
 
-        assert result.key?(:result_a)
-        assert result.key?(:result_b)
+        assert_equal({ result_a: :a, result_b: :b }, result)
       end
 
       def test_call_passes_eval_path_to_runner

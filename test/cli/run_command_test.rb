@@ -153,6 +153,33 @@ module SkillBench
         assert_equal 1, exit_code
       end
 
+      def test_pack_and_manifest_flags_reach_the_runner
+        failed = { success: false, response: { error: { message: 'stop' } } }
+        Commands::Run.expects(:run).with { |kwargs| kwargs[:pack] == 'rails' && kwargs[:registry_manifest] == 'reg.json' }.returns(failed)
+
+        capture_io { RunCommand.call(['test-eval', '--skill=test-skill', '--pack=rails', '--registry-manifest=reg.json']) }
+      end
+
+      def test_pack_and_manifest_flags_reach_a_batch_run
+        Services::BatchRunnerService.expects(:call)
+                                    .with { |kwargs| kwargs[:pack] == 'rails' && kwargs[:registry_manifest] == 'reg.json' }
+                                    .returns(batch_aggregate(failed: 0))
+
+        capture_io { RunCommand.call(['--all', '--skill=test-skill', '--pack=rails', '--registry-manifest=reg.json']) }
+      end
+
+      def test_cache_flag_turns_the_response_cache_on
+        original = ENV.fetch('SKILL_BENCH_CACHE', nil)
+        ENV.delete('SKILL_BENCH_CACHE')
+
+        capture_io { RunCommand.call(['test-eval', '--skill=test-skill', '--cache']) }
+
+        assert_predicate Services::ResponseCache, :enabled?
+      ensure
+        ENV['SKILL_BENCH_CACHE'] = original
+        Services::ResponseCache.clear
+      end
+
       private
 
       def batch_aggregate(failed:)
