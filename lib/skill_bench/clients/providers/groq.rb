@@ -23,10 +23,11 @@ module SkillBench
         protected
 
         # Returns the base URL for Groq API.
+        # Its path only serves a `request_path` without a leading `/`.
         #
         # @return [String]
         def base_url
-          @base_url_config || HOST
+          @base_url_config || "#{HOST}/openai/v1"
         end
 
         # Returns the request path for chat completions.

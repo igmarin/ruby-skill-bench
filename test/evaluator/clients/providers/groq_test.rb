@@ -68,6 +68,10 @@ module SkillBench
           assert_requested_url 'https://api.groq.com/other', request_path: '/other'
         end
 
+        def test_request_path_without_a_leading_slash_extends_the_default_base_url
+          assert_requested_url 'https://api.groq.com/openai/v1/chat/completions', request_path: 'chat/completions'
+        end
+
         def test_provider_name
           client = Groq.new(system_prompt: '', messages: [])
 
