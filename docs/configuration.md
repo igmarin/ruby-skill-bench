@@ -372,8 +372,14 @@ Rate limit. SkillBench tries a request up to three times for 429 and temporary s
 **`Network Error: ...`**
 The provider could not be reached. Check your connection and the base URL.
 
-**`Error: String does not have #dig method`**
-An agent could not start. This message hides the real error. The usual cause is Docker: the daemon answers, but the image does not build or the container does not start. [Build the image yourself](docker.md#building-the-image) to see the real error. Another cause is a symlink in the eval directory that points outside it.
+**`Failed to build Docker image ...` or `Failed to start Docker container: ...`**
+Docker answers, but the image does not build or the container does not start. The build output is on stderr. You can also [build the image yourself](docker.md#building-the-image). Versions before 2.2.1 show `String does not have #dig method` instead.
+
+**`Symlink ... points outside source directory`**
+The eval directory has a symlink to something outside it. Replace the link with a copy.
+
+**`... is a symlink. Remove it first.` or `... is behind a symlink that leads out of the project.`**
+`init`, `skill new`, `eval new` and `eval generate` do not write through these links. Use a real file or directory.
 
 **`Skill path escapes project boundary: ...`**
 The skill is outside the current directory. Add its `skills` directory to [`skill_sources`](#skill_sources).
