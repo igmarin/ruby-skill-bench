@@ -20,6 +20,10 @@ module SkillBench
     # Orchestrates the execution of an eval with baseline and context runs.
     # Coordinates multiple services to resolve entities, spawn agents, and evaluate results.
     class RunnerService
+      # Trend result of a cut-off run. Its partial score stays out of the history,
+      # where it would skew the next run's comparison.
+      NOT_RECORDED = { success: true, trend: nil }.freeze
+
       # Context for evaluation and trend recording
       EvaluationContext = Struct.new(:evaluation, :skills, :skill_context, :baseline_output, :context_output, :provider, :config, keyword_init: true)
       # Runs an eval with the given parameters.
@@ -158,7 +162,8 @@ module SkillBench
 
         return enrich_error_result(result, evaluation, provider) unless result[:success]
 
-        trend_result = TrendRecorderService.call(result, eval_name, skill_names)
+        cut_off = cut_off_runs(context)
+        trend_result = cut_off.empty? ? TrendRecorderService.call(result, eval_name, skill_names) : NOT_RECORDED
         return enrich_error_result(trend_result, evaluation, provider) unless trend_result[:success]
 
         tokens = aggregate_usage(context.baseline_output, context.context_output)
@@ -171,7 +176,7 @@ module SkillBench
           provider_name: provider.name,
           tokens: tokens,
           cost: cost,
-          cut_off: cut_off_runs(context),
+          cut_off: cut_off,
           response: result[:response].merge(
             trend: trend_result[:trend],
             baseline_iterations: context.baseline_output[:iterations] || [],
