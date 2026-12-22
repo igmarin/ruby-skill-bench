@@ -2,7 +2,7 @@
 
 When Docker is running, SkillBench runs the agent's commands in a container. You do not need to set anything up: the first run with a real provider builds the image, which needs network access and takes longer. The mock provider does not use Docker.
 
-Only commands the agent runs through `run_command` go to the container. The agent's file tools run on your machine, on the same temporary directory. See the [threat model](https://github.com/igmarin/ruby-skill-bench/blob/main/SECURITY.md#threat-model).
+Only commands the agent runs through `run_command` go to the container. The agent's file tools run on your machine, on the same temporary directory, and so does the git command that records the changes. See the [threat model](https://github.com/igmarin/ruby-skill-bench/blob/main/SECURITY.md#threat-model).
 
 ## What happens in each case
 

@@ -136,7 +136,7 @@ Environment variables win over the file. Some reach only the judge, so unset the
 Rules for a base URL:
 
 - It must be an absolute `http` or `https` URL.
-- `http` is allowed only for localhost, unless you set `allow_insecure_base_url` to `true`. The agents do not apply this check to a URL under `providers.ollama`, so never combine a remote `http` URL there with a real key.
+- `http` is allowed only for localhost, unless you set `allow_insecure_base_url` to `true`. The check does not cover a full URL in `request_path` or an address under `providers.ollama`, and can miss one in `OLLAMA_BASE_URL`, so use `https` there.
 - Give the host only. A path such as `/v1` in `base_url` is dropped. To use another path, set `request_path`.
 
 ### Azure
@@ -275,7 +275,7 @@ While Docker is running, commands always go to the container, and RSpec is [not 
 
 A command runs only if it passes these checks, in this order:
 
-1. **It is not on the blocklist.** Shells, `ruby`, `python`, `node`, `curl`, `sudo` and similar names are refused even if you allow them. The full list is `DANGEROUS_COMMANDS` in [`constants.rb`](https://github.com/igmarin/ruby-skill-bench/blob/main/lib/skill_bench/constants.rb).
+1. **It is not on the blocklist.** Shells, `ruby`, `python`, `node`, `curl`, `sudo` and similar names are refused even if you allow them. A full path such as `/bin/sh` is not caught. The full list is `DANGEROUS_COMMANDS` in [`constants.rb`](https://github.com/igmarin/ruby-skill-bench/blob/main/lib/skill_bench/constants.rb).
 2. **It is in `allowed_commands`.**
 3. **No argument contains a text listed for it in `command_argument_constraints`.** The text can match anywhere in the argument, so `-r` would also refuse `spec/my-rails_spec.rb`.
 4. **It has somewhere to run.** With Docker running, that is a [container without network or project gems](docker.md). Without Docker, it is your machine, and only if `allow_host_execution` is `true`.
@@ -291,7 +291,7 @@ Both name checks look at the first word only. Allowing `bundle`, `rake`, `find`,
 | Value | How it is found |
 |---|---|
 | `my-service` | Any directory with that name and a `SKILL.md`, at any depth under `skills/` and every `skill_sources` directory. |
-| `skills/my-service` | Contains a `/`, so it is a path to the skill directory or its `SKILL.md`. It must be inside the current directory or a `skill_sources` directory. |
+| `skills/my-service` | Contains a `/`, so it is a path to the skill directory or its `SKILL.md`. It must be inside the current directory or a `skill_sources` directory. Symlinks are followed. |
 
 ### `skill_sources`
 
