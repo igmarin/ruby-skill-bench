@@ -10,8 +10,8 @@ module SkillBench
 
         cost = CostCalculator.call(usage: usage, model: 'gpt-4o')
 
-        # 1K input * $0.005 + 2K output * $0.015 = 0.005 + 0.030
-        assert_in_delta 0.035, cost, 1e-6
+        # 1K input * $0.0025 + 2K output * $0.010 = 0.0025 + 0.020
+        assert_in_delta 0.0225, cost, 1e-6
       end
 
       def test_computes_cost_for_anthropic_model
@@ -74,8 +74,28 @@ module SkillBench
 
         cost = CostCalculator.call(usage: usage, model: 'gpt-4o-mini-2024-07-18')
 
-        # Must resolve to gpt-4o-mini ($0.00015), not gpt-4o ($0.005).
+        # Must resolve to gpt-4o-mini ($0.00015), not gpt-4o ($0.0025).
         assert_in_delta 0.00015, cost, 1e-8
+      end
+
+      def test_prefix_matches_only_a_whole_name_or_a_name_followed_by_a_dash
+        usage = { prompt_tokens: 1000, completion_tokens: 1000, total_tokens: 2000 }
+
+        %w[gpt-4.5-preview gpt-4.10 gpt-4ox gpt-5 claude-opus-50].each do |model|
+          assert_nil CostCalculator.call(usage: usage, model: model), model
+        end
+        assert_in_delta 0.09, CostCalculator.call(usage: usage, model: 'gpt-4-0613'), 1e-6
+      end
+
+      def test_prices_current_models
+        usage = { prompt_tokens: 1_000_000, completion_tokens: 1_000_000, total_tokens: 2_000_000 }
+
+        { 'gpt-4.1' => 10, 'gpt-4.1-mini-2025-04-14' => 2, 'gpt-5.4-mini' => 5.25, 'gpt-5.5-pro' => 210, 'gpt-6-luna' => 0.6,
+          'gpt-6.2-sol' => 12, 'gpt-6.3-astra' => 48, 'claude-haiku-4-5-20251001' => 6, 'claude-haiku-5-5' => 0.6,
+          'claude-sonnet-4-6' => 18, 'claude-sonnet-5' => 12, 'claude-opus-5' => 30, 'claude-fable-5-1' => 60,
+          'claude-fable-5-2' => 48 }.each do |model, cost|
+          assert_in_delta cost, CostCalculator.call(usage: usage, model: model), 1e-6, model
+        end
       end
 
       def test_returns_nil_for_unknown_model
@@ -105,7 +125,7 @@ module SkillBench
 
         cost = CostCalculator.call(usage: usage, model: 'gpt-4o')
 
-        assert_in_delta 0.005, cost, 1e-6
+        assert_in_delta 0.0025, cost, 1e-6
       end
     end
   end
