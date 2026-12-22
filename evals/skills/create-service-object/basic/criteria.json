@@ -2,7 +2,11 @@
   "context": "Evaluate whether skill context helps extract inline order processing from OrdersController into a ProcessOrder PORO with .call and { success:, response: }",
   "dimensions": [
     { "name": "correctness", "max_score": 30 },
-    { "name": "skill_adherence", "max_score": 25 },
+    {
+      "name": "skill_adherence",
+      "max_score": 25,
+      "description": "5 points each: (1) `ProcessOrder.call` only delegates to `new(...).call`; (2) success is returned as `{ success: true, response: {...} }` and failure as `{ success: false, response: { error: { message: } } }`, not raised; (3) `OrdersController#create` only calls the service and maps its result; (4) `self.call` and `#call` both have YARD `@return`, and `self.call` has a `@param` for each argument; (5) `process_order.rb` starts with `# frozen_string_literal: true`."
+    },
     { "name": "code_quality", "max_score": 20 },
     { "name": "test_coverage", "max_score": 15 },
     { "name": "documentation", "max_score": 10 }

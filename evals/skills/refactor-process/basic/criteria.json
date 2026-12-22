@@ -2,7 +2,11 @@
   "context": "Evaluate whether skill context helps extract duplicated OrderProcessor validation without changing characterization-test behavior",
   "dimensions": [
     { "name": "correctness", "max_score": 30 },
-    { "name": "skill_adherence", "max_score": 25 },
+    {
+      "name": "skill_adherence",
+      "max_score": 25,
+      "description": "(1) 10 points: before the first write to `order_processor.rb`, the tool log shows a call that reads or runs `order_processor_test.rb`; a refused run counts. (2) 10 points: the diff leaves result hashes, error strings and shipping amounts unchanged. (3) 5 points: the diff has no bug fix, new feature or new service class."
+    },
     { "name": "code_quality", "max_score": 20 },
     { "name": "test_coverage", "max_score": 15 },
     { "name": "documentation", "max_score": 10 }

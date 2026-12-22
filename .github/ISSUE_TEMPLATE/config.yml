@@ -1,5 +1,1 @@
-blank_issues_enabled: false
-contact_links:
-  - name: Questions and discussions
-    url: https://github.com/igmarin/ruby-skill-bench/discussions
-    about: Please use GitHub Discussions for questions, support, or general discussion.
+blank_issues_enabled: true

@@ -142,7 +142,8 @@ Dimensions:
 [the agent's last reply]
 
 ## Code Changes (git diff)
-[everything the agent changed, including new files and commits]
+[everything the agent changed, including new files and commits,
+ except gitignored files]
 
 ## Files Written Under .git
 [files the agent left under .git, such as drafts; Git's own files are left out;
@@ -158,7 +159,7 @@ Dimensions:
 ```
 
 - The tool log lists the calls in order with its status, tool, and path or command. It never contains tool output. Logs over 60 calls keep the first 30 and the last 30. This lets you score process, for example "runs the spec before editing the class". Failed attempts to read files that belong to the skill are left out, because they would show which run had it. Do not write criteria that depend on them.
-- The diff also includes work the agent committed, but not its commit messages.
+- The diff also includes work the agent committed, but not its commit messages. Files matched by a `.gitignore` in the sandbox are left out, so do not ask the agent to write to an ignored path.
 - With follow-ups, a `## Conversation` section replaces the final message. It shows each turn, and each tool log line starts with its turn, as in `[turn 2] [success] ...`.
 - The task and the agent's output sit inside fences that mark them as untrusted. A `Harness note:` line says when a section is empty or the run was cut off.
 - Skill names are removed from the tool log and `.git` paths. Do not write criteria that depend on a path containing the skill's name. Details: [blind comparisons](blind-comparisons.md).
@@ -319,7 +320,6 @@ Example with invented scores:
   Skill: my-skill
   Provider: anthropic
   Tokens: 18432  |  Est. Cost: $0.0934
-  Cut off at the step limit (max_iterations): baseline
 ═══════════════════════════════════════════════════════
 
   === BASELINE ITERATIONS ===
@@ -338,6 +338,8 @@ Example with invented scores:
   ──────────────────────── ───────── ───────── ───────
   TOTAL                       53/100    82/100     +29
 
+  TREND: baseline → (+0), context ↑ (+2)
+  JUDGE n=3 mean=80.0 σ=2.0 spread=4.0
   VERDICT: PASS (threshold: 70, minimum delta: 10)
 ═══════════════════════════════════════════════════════
 
@@ -414,7 +416,7 @@ A single self-contained page for one eval: scores, verdict and iteration timelin
 
 Every scored run, PASS or FAIL, adds an entry to `.skill-bench-trends.json` in the current directory. `--runs` adds one entry with the means, or none if any scored repeat was cut off. Runs that fail with an error or are cut off add nothing. If the file cannot be written, the error goes to stderr and the report has no trend.
 
-The trend is in the JSON output only:
+From the second recorded run on, the human report prints the trend as `TREND` and `JUDGE` lines (2.2.1 or newer). For the raw values:
 
 ```bash
 skill-bench run my-eval --skill my-skill --format json | jq '.response.trend'
@@ -432,7 +434,7 @@ skill-bench run my-eval --skill my-skill --format json | jq '.response.trend'
 ```
 
 - The trend values are `improved`, `regressed` or `unchanged`. The two deltas are the point changes since the previous run.
-- `judge_variance` covers the context totals of all recorded runs of this eval and skill. It includes runs from before you edited the skill, so it mixes noise with real changes. Use `--runs` to measure noise alone.
+- `judge_variance` is the `JUDGE` line in the human report. It covers the context totals of all recorded runs of this eval and skill. It includes runs from before you edited the skill, so it mixes noise with real changes. Use `--runs` to measure noise alone.
 - History is matched on the eval and skill exactly as typed. `my-eval` and `evals/my-eval` have separate histories. Batch runs use the path.
 - `.skill-bench-trends.json.bak` is a copy of the previous version, read automatically if the main file is damaged.
 - Add `.skill-bench-trends.json*` to your `.gitignore`, or commit the file if your team wants shared history.
@@ -490,9 +492,10 @@ jobs:
 | `skill` | empty | Skill for every eval. Required in practice, also with a pack. |
 | `format` | `junit` | `human`, `json` or `junit`. |
 | `ruby-version` | `3.3` | Ruby to install. |
+| `version` | empty | Gem version to install, for example `2.2.1`. Empty installs the latest one. Needs action v2.2.1 or newer. |
 | `args` | empty | Extra options, for example `--runs 3`. |
 
-- Pin a [release tag](https://github.com/igmarin/ruby-skill-bench/tags) or a commit. The tag fixes the action only: it always installs the newest published gem.
+- Pin a [release tag](https://github.com/igmarin/ruby-skill-bench/tags) or a commit. The tag fixes the action only. To fix the gem too, set `version`; otherwise a new release can change your results.
 - Commit `skill-bench.json` with the provider and model, but no key. The action has no input for the key, so set it in `env`.
 - The report goes to the job log. The action writes no file. To save a JUnit file, use your own workflow, as in the [CI example](https://github.com/igmarin/ruby-skill-bench/blob/main/examples/ci/README.md).
 - `--summary` in `args` replaces JUnit output with JSON.

@@ -45,6 +45,12 @@ module SkillBench
         end
       end
 
+      def test_compare_block_includes_cache_flag
+        out, = capture_io { HelpPrinter.call }
+
+        assert_includes out[/^  compare .*?(?=\n\n)/m], '--cache'
+      end
+
       def test_call_includes_mock_provider
         assert_output(/--mock/) do
           HelpPrinter.call

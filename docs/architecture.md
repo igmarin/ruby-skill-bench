@@ -93,12 +93,12 @@ Loops over thought, tool call and observation, up to `config.max_iterations` ste
 
 `BaseClient` handles HTTP, retries and response parsing. Each provider registers itself in `ProviderRegistry`. An unknown name gets `NullClient`. Requests time out after 120 seconds and get at most three attempts.
 
-### Two config readers
+### Provider settings and the `Config` store
 
-The agent and the judge do not read their settings from the same place.
+The agents and the judge use the same provider settings.
 
-- The agent uses `Models::Provider#merged_config`: `SKILL_BENCH_<PROVIDER>_<SETTING>`, then `<PROVIDER>_<SETTING>`, then the `config` block of `./skill-bench.json`. If none of these names a model, it uses the model in the `Config` store, which can come from `~/skill-bench.json`, then the provider's default in `ProviderSchemas`.
-- The judge gets the same key, model, provider name and transport settings, such as `base_url`.
+- The agents use `Models::Provider#merged_config`: `SKILL_BENCH_<PROVIDER>_<SETTING>`, then `<PROVIDER>_<SETTING>`, then the `config` block of `./skill-bench.json`. If none of these names a model, it uses the model in the `Config` store, which can come from `~/skill-bench.json`, then the provider's default in `ProviderSchemas`.
+- `Services::JudgeParamsBuilder` passes the same key, model, provider name and transport settings, such as `base_url`, to the judge.
 
 The `Config` store is layered: defaults, `~/skill-bench.json`, `./skill-bench.json`, then the variables listed in `Config::EnvOverrides`. It also supplies shared settings such as `allowed_commands`. The home file cannot set the provider or the API key of a run.
 
