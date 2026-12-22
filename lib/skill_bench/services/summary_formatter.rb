@@ -36,6 +36,7 @@ module SkillBench
           cost: total_cost,
           worst_delta: worst_delta,
           cut_off: cut_off_evals,
+          **failed_with_error,
           **repeated_runs
         )
       end
@@ -49,6 +50,17 @@ module SkillBench
       # @return [Array<String>] Eval names.
       def cut_off_evals
         results.reject { |result| Array(result[:cut_off]).empty? }.map { |result| result[:eval_name] }
+      end
+
+      # Lists the evals that failed with an error, such as an invalid file, and why.
+      #
+      # @return [Hash] {:errors} with one entry per eval, or empty when there are none.
+      def failed_with_error
+        entries = results.filter_map do |result|
+          message = result.dig(:response, :error, :message)
+          { eval_name: result[:eval_name], message: message } if message
+        end
+        entries.empty? ? {} : { errors: entries }
       end
 
       # Sums total_tokens across every result, treating missing usage as 0.

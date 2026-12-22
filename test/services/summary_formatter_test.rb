@@ -65,6 +65,17 @@ module SkillBench
         assert_equal ['evals/eval-b'], JSON.parse(SummaryFormatter.format(aggregate))['cut_off']
       end
 
+      def test_lists_errors_only_when_an_eval_failed_with_one
+        aggregate = sample_aggregate
+
+        refute_includes JSON.parse(SummaryFormatter.format(aggregate)), 'errors'
+
+        aggregate[:results] << { success: false, eval_name: 'evals/bad', response: { error: { message: 'boom' } } }
+
+        assert_equal [{ 'eval_name' => 'evals/bad', 'message' => 'boom' }],
+                     JSON.parse(SummaryFormatter.format(aggregate))['errors']
+      end
+
       def test_output_is_pretty_printed
         output = SummaryFormatter.format(sample_aggregate)
 

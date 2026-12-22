@@ -80,13 +80,30 @@ module SkillBench
       end
 
       # Runs every eval directory through {RepeatRunnerService} concurrently.
+      # An eval that raises, as one with an invalid file does, becomes a failed result.
       #
       # @param eval_dirs [Array<Pathname>] Discovered eval directories
       # @return [Array<Hash>] Per-eval RunnerService results
       def run_all(eval_dirs)
         Parallel.map(eval_dirs, in_threads: threads) do |eval_dir|
           RepeatRunnerService.call(eval_name: eval_dir.to_s, **run_options)
+        rescue StandardError => e
+          error_result(eval_dir, e)
         end
+      end
+
+      # Builds the failed result of an eval that raised.
+      #
+      # @param eval_dir [Pathname] The eval directory
+      # @param error [StandardError] What it raised
+      # @return [Hash] Failed result with the error message
+      def error_result(eval_dir, error)
+        {
+          success: false,
+          eval_name: eval_dir.to_s,
+          skill_name: run_options[:skill_names].join(', '),
+          response: { error: { message: error.message } }
+        }
       end
 
       # Tallies pass/fail counts, reusing the single-eval exit-code logic.

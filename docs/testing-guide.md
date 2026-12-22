@@ -106,7 +106,7 @@ Check the file before you spend tokens:
 skill-bench validate --criteria evals/my-eval/criteria.json
 ```
 
-Without `--criteria`, `validate` looks only at `./criteria.json` and skips the check if it is not there. `validate` does not notice a missing core dimension or an invalid `follow_ups.json`. `run` stops on both, for example with `Failed to load criteria: missing required core dimensions: ...`. A run with the mock provider finds these for free.
+Without `--criteria`, `validate` looks only at `./criteria.json` and skips the check if it is not there. It refuses every criteria file that `run` refuses, for example one with a missing core dimension. It also checks a `follow_ups.json` and `metadata.json` in the same directory.
 
 ### 3. Follow-Up Messages (`follow_ups.json`, optional)
 
@@ -234,9 +234,9 @@ PASS  evals/stay-out
 Summary: 1 passed / 1 failed (2 total)
 ```
 
-- A batch finds every directory with a `task.md`, at any depth, and runs two evals at a time. If the scanned directory itself has a `task.md`, the evals below it are ignored. With `--all` the command then stops with an error, so do not put a `task.md` directly in `evals/`.
+- A batch finds every directory with a `task.md`, at any depth, and runs two evals at a time. If the scanned directory itself has a `task.md`, the evals below it are ignored. With `--all` the command then fails, so do not put a `task.md` directly in `evals/`.
 - The same skill applies to every eval. Group evals in one directory per skill if you have several.
-- An eval that cannot be loaded stops the whole batch. `validate` does not catch every cause, so try the batch with the mock provider first.
+- An eval that cannot be run, for example because of an invalid `follow_ups.json`, is reported as failed with the reason. The other evals still run, and the exit code is 1.
 
 `--summary` prints JSON. `--format json` prints the same document, and `--summary` wins over any other `--format`:
 
@@ -255,7 +255,7 @@ Summary: 1 passed / 1 failed (2 total)
 }
 ```
 
-With `--runs`, a `runs` list adds the spread for each eval.
+When an eval fails with an error, an `errors` list adds its `eval_name` and `message`. With `--runs`, a `runs` list adds the spread for each eval.
 
 ### Comparing two variants
 

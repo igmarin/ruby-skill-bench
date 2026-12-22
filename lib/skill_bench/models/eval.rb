@@ -61,6 +61,18 @@ module SkillBench
         new(name: name, path: dir_path, task: task, criteria: criteria, metadata: metadata, follow_ups: follow_ups)
       end
 
+      # Checks the optional JSON files of an eval without loading the rest of it.
+      # @param dir_path [String] Path to eval directory
+      # @return [Array<String>] Names of the files that exist
+      # @raise [RuntimeError, JSON::ParserError] if one of them is invalid
+      def self.check_optional_files(dir_path)
+        path = Pathname.new(dir_path)
+        FollowUps.load(path)
+        raise 'Failed to load metadata.json: expected a JSON object' unless load_metadata(path).is_a?(Hash)
+
+        [FollowUps::FILENAME, 'metadata.json'].select { |file| path.join(file).exist? }
+      end
+
       # Load task description from task.md
       # @param path [Pathname] Path to eval directory
       # @return [String] Task description or empty string if file doesn't exist
@@ -87,12 +99,14 @@ module SkillBench
       # Load metadata from metadata.json
       # @param path [Pathname] Path to eval directory
       # @return [Hash] Parsed metadata or empty hash if file doesn't exist
-      # @raise [JSON::ParserError] if JSON is malformed
+      # @raise [JSON::ParserError] if JSON is malformed; the message names the file
       def self.load_metadata(path)
         metadata_file = path.join('metadata.json')
         return {} unless metadata_file.exist?
 
         JSON.parse(File.read(metadata_file))
+      rescue JSON::ParserError => e
+        raise JSON::ParserError, "Failed to load metadata.json: #{e.message}"
       end
 
       private_class_method :load_task, :load_criteria, :load_metadata

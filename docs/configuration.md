@@ -359,7 +359,6 @@ A pass means the settings are present, not that a run will work. `validate` does
 
 - a wrong key, model or URL
 - an Ollama setup without the placeholder key
-- criteria without the [five core dimensions](testing-guide.md#2-the-criteria-criteriajson)
 
 It can also report a missing model for `azure`, `gemini` or `ollama` when the file has `"model": null`. Set the model, or remove the key.
 
