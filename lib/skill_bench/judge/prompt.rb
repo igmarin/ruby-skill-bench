@@ -150,7 +150,8 @@ module SkillBench
         <<~INSTRUCTIONS
           ## Instructions
 
-          Score each dimension independently. Return JSON with:
+          Score each dimension independently. Return only the JSON object, with no
+          <<...>> markers and no text after it:
           - "dimensions": object mapping each dimension name to { "score": number, "max_score": number, "reasoning": string }
           - "overall_reasoning": string summarizing the evaluation
         INSTRUCTIONS

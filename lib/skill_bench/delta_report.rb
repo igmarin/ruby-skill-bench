@@ -4,7 +4,8 @@ module SkillBench
   # Computes baseline vs context deltas per dimension and determines verdict.
   #
   # Verdict is true when context score meets pass_threshold AND
-  # the total delta meets minimum_delta.
+  # the total delta meets minimum_delta. A negative minimum_delta tolerates a
+  # context score up to that many points below the baseline.
   class DeltaReport
     attr_reader :deltas, :baseline_total, :context_total, :verdict, :baseline_scores, :context_scores, :criteria,
                 :baseline_dimensions, :context_dimensions
