@@ -3,6 +3,7 @@
 require 'json'
 require 'pathname'
 require 'fileutils'
+require 'tempfile'
 
 module SkillBench
   class TrendTracker
@@ -35,16 +36,15 @@ module SkillBench
       # before the new content is written, so the backup always holds the
       # previous good version rather than a duplicate of the current file. The
       # new content is serialized once and written via a temp-file + rename so
-      # the main file is never left partially written. Returns a result hash so
-      # callers do not need to rescue SystemCallError.
+      # the main file is never left partially written. A symlink at either path is
+      # replaced, never followed, because a cloned repository can contain one.
+      # Returns a result hash so callers do not need to rescue SystemCallError.
       #
       # @param history [Array<Hash>] History entries to write
       # @return [Hash] { success: true } on success, { success: false, error: { message: '...' } } on failure
       def write(history)
         backup_previous_version
-        temp_file = "#{history_file}.tmp"
-        File.write(temp_file, JSON.pretty_generate(history))
-        File.rename(temp_file, history_file)
+        replace(history_file, JSON.pretty_generate(history))
 
         { success: true }
       rescue SystemCallError => e
@@ -57,17 +57,39 @@ module SkillBench
 
       # Copies the current history file to the backup path so the backup keeps
       # the previous good version. No-op on the first run when no history file
-      # exists yet. A failed copy is non-fatal: it warns and lets the main
-      # write proceed.
+      # exists yet, or when it is a symlink, whose target may not be a history.
+      # A failed copy is non-fatal: it warns and lets the main write proceed.
       #
       # @return [void]
       def backup_previous_version
         source = history_file
-        return unless File.exist?(source)
+        return if File.symlink?(source) || !File.file?(source)
 
-        FileUtils.cp(source, "#{source}.bak")
+        replace("#{source}.bak", File.binread(source))
       rescue SystemCallError => e
         warn "Backup copy failed for #{source}: #{e.message}"
+      end
+
+      # Puts new content at a path by renaming a new temporary file over it.
+      # The history and its backup keep the mode of an existing history file.
+      #
+      # @param path [String] The file to replace.
+      # @param content [String] The new content.
+      # @raise [SystemCallError] when the file cannot be written.
+      # @return [void]
+      def replace(path, content)
+        keep_mode = File.file?(history_file) && !File.symlink?(history_file)
+        mode = keep_mode ? File.stat(history_file).mode & 0o777 : 0o666 & ~File.umask
+        temp = Tempfile.create(File.basename(path), File.dirname(path), binmode: true)
+        temp.write(content)
+        temp.chmod(mode)
+        temp.close
+        File.rename(temp.path, path)
+      rescue SystemCallError
+        FileUtils.rm_f(temp.path) if temp
+        raise
+      ensure
+        temp&.close
       end
 
       # Reads backup file if it exists
