@@ -334,7 +334,6 @@ Without `--criteria` it looks for `./criteria.json`, and skips that check if the
 A pass means the settings are present, not that a run will work. `validate` does not notice:
 
 - a wrong key, model or URL
-- criteria without the [five core dimensions](testing-guide.md#2-the-criteria-criteriajson)
 
 It can also report a missing model for `azure`, `gemini` or `ollama` when the file has `"model": null`. Set the model, or remove the key.
 
