@@ -63,10 +63,10 @@ module SkillBench
       # Adds the model under `config`, the shape `skill-bench init` writes, to its
       # provider. A model in the `providers` section wins.
       def with_config_model(providers, data)
-        provider, config = data.values_at(:provider, :config)
-        return providers unless provider && config.is_a?(Hash) && config[:model]
+        name = data[:provider].to_s.strip.to_sym
+        config = data[:config]
+        return providers if name.empty? || !config.is_a?(Hash) || !config[:model]
 
-        name = provider.to_sym
         providers.merge(name => { model: config[:model] }.merge(providers[name] || {}))
       end
 
