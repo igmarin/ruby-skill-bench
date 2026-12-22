@@ -7,8 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Claude Opus 5.6 is priced at $4/$20 per million tokens, and Claude Sonnet 5.6 at $2/$10.
+
 ### Changed
 - A missing or invalid `skill-bench.json`, or one without a `provider`, is now an error. It used to give mock scores with only a warning, which could pass in CI. Use `skill-bench init --mock` to work offline. (#150)
+- Default Anthropic model is `claude-sonnet-5-6`. Its default effort is `medium` (`high` on `claude-sonnet-5-5`), so scores may not compare with earlier runs. Set `config.model` to keep the old model.
 - The judge prompt asks for the JSON object only, with no `<<...>>` markers. An "Invalid JSON" error now shows how the judge's reply ended.
 
 ### Fixed
