@@ -80,7 +80,7 @@ module SkillBench
         validation = validate_criteria(criteria_json)
         return validation unless validation[:success]
 
-        write_eval_files(eval_dir, data, criteria_json)
+        write_eval_files(eval_dir, data['task'], criteria_json)
 
         { success: true, response: { eval_path: eval_dir } }
       rescue StandardError => e
@@ -167,6 +167,7 @@ module SkillBench
       def parse_generated_json(json_text)
         data = Clients::ResponseParser.parse_final_json(json_text)
         raise JSON::ParserError, 'expected a JSON object' unless data.is_a?(Hash)
+        raise JSON::ParserError, 'it has no task' unless data['task'].is_a?(String) && data['task'].match?(/\S/)
 
         { success: true, response: { data: data } }
       rescue JSON::ParserError => e
@@ -184,10 +185,10 @@ module SkillBench
         end
       end
 
-      def write_eval_files(eval_dir, data, criteria_json)
+      def write_eval_files(eval_dir, task, criteria_json)
         FileUtils.mkdir_p(eval_dir)
 
-        File.write(File.join(eval_dir, 'task.md'), data['task'] || data[:task] || '')
+        File.write(File.join(eval_dir, 'task.md'), task)
         File.write(File.join(eval_dir, 'criteria.json'), criteria_json)
       end
 
