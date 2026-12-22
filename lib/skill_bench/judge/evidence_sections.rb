@@ -26,10 +26,10 @@ module SkillBench
       # @yieldparam content [String] The untrusted content.
       # @yieldreturn [String] The fenced content.
       # @return [String] The sections, in a fixed order.
-      def self.format(evidence, &)
+      def self.format(evidence, &block)
         conversation = evidence[:conversation]
-        said, *rest = SECTIONS.map { |heading, label, key, note| [heading, section_body(label, evidence[key].to_s, note, &)] }
-        said = ['Conversation', conversation_body(conversation, &)] if conversation
+        said, *rest = SECTIONS.map { |heading, label, key, note| [heading, section_body(label, evidence[key].to_s, note, &block)] }
+        said = ['Conversation', conversation_body(conversation, &block)] if conversation
         cut_off_note = conversation ? "#{CUT_OFF_NOTE} Any user messages not shown were never sent." : CUT_OFF_NOTE
         said[1] = "#{cut_off_note}\n\n#{said[1]}" if evidence[:cut_off]
         [said, *rest].map { |heading, body| "## #{heading}\n\n#{body}" }.join("\n\n")
