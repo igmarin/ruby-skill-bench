@@ -37,14 +37,16 @@ module SkillBench
               --variant-b  Second variant (e.g., "pack:hanami")
               --eval       Path to the eval directory
 
-            skill new <name> [--mode MODE] [--template TYPE]
+            skill new <name> [--mode MODE] [--template TYPE] [--force]
               Create a new skill
               --mode     simple, advanced, or rails (default: simple)
               --template service_object, concern, active_record_model (default: service_object)
+              --force    Overwrite existing files
 
-            eval new <name> [--runtime TYPE]
+            eval new <name> [--runtime TYPE] [--force]
               Create a new eval
               --runtime  rails, ruby, etc. (default: ruby)
+              --force    Overwrite existing files
 
             eval generate <skill-name> [--name <eval-name>]
               Auto-generate an eval from a skill

@@ -103,6 +103,7 @@ module SkillBench
         def call(_argv)
           puts 'Usage: skill-bench eval new <name> [options]'
           puts '  --runtime TYPE  rails, ruby, etc. (default: ruby)'
+          puts '  --force         Overwrite existing files'
           puts 'Usage: skill-bench eval generate <skill-name> [--name <eval-name>]'
           0
         end

@@ -38,7 +38,7 @@ There are two ways to create one:
 - `skill-bench eval new my-eval` writes placeholder text for you to replace.
 - `skill-bench eval generate my-skill --name my-eval` sends `SKILL.md` to your provider and writes the reply as `task.md` and `criteria.json`. This is a paid request. Without `--name`, the eval is called `my-skill-eval`. With `mock` as the provider, or no `skill-bench.json`, it makes no request: it writes the same generic task for every skill and does not use `SKILL.md`. Otherwise treat the result as a draft: check that the task does not give away the skill's rules, and write your own `skill_adherence` description.
 
-Both overwrite an existing eval, and `eval generate` deletes the directory when the generated criteria are invalid. Always use a new name.
+`eval new` does not overwrite existing files unless you add `--force`. `eval generate` does, and it deletes the directory when the generated criteria are invalid, so always give it a new name.
 
 ### 1. The Task (`task.md`)
 

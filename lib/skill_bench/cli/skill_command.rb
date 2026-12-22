@@ -44,6 +44,7 @@ module SkillBench
           opts.banner = 'Usage: skill-bench skill new <name> [options]'
           opts.on('--mode MODE', 'simple, advanced, or rails') { |v| options[:mode] = v }
           opts.on('--template TYPE', 'service_object, concern, active_record_model') { |v| options[:template] = v }
+          opts.on('--force', 'Overwrite existing files') { options[:force] = true }
           opts.on('-h', '--help', 'Prints this help') do
             puts opts
             raise SkillBench::HelpRequested
@@ -68,6 +69,7 @@ module SkillBench
         puts 'Usage: skill-bench skill new <name> [options]'
         puts '  --mode MODE        simple, advanced, or rails (default: simple)'
         puts '  --template TYPE    service_object, concern, active_record_model (default: service_object)'
+        puts '  --force            Overwrite existing files'
       end
 
       def error_missing_name

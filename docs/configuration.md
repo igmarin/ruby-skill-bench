@@ -399,7 +399,7 @@ An agent could not start. This message hides the real error. The usual cause is 
 The skill is outside the current directory. Add its `skills` directory to [`skill_sources`](#skill_sources).
 
 **`Skill not found: ...`**
-No directory with that name has a `SKILL.md`. `skill new` writes one only in its default `simple` mode.
+No directory with that name has a `SKILL.md`.
 
 **`Multiple skills found with name '...'`**
 Pass the path instead of the name.

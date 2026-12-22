@@ -47,6 +47,26 @@ module SkillBench
         refute_path_exists 'evals/my-eval'
       end
 
+      def test_run_refuses_to_overwrite_and_writes_nothing
+        FileUtils.mkdir_p('evals/my-eval')
+        File.write('evals/my-eval/criteria.json', 'mine')
+
+        error = assert_raises(ArgumentError) { EvalNew.run(name: 'my-eval') }
+
+        assert_equal 'evals/my-eval/criteria.json already exists. Use --force to overwrite.', error.message
+        assert_equal 'mine', File.read('evals/my-eval/criteria.json')
+        refute_path_exists 'evals/my-eval/task.md'
+      end
+
+      def test_run_overwrites_with_force
+        EvalNew.run(name: 'my-eval')
+        File.write('evals/my-eval/task.md', 'mine')
+
+        EvalNew.run(name: 'my-eval', force: true)
+
+        assert_includes File.read('evals/my-eval/task.md'), '# Eval: my-eval'
+      end
+
       def test_task_template
         template = EvalNew.task_template('test-eval')
 

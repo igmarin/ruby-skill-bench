@@ -45,11 +45,12 @@ module SkillBench
           { runtime: 'ruby' }
         end
 
-        # @return [OptionParser] parser for the `eval new` command, handling --runtime and --help
+        # @return [OptionParser] parser for the `eval new` command, handling --runtime, --force and --help
         def create_parser
           OptionParser.new do |opts|
             opts.banner = 'Usage: skill-bench eval new <name> [options]'
             opts.on('--runtime TYPE', 'rails, ruby, etc.') { |v| @options[:runtime] = v }
+            opts.on('--force', 'Overwrite existing files') { @options[:force] = true }
             opts.on('-h', '--help', 'Prints this help') do
               puts opts
               raise HelpRequested
