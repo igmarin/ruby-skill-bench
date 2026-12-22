@@ -120,6 +120,43 @@ module SkillBench
       ensure
         FileUtils.rm_rf(File.join(parent_dir, "#{File.basename(@tmp_dir)}-sibling"))
       end
+
+      def test_resolves_a_skill_from_a_skill_source_by_name
+        with_skill_source do |path|
+          assert_equal path, SkillResolver.call('shared').path.to_s
+        end
+      end
+
+      def test_resolves_a_skill_from_a_skill_source_by_path
+        with_skill_source do |path|
+          assert_equal path, SkillResolver.call(path).path.to_s
+        end
+      end
+
+      def test_raises_when_two_directories_hold_the_same_skill
+        with_skill_source do
+          FileUtils.mkdir_p('skills/shared')
+          File.write('skills/shared/SKILL.md', '# Local')
+
+          error = assert_raises(ArgumentError) { SkillResolver.call('shared') }
+
+          assert_includes error.message, "Multiple skills found with name 'shared'"
+        end
+      end
+
+      private
+
+      # Yields the path of a skill that lives in a skill source outside the project.
+      def with_skill_source
+        Dir.mktmpdir('skill_source') do |source|
+          path = File.join(source, 'shared')
+          FileUtils.mkdir_p(path)
+          File.write(File.join(path, 'SKILL.md'), '# Shared')
+          Config.stubs(:skill_sources).returns({ 'core' => source })
+
+          yield path
+        end
+      end
     end
   end
 end
