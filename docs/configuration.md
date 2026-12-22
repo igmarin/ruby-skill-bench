@@ -148,7 +148,7 @@ The Azure names `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_A
 
 ### Gemini
 
-Requests go to the Vertex AI endpoint, with the key as a Bearer token. `init --gemini` writes the location `global`, which the default model needs. Current Gemini models are not served from `us-central1`, so change both `model` and `location` in an older file.
+Requests go to the Vertex AI endpoint, with the key as a Bearer token. `init --gemini` writes the location `global`, because the default model is not served from `us-central1`. If you switch an older file to this model, change `location` too.
 
 ```bash
 export SKILL_BENCH_GEMINI_API_KEY="your-token"
