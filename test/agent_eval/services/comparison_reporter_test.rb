@@ -84,21 +84,20 @@ module SkillBench
         refute_includes output, 'correctness'
       end
 
-      def test_call_handles_missing_dimension_in_result_b
-        report_b = Struct.new(:dimensions, :total, :verdict).new(
-          [
-            Struct.new(:name, :score).new('correctness', 85.0)
-          ],
-          85.0,
-          'PASS'
-        )
-        result_b = { response: { report: report_b } }
+      def test_call_prints_both_scores_and_a_minus_b
+        dimension = Struct.new(:name, :score)
+        report = Struct.new(:dimensions, :total, :verdict)
+        report_a = report.new([dimension.new('correctness', 80), dimension.new('style', 7)], 75, true)
+        report_b = report.new([dimension.new('correctness', 85)], 60, false)
 
-        ComparisonReporter.call(@result_a, result_b, 'A', 'B')
+        ComparisonReporter.call({ response: { report: report_a } }, { response: { report: report_b } }, 'A', 'B')
 
         output = $stdout.string
 
-        assert_includes output, 'style' # Should show 0 for missing dimension
+        assert_match(/correctness \| +80\.0 \| +85\.0 \| +-5\.0/, output)
+        assert_match(/style +\| +7\.0 \| +0\.0 \| +\+7\.0/, output) # B has no style score
+        assert_match(/TOTAL +\| +75\.0 \| +60\.0 \| +\+15\.0/, output)
+        assert_includes output, '| A: PASS | B: FAIL |'
       end
 
       def test_call_handles_missing_total
