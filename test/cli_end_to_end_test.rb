@@ -73,6 +73,18 @@ module SkillBench
       assert_includes out, '| A: FAIL | B: FAIL |'
     end
 
+    def test_compare_reports_each_variant_under_its_own_label
+      %w[one two].each do |name|
+        failed = { success: false, response: { error: { message: "#{name} broke" } } }
+        Services::RunnerService.stubs(:call).with(eval_name: 'a', skill_names: ["skills/#{name}"]).returns(failed)
+      end
+
+      _code, out = compare
+
+      assert_includes out, 'skills/one: Error: one broke'
+      assert_includes out, 'skills/two: Error: two broke'
+    end
+
     def test_each_subcommand_reaches_its_handler
       HANDLERS.each do |name, handler|
         handler.expects(:call).with(['arg']).returns(7)
