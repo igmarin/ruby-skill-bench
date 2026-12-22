@@ -7,9 +7,48 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.2.1] - 2026-12-22
+
+OpenAI shuts down `gpt-4o`, the old default OpenAI model, on January 14, 2027. If your `skill-bench.json` names `gpt-4o`, change `config.model`: upgrading does not change your file.
+
+### Security
+- `init`, `skill new`, `eval new` and `eval generate` no longer write through a symlink that leads out of the project. A project whose `skills/` or `evals/` links to a directory outside it is now refused.
+- With an API key, an Ollama address from `providers.ollama` or `OLLAMA_BASE_URL` follows the same rule as any other: `http` to another machine needs `allow_insecure_base_url`. (#153)
+
+### Added
+- The GitHub Action has an optional `version` input that installs that gem version. Without it, the latest version is installed as before. (#179)
+- A warning on stderr names the `skill_bundle_xml` files that were left out of the prompt, and why. (#175)
+
+### Changed
+- The default OpenAI model is `gpt-6-luna`. It was chosen from OpenAI's documentation and has not been tested against the live API. If it fails, set `config.model` to `gpt-4o`, which works until January 14, 2027. Scores are not comparable with `gpt-4o` runs. (#186)
+- Agent requests to `gpt-6-luna` and `gpt-6-sol` turn reasoning off, which these models need to accept tools. (#186)
+- Default models that providers have shut down are replaced for Gemini, Groq, DeepSeek and OpenRouter. A `skill-bench.json` from an older version still names the old model, so change `config.model` there. (#173)
+- `init --gemini` writes the location `global`, which the new default model needs. Change `config.location` too if you switch an older file to the new model. (#173)
+- Reported tokens and cost include the judge requests on every run, so they are higher than in 2.2.0 for the same eval. (#169)
+- `skill new` and `eval new` no longer overwrite existing files unless you add `--force`. `eval generate` refuses an existing eval before the paid request unless you add `--force`. (#156, #157)
+- A `SKILL_BENCH_` variable wins everywhere over the same name without the prefix, and `SKILL_BENCH_AZURE_OPENAI_*` and `SKILL_BENCH_BEDROCK_REGION` win over the config file. (#154)
+- `validate` fails on criteria that `run` refuses, such as a missing core dimension, and on an invalid `follow_ups.json` or `metadata.json` next to the criteria file. (#161)
+
 ### Fixed
-- The human report now prints the `TREND` line and judge variance: the formatter read the trend from the top level instead of `response`. (#160)
+- The human report prints the `TREND` line and judge variance: the formatter read the trend from the top level instead of `response`. (#160)
 - Sandbox and Docker failures keep their original error message instead of raising a `TypeError` while the error result is built, and JUnit failures include the error message. (#158)
+- A finished evaluation is no longer reported as FAILED when `.skill-bench-trends.json` cannot be written. The scored report has no trend, and the error goes to stderr. (#168)
+- The judge is asked once more when its reply is not valid JSON or has missing or invalid scores, so one bad reply no longer loses the whole evaluation. (#169)
+- Totals and deltas are rounded to six decimals, so a gain of exactly `minimum_delta` passes, and reports no longer show values such as 9.999999999999996. (#170)
+- Failed runs report the tokens and cost used so far, and keep the eval name as typed. (#171)
+- `run --all` reports an eval that cannot be run as failed, with the reason, and still runs the others. The batch JSON lists the reasons under `errors`. (#161)
+- The automatic Docker build prints to stderr, so it no longer corrupts JSON or JUnit output, and the image is built once when both agents start together. (#159)
+- Groq requests go to `/openai/v1/chat/completions` by default, so the `request_path` workaround is no longer needed. A `base_url` on another host keeps `/chat/completions`. (#152)
+- Ollama runs without an API key, and `config.base_url`, which was ignored before, is used after the environment variables. (#153)
+- Runs, the judge and `validate` read the same variables, including `AZURE_OPENAI_*`, `AWS_BEARER_TOKEN_BEDROCK` and `AWS_REGION` when the config file does not set the value. A Bedrock config without a `location` follows an exported `AWS_REGION`. (#154)
+- Current OpenAI and Anthropic models have a price, and `gpt-4o` uses its current price of $2.50/$10 per million tokens. `gpt-4.1` and `gpt-4.5` no longer get the `gpt-4` price. No cost is shown for a variant without a known price, such as `gpt-5.1-codex-mini`. (#172)
+- `--cache` no longer stores failed responses, so the next identical request is tried again. (#174)
+- `run --pack` and `compare` with `pack:` variants find skills in packs that list them in `directory.json` instead of `tile.json`. (#185)
+- `compare` accepts `pack:` variants without listing the pack in `skill_sources`. (#162)
+- `run --pack` without `--skill` stops before any run and says that a skill name is required. (#178)
+- `skill new` writes a `SKILL.md` in every mode, and valid Ruby for hyphenated names. (#156)
+- `eval generate` writes nothing when the reply has no task or its criteria are invalid, and it no longer deletes the directory. (#157)
+- `skill-bench help` lists `compare --cache` and names only the runtimes that `eval new` accepts, `ruby` and `rails`. (#178)
 
 ## [2.2.0] - 2026-12-22
 
