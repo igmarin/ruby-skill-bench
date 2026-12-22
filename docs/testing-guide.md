@@ -263,7 +263,7 @@ When an eval fails with an error, an `errors` list adds its `eval_name` and `mes
 skill-bench compare my-skill --variant-a skills/my-skill-v2 --variant-b skills/my-skill --eval evals/my-eval
 ```
 
-The skill name, both variants and `--eval` are required. A variant is a skill name, a path, or `pack:<name>`. Paths outside the project and `pack:` variants work only if their skills directory is listed in [`skill_sources`](configuration.md#skill_sources).
+The skill name, both variants and `--eval` are required. A variant is a skill name, a path, or `pack:<name>`. A path outside the project works only if its skills directory is listed in [`skill_sources`](configuration.md#skill_sources). A `pack:` variant does not need that; it is found like [`--pack`](configuration.md#packs).
 
 `compare` runs one full eval per variant and prints a table of the context scores:
 

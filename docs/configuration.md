@@ -296,7 +296,7 @@ skill-bench run my-eval --skill code-review --pack rails
 - The pack's repository must already be on disk, in `../<repo>`, `../../<repo>` or `~/.agent-mcp-runtime/cache/<repo>`.
 - If the pack does not have the skill, its redirects for moved skills are tried, then the packs it depends on.
 
-`skill-bench compare` accepts `pack:<name>` too, but has no `--registry-manifest` option. It also needs that pack's skills directory listed in `skill_sources`.
+`skill-bench compare` accepts `pack:<name>` too, but has no `--registry-manifest` option.
 
 ## Context mode
 
