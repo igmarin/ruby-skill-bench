@@ -510,7 +510,7 @@ module SkillBench
         assert_equal 1, prompts.map { |prompt| prompt.gsub(/[0-9a-f]{32}/, 'S') }.uniq.size
         assert_includes prompts.first, "1. [success] read_file task.md\n2. [success] write_file .git/draft.md\n"
         assert_includes prompts.first, "--- .git/draft.md ---\nDRAFT\n"
-        assert_includes prompts.first, 'Harness note: the run left no file changes.'
+        assert_includes prompts.first, 'Harness note: the run left no file changes, not counting gitignored files.'
         refute_includes prompts.first, 'No code changes made.'
       end
 
