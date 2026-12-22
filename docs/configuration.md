@@ -67,12 +67,16 @@ SkillBench ignores keys it does not know. In particular, `model` at the top leve
 
 ## Precedence
 
-For the API key and the model, the first one found wins:
+For `api_key`, `model`, `base_url`, `endpoint`, `api_version`, `location` and `project_id`, the first one that is not empty wins. `validate`, the agents and the judge use the same order:
 
-1. `SKILL_BENCH_<PROVIDER>_API_KEY` or `SKILL_BENCH_<PROVIDER>_MODEL`
-2. `<PROVIDER>_API_KEY` or `<PROVIDER>_MODEL`
-3. `config.api_key` or `config.model` in `./skill-bench.json`
-4. For the model only: a model in the home file, then the provider's default
+1. `SKILL_BENCH_<PROVIDER>_<SETTING>`, for example `SKILL_BENCH_OPENAI_API_KEY`
+2. `SKILL_BENCH_AZURE_OPENAI_<SETTING>` for `azure`, or `SKILL_BENCH_BEDROCK_REGION`
+3. `<PROVIDER>_<SETTING>`, for example `OPENAI_API_KEY`
+4. The setting under `config` in `./skill-bench.json`
+5. The vendor's own name: `AZURE_OPENAI_<SETTING>` for `azure`; `AWS_BEARER_TOKEN_BEDROCK` (key) and `AWS_REGION` for `bedrock`
+6. For the model only: a model in the home file, then the provider's default
+
+The vendor's own names come after the file because they are often exported for other tools.
 
 For the other top-level settings, `./skill-bench.json` wins over `~/skill-bench.json`, which wins over the built-in defaults.
 
@@ -80,7 +84,7 @@ The home file is named `~/skill-bench.json`, with no leading dot. Use it for sha
 
 ## Providers
 
-`<PROVIDER>` in a variable name is the provider name in capitals. Each variable also works without the `SKILL_BENCH_` prefix, for example `OPENAI_API_KEY`. Set only one of the two forms.
+`<PROVIDER>` in a variable name is the provider name in capitals. Each variable also works without the `SKILL_BENCH_` prefix, for example `OPENAI_API_KEY`. If both are set, the one with the prefix wins.
 
 | `provider` | Key variable | Default model | Also needs |
 |---|---|---|---|
@@ -114,7 +118,7 @@ Write `base_url`, `request_path`, `endpoint`, `api_version`, `location`, `projec
 }
 ```
 
-Except for `request_path` and `allow_insecure_base_url`, you can also set them with `SKILL_BENCH_<PROVIDER>_<SETTING>`, for example `SKILL_BENCH_OPENAI_BASE_URL`. Environment variables win over the file. Ollama is different, see [below](#ollama).
+Except for `request_path` and `allow_insecure_base_url`, you can also set them with `SKILL_BENCH_<PROVIDER>_<SETTING>`, for example `SKILL_BENCH_OPENAI_BASE_URL`. These variables win over the file, see [Precedence](#precedence). Ollama is different, see [below](#ollama).
 
 Do not put them under `providers.<name>`. Only `request_path`, `allow_insecure_base_url` and Ollama's `base_url` are read there.
 
@@ -138,7 +142,9 @@ Rules for a base URL:
 }
 ```
 
-Set the key with `SKILL_BENCH_AZURE_API_KEY`. The API version defaults to `2024-02-15-preview`; to change it, set `api_version` under `config`. `validate` names missing settings `AZURE_OPENAI_*`, but a run does not read a key from `SKILL_BENCH_AZURE_OPENAI_API_KEY` or `AZURE_OPENAI_API_KEY`.
+Set the key with `SKILL_BENCH_AZURE_API_KEY`. The API version defaults to `2024-02-15-preview`; to change it, set `api_version` under `config`.
+
+The Azure names `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_VERSION` and `AZURE_OPENAI_MODEL` work too, for settings that are not in the file. `init --azure` writes a model, so remove it to use `AZURE_OPENAI_MODEL`. With the prefix `SKILL_BENCH_` they win over the file.
 
 ### Gemini
 
@@ -213,7 +219,7 @@ The region defaults to `us-east-1`. For another one, set `location`:
 }
 ```
 
-Do not rely on `AWS_BEARER_TOKEN_BEDROCK` for the key; a run does not read it. `AWS_REGION` is not read either.
+`AWS_BEARER_TOKEN_BEDROCK` and `AWS_REGION` are read when the file has no `api_key` or `location`. `init --bedrock` writes a `location`, so remove it to use `AWS_REGION`, or set `SKILL_BENCH_BEDROCK_REGION`, which wins over the file.
 
 ## Commands the agent may run
 
