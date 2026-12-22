@@ -474,6 +474,19 @@ module SkillBench
         assert_equal ['baseline'], JSON.parse(SkillBench::OutputFormatter.format(result, format: :json))['cut_off']
       end
 
+      # A partial score in the history would skew the next run's comparison.
+      def test_cut_off_run_stays_out_of_the_trend_history
+        write_openai_config
+        stub_judges
+        stub_client { |system_prompt| system_prompt.include?('Test skill') ? final_reply('Done') : tool_reply('working') }
+        TrendTracker.any_instance.expects(:record).never
+
+        result = RunnerService.call(eval_name: 'test-eval', skill_names: ['test-skill'])
+
+        assert result[:success]
+        assert_nil result[:response][:trend]
+      end
+
       def test_finished_runs_are_not_flagged_as_cut_off
         write_openai_config
         stub_trend_tracker

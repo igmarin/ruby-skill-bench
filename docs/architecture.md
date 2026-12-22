@@ -74,7 +74,7 @@ Failure behavior:
 
 - Missing provider config returns a config error envelope; it does not raise through the CLI.
 - Agent `:error` status (provider or network failure) short-circuits judging.
-- A run that hits `max_iterations` gets `:cut_off` status. It is judged on its diff and last message, and the result's `cut_off` array names it in every output format.
+- A run that hits `max_iterations` gets `:cut_off` status. It is judged on its diff and last message, and the result's `cut_off` array names it in every output format. It is not added to the trend history.
 - Judge parse failure returns `{ success: false, response: { error: { message: } } }`.
 - `run_command` with no container and `allow_host_execution` false returns `HOST_EXECUTION_REFUSED` and does not exec.
 
