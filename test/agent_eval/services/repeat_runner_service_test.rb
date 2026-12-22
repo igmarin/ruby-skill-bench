@@ -235,6 +235,14 @@ module SkillBench
         assert_equal :untouched, RepeatRunnerService.call(runs: 1, **options)
       end
 
+      def test_rejects_a_run_count_below_one
+        [0, -1].each do |runs|
+          error = assert_raises(ArgumentError) { RepeatRunnerService.call(runs: runs, eval_name: 'test-eval', skill_names: ['test-skill']) }
+
+          assert_equal 'runs must be at least 1', error.message
+        end
+      end
+
       def test_cli_human_output_shows_the_spread_and_failures
         human = run_cli('--format=human')
 
