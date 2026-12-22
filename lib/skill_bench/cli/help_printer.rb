@@ -45,7 +45,7 @@ module SkillBench
 
             eval new <name> [--runtime TYPE]
               Create a new eval
-              --runtime  ruby or rails (default: ruby)
+              --runtime  rails, ruby, etc. (default: ruby)
 
             eval generate <skill-name> [--name <eval-name>]
               Auto-generate an eval from a skill
