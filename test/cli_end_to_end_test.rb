@@ -85,6 +85,19 @@ module SkillBench
       assert_includes out, 'skills/two: Error: two broke'
     end
 
+    def test_run_resolves_the_skill_through_the_pack_and_the_manifest
+      FileUtils.mkdir_p('packed/three')
+      File.write('packed/three/SKILL.md', 'Three')
+      File.write('tile.json', { skills: { three: { path: 'packed/three/SKILL.md' } } }.to_json)
+      # A pack is looked up next to the current directory, so this name points at the project itself.
+      source = "owner/#{File.basename(@tmp_dir)}"
+      File.write('reg.json', { packs: { mine: { source: source, tile: 'tile.json' } } }.to_json)
+
+      code, out = cli('run', 'a', '--skill', 'three', '--pack', 'mine', '--registry-manifest', 'reg.json')
+
+      assert_equal 0, code, out
+    end
+
     def test_each_subcommand_reaches_its_handler
       HANDLERS.each do |name, handler|
         handler.expects(:call).with(['arg']).returns(7)
