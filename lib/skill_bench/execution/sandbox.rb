@@ -34,6 +34,10 @@ module SkillBench
         '-c', 'core.symlinks=false'
       ].freeze
 
+      # Harness files at the source root. They stay out of the sandbox so an agent
+      # cannot read the rubric it is judged against or the messages it gets next.
+      HIDDEN_ROOT_FILES = %w[criteria.json follow_ups.json metadata.json].freeze
+
       # Builds a hardened `git` argv: the binary, the hardening flags, then the
       # given subcommand and arguments. Single source of truth so every git
       # call in this file is invoked with the same protections.
@@ -156,6 +160,8 @@ module SkillBench
       # Recursively copies entries from +src_dir+ into +dst_dir+. Any entry
       # named `.git` is skipped so a pre-existing repository (config diff/filter
       # drivers, hooks) from untrusted source never reaches host git operations.
+      # {HIDDEN_ROOT_FILES} are skipped at the source root only, as are symlinks to
+      # them; the same names in subfolders are fixtures and are copied.
       #
       # @param src_dir [String] The directory whose entries are copied.
       # @param dst_dir [String] The destination directory.
@@ -168,6 +174,7 @@ module SkillBench
 
           src = File.join(src_dir, entry)
           dst = File.join(dst_dir, entry)
+          next if hidden_root_file?(src, source_real)
 
           if File.symlink?(src)
             real = File.realpath(src)
@@ -179,6 +186,17 @@ module SkillBench
           else
             FileUtils.cp(src, dst)
           end
+        end
+      end
+
+      # Tells whether +path+ is one of the {HIDDEN_ROOT_FILES}, or a symlink to one.
+      #
+      # @param path [String] An entry inside the source directory.
+      # @param source_real [String] Real path of the source directory.
+      # @return [Boolean] true when the entry must stay out of the sandbox.
+      def hidden_root_file?(path, source_real)
+        HIDDEN_ROOT_FILES.any? do |name|
+          path == File.join(@source_dir, name) || File.realpath(path) == File.join(source_real, name)
         end
       end
 

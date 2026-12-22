@@ -102,7 +102,7 @@ By default, no shell commands are permitted. You must configure `allowed_command
 
 > **Security:** The agent can only execute commands on this list. Dangerous commands (bash, curl, sudo, etc.) are always blocked regardless of configuration.
 >
-> **Where commands run:** Allowed commands run inside a temporary git **sandbox directory** (a copy of your eval files). When Docker is available and the packaged `evaluator-sandbox` image can start, commands run via `docker exec` with hardened flags (`--network none`, non-root, dropped capabilities). When Docker is **not** available, host execution **fails closed**: it is disabled by default and must be explicitly enabled with `"allow_host_execution": true`. With it disabled (the default), `run_command` refuses to execute on the host. Enable it only when you accept that allowed commands run directly on your machine inside the temp sandbox directory. See [docs/docker.md](docs/docker.md).
+> **Where commands run:** Allowed commands run inside a temporary git **sandbox directory** (a copy of your eval files, without the root `criteria.json` and `metadata.json`, so the agent cannot read the rubric). When Docker is available and the packaged `evaluator-sandbox` image can start, commands run via `docker exec` with hardened flags (`--network none`, non-root, dropped capabilities). When Docker is **not** available, host execution **fails closed**: it is disabled by default and must be explicitly enabled with `"allow_host_execution": true`. With it disabled (the default), `run_command` refuses to execute on the host. Enable it only when you accept that allowed commands run directly on your machine inside the temp sandbox directory. See [docs/docker.md](docs/docker.md).
 
 ### Configuration Hierarchy
 
@@ -355,7 +355,7 @@ skill-bench run my-first-eval --skill=my-service
 
 1. **Resolve** — Load eval (`task.md` + `criteria.json`), skill (`SKILL.md`), and provider config
 2. **Baseline run** — Agent receives `task.md` as a prompt, no skill context → produces output A
-3. **Context run** — Agent receives `task.md` + `SKILL.md` as prompt → produces output B
+3. **Context run** — Agent receives `task.md` + `SKILL.md` as prompt → produces output B. The system prompt is the baseline's plus the skill section, so the skill is the only difference
 4. **Blind judging** — LLM judge scores output A and output B independently across the dimensions defined in `criteria.json`
 5. **Delta computation** — Compare scores, compute deltas, apply pass/fail logic
 6. **History recording** — Store result in `.skill-bench-trends.json` for trend tracking
@@ -542,6 +542,7 @@ SkillBench creates and manages three files in your project. Understanding them h
 **Key rules:**
 - Configuration is loaded in this order: **code defaults** → `~/.skill-bench.json` (user-wide) → `./skill-bench.json` (local) → **environment variables**. Later sources override earlier ones.
 - If `api_key` is `null`, SkillBench looks for the matching environment variable (e.g. `SKILL_BENCH_OPENAI_API_KEY`).
+- `config.model` is optional. If you leave it out and no model environment variable is set, SkillBench uses the provider's default model (e.g. `claude-sonnet-5-5` for `anthropic`).
 - `allowed_commands` is a **safeguard**, not a convenience. By default the agent cannot run *any* shell command. Add only what your evals need.
 - `allow_host_execution` (default `false`) gates whether `run_command` may run on the host when no container isolation is active. When Docker starts a container successfully, host execution is not used. When Docker is unavailable, leaving this `false` means `run_command` **fails closed** (refuses to execute). Set it to `true` only if you accept that allowed commands run directly on your machine inside the temporary sandbox directory.
 
@@ -760,7 +761,7 @@ These 5 dimensions are **mandatory** in every `criteria.json`. You can add custo
 | `context` | string | Yes | Human-readable description of what this eval measures. Shown in the judge prompt. |
 | `dimensions` | array | Yes | List of dimension objects. **Must include all 5 canonical dimensions.** Each needs `name` and `max_score`. `max_score` values must sum to exactly 100. |
 | `pass_threshold` | integer | No | Minimum total **context** score (0-100) to pass. Default: 70. |
-| `minimum_delta` | integer | No | Minimum total improvement (context - baseline) required to pass. Default: 10. |
+| `minimum_delta` | integer | No | Minimum total improvement (context - baseline) required to pass. Default: 10. Use a negative value for should-not-trigger evals (see rule 5). |
 
 **Rules:**
 
@@ -770,6 +771,7 @@ These 5 dimensions are **mandatory** in every `criteria.json`. You can add custo
 4. **Pass/fail logic:** Both conditions must be true:
    - `context_total >= pass_threshold` (the agent with skill scored high enough)
    - `total_delta >= minimum_delta` (the skill made a meaningful difference)
+5. **Should-not-trigger evals:** When the right result is that the skill stays out of the way, set a negative `minimum_delta`. With `-10`, the context run must still reach `pass_threshold` and may score at most 10 points below the baseline, which absorbs judge noise.
 
 **Example with custom dimension descriptions:**
 

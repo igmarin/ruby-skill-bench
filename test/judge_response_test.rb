@@ -126,6 +126,18 @@ module SkillBench
       assert_match(/Invalid JSON/, result[:response][:error][:message])
     end
 
+    def test_invalid_json_error_shows_how_the_reply_ended
+      result = Judge::Response.call(json: "#{valid_judge_json}\nI also checked the diff.")
+
+      assert_match(/reply ends with .*I also checked the diff\./m, result[:response][:error][:message])
+    end
+
+    def test_accepts_json_between_prompt_style_markers
+      result = Judge::Response.call(json: "<<JUDGE_OUTPUT>>\n#{valid_judge_json}\n<<END_JUDGE_OUTPUT>>")
+
+      assert result[:success]
+    end
+
     def test_rejects_cut_off_json
       result = Judge::Response.call(json: "Scoring.\n#{valid_judge_json[0..-20]}")
 
