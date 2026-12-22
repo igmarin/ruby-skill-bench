@@ -89,7 +89,7 @@ The home file is named `~/skill-bench.json`, with no leading dot. Use it for sha
 | `gemini` | `SKILL_BENCH_GEMINI_API_KEY` | `gemini-1.5-flash-latest` | [project and location](#gemini) |
 | `azure` | `SKILL_BENCH_AZURE_API_KEY` | `gpt-4` | [endpoint and deployment name](#azure) |
 | `ollama` | `SKILL_BENCH_OLLAMA_API_KEY` | `qwen:7b` | [any non-empty key](#ollama) |
-| `groq` | `SKILL_BENCH_GROQ_API_KEY` | `llama-3.3-70b-versatile` | [a request path](#groq) |
+| `groq` | `SKILL_BENCH_GROQ_API_KEY` | `llama-3.3-70b-versatile` | |
 | `deepseek` | `SKILL_BENCH_DEEPSEEK_API_KEY` | `deepseek-chat` | |
 | `mistral` | `SKILL_BENCH_MISTRAL_API_KEY` | `mistral-large-latest` | |
 | `opencode` | `SKILL_BENCH_OPENCODE_API_KEY` | none usable | [your own endpoint and model](#opencode) |
@@ -186,23 +186,7 @@ The server defaults to `http://localhost:11434`. `config.base_url` is ignored. F
 
 ### Groq
 
-The default request goes to `https://api.groq.com/chat/completions`, without Groq's `/openai/v1` prefix. Set the path yourself:
-
-```json
-{
-  "provider": "groq",
-  "config": {
-    "model": "llama-3.3-70b-versatile"
-  },
-  "providers": {
-    "groq": {
-      "request_path": "/openai/v1/chat/completions"
-    }
-  }
-}
-```
-
-`request_path` under `providers` reaches both the agents and the judge, as long as `config` does not set another one.
+Requests go to `https://api.groq.com/openai/v1/chat/completions`. If you set your own `base_url`, the path is `/chat/completions`; set `request_path` for another one.
 
 ### OpenCode
 
