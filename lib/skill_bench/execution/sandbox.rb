@@ -288,11 +288,19 @@ module SkillBench
 
         # Stop and remove the container (it's --rm so stopping also removes it)
         # We don't fail-fast on stop to avoid swallowing the original error if this is in an ensure block.
-        # The id is kept when both commands fail, so callers can tell the container may still run.
-        stopped = [%w[stop], %w[rm --force]].any? do |command|
-          system('docker', *command, @container_id, out: File::NULL, err: File::NULL)
-        end
+        # The id is kept when the container may still run, so callers can tell.
+        stopped = system('docker', 'stop', @container_id, out: File::NULL, err: File::NULL) || remove_container
         @container_id = nil if stopped
+      end
+
+      # Kills and removes a container that `docker stop` could not stop.
+      #
+      # @return [Boolean] true when the container is gone, also if it already was.
+      def remove_container
+        output, status = Open3.capture2e('docker', 'rm', '--force', @container_id)
+        status.success? || output.include?('No such container')
+      rescue Errno::ENOENT
+        false
       end
     end
   end
