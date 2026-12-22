@@ -533,6 +533,16 @@ module SkillBench
         refute failed.key?(:judge_usage)
       end
 
+      def test_a_second_call_does_not_add_the_usage_of_the_first
+        write_openai_config
+        stub_judges
+        stub_trend_tracker
+        stub_client { final_reply('Done').merge(usage: { total_tokens: 10 }) }
+        runner = RunnerService.new(eval_name: 'test-eval', skill_names: ['test-skill'])
+
+        assert_equal([20, 20], Array.new(2) { runner.call[:tokens][:total_tokens] })
+      end
+
       def test_finished_runs_are_not_flagged_as_cut_off
         write_openai_config
         stub_trend_tracker

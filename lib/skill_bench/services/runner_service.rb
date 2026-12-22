@@ -68,6 +68,7 @@ module SkillBench
       # @raise [Errno::ENOENT] when the eval directory does not exist.
       # @raise [ArgumentError] when a skill cannot be resolved.
       def call
+        @usage = { tokens: empty_usage, cost: nil }
         evaluation = EvalResolver.call(eval_name)
         skills = SkillResolverService.call(skill_names, pack: pack, registry_manifest: registry_manifest)
         provider_result = ProviderResolver.call
