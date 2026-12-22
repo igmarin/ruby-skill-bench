@@ -146,9 +146,8 @@ module SkillBench
       def test_agent_and_judge_both_get_the_default_model
         provider = Models::Config.new({ provider: 'anthropic', config: { api_key: 'key' } }).to_provider
         merged = provider.merged_config
-        sandbox = stub(path: Dir.tmpdir, container_id: nil, agent_git_files: { files: [], omitted: 0 })
+        sandbox = stub(path: Dir.tmpdir, container_id: nil, capture_diff: '', agent_git_files: { files: [], omitted: 0 })
         Execution::Sandbox.stubs(:run).yields(sandbox)
-        Execution::Sandbox.stubs(:capture_diff).returns('')
         Agent::ReactAgent.expects(:call).with { |params| params[:client_params][:model] == 'claude-sonnet-5-5' }
                          .returns({ success: true, response: { content: 'done' } })
 

@@ -7,10 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- The sandbox and the trend history handle files from untrusted evals, agents and repositories more safely. Upgrading is recommended.
+
 ### Changed
+- Work that an agent commits now appears in the diff the judge reads. It was missing before.
+- `Execution::Sandbox.capture_diff(path)` is now the instance method `#capture_diff`.
+- A symlinked `.skill-bench-trends.json` is replaced by a regular file.
+- Sandboxes ignore your personal and system git configuration.
 - The judge prompt asks for the JSON object only, with no `<<...>>` markers. An "Invalid JSON" error now shows how the judge's reply ended.
 
 ### Fixed
+- SkillBench no longer writes to another repository when `GIT_DIR` or a similar variable is set, as in some git hooks.
+- A diff with text that is not valid UTF-8 no longer fails the run.
 - A judge reply that closes its JSON with a marker such as `<<END_JSON>>` is scored. It failed the whole eval with "Invalid JSON". Other text after the JSON still fails. (#126)
 - `Registry::PackResolver` follows a deprecated skill to `new_name` when the entry sets one, instead of looking up the old name in the `moved_to` pack. A rename inside the same pack (`moved_to` is the pack's own source) now resolves; it returned nil before because the pack was marked visited.
 - `scripts/ecosystem_audit.rb` treats `"moved_to": null` as removed with no replacement and passes it. A `deprecated_skills` entry with no `moved_to` key still fails.

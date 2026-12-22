@@ -10,7 +10,7 @@ module SkillBench
       # Section heading, fence label, evidence key and the note for an empty section.
       SECTIONS = [
         ['Agent Final Message', 'FINAL_MESSAGE', :final_message, 'the run ended without a message from the agent.'],
-        ['Code Changes (git diff)', 'DIFF', :diff, 'the run left no uncommitted file changes.'],
+        ['Code Changes (git diff)', 'DIFF', :diff, 'the run left no file changes.'],
         ['Files Written Under .git', 'GIT_DIR_FILES', :git_files, 'the run left no files of its own under .git.'],
         ['Tool Log', 'TOOL_LOG', :tool_log, 'the run made no tool calls.']
       ].freeze

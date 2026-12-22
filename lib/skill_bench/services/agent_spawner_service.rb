@@ -64,7 +64,7 @@ module SkillBench
           )
 
           final_answer = agent_result.dig(:response, :content) || ''
-          diff = Execution::Sandbox.capture_diff(sandbox.path)
+          diff = sandbox.capture_diff
           iterations = agent_result.dig(:response, :iterations) || []
           usage = agent_result.dig(:response, :usage) || EMPTY_USAGE
 

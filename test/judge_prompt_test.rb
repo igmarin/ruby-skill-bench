@@ -204,7 +204,7 @@ module SkillBench
     def test_empty_evidence_is_explained_by_the_harness_outside_the_fences
       prompt = prompt_for({ final_message: 'Done', diff: '', git_files: '', tool_log: '', cut_off: false })
 
-      assert_includes prompt, "## Code Changes (git diff)\n\nHarness note: the run left no uncommitted file changes."
+      assert_includes prompt, "## Code Changes (git diff)\n\nHarness note: the run left no file changes."
       assert_includes prompt, "## Files Written Under .git\n\nHarness note:"
       assert_includes prompt, "## Tool Log\n\nHarness note:"
       refute_match(/<<(?:DIFF|GIT_DIR_FILES|TOOL_LOG) /, prompt)

@@ -5,11 +5,12 @@ require 'tmpdir'
 require 'open3'
 require_relative '../constants'
 require_relative 'git_dir_files'
+require_relative 'sandbox_repository'
 
 module SkillBench
   module Execution
     # Manages isolated sandbox environments for running agent evaluations.
-    # Handles copying files, initializing git, and capturing diffs.
+    # Handles copying files and the container; {SandboxRepository} runs git.
     #
     # NOTE: A Docker build context is packaged under execution/docker so gem
     # installs can activate container isolation when a Docker daemon is present.
@@ -19,38 +20,12 @@ module SkillBench
     class Sandbox
       attr_reader :path, :container_id
 
-      # Returned by {.capture_diff} when the working tree is unchanged.
+      # Returned by {#capture_diff} when nothing changed since setup.
       NO_CHANGES = 'No code changes made.'
-
-      # Global `git` options applied to every host-side invocation. They strip
-      # the repository's and user's ability to launch external programs during
-      # routine git operations on untrusted source:
-      #   - core.attributesFile=/dev/null  no user-level .gitattributes drivers
-      #   - core.fsmonitor=false           no fsmonitor hook program
-      #   - core.hooksPath=/dev/null       no git hooks (pre-commit, etc.)
-      #   - core.symlinks=false            symlinks treated as plain files
-      # Combined with not copying the source `.git`, this neutralizes the
-      # `.gitattributes`/config diff & filter driver code-execution vector.
-      GIT_HARDENING = [
-        '-c', 'core.attributesFile=/dev/null',
-        '-c', 'core.fsmonitor=false',
-        '-c', 'core.hooksPath=/dev/null',
-        '-c', 'core.symlinks=false'
-      ].freeze
 
       # Harness files at the source root. They stay out of the sandbox so an agent
       # cannot read the rubric it is judged against or the messages it gets next.
       HIDDEN_ROOT_FILES = %w[criteria.json follow_ups.json metadata.json].freeze
-
-      # Builds a hardened `git` argv: the binary, the hardening flags, then the
-      # given subcommand and arguments. Single source of truth so every git
-      # call in this file is invoked with the same protections.
-      #
-      # @param args [Array<String>] git subcommand and its arguments.
-      # @return [Array<String>] full argv beginning with `git` and the flags.
-      def self.git_command(*args)
-        ['git', *GIT_HARDENING, *args]
-      end
 
       # Absolute path to the packaged Docker build context.
       #
@@ -84,6 +59,7 @@ module SkillBench
         @path = nil
         @container_id = nil
         @git_dir_files = nil
+        @repository = nil
       end
 
       # Executes the sandbox environment setup and yields the sandbox instance.
@@ -94,75 +70,54 @@ module SkillBench
       # @raise [RuntimeError] when Docker commands fail.
       def run
         Dir.mktmpdir('evaluator_sandbox_') do |sandbox_dir|
-          @path = sandbox_dir
-          copy_source_files(sandbox_dir)
+          Dir.mktmpdir('evaluator_baseline_') do |baseline_dir|
+            @path = sandbox_dir
+            copy_source_files(sandbox_dir)
+            @repository = SandboxRepository.new(sandbox_dir, baseline_dir)
+            @repository.setup
+            @git_dir_files = GitDirFiles.new(sandbox_dir)
 
-          setup_git
-          @git_dir_files = GitDirFiles.new(sandbox_dir)
-
-          start_container if docker_available?
-          begin
-            yield self
-          ensure
-            stop_container
+            start_container if docker_available?
+            begin
+              yield self
+            ensure
+              stop_container
+            end
           end
         end
       end
 
-      # Captures the git diff of changes made within the sandbox.
+      # Captures everything that changed in the sandbox since setup, including
+      # work the agent committed. See {SandboxRepository}.
       #
-      # @param sandbox_dir [String] The path to the sandbox directory.
-      # @return [String] The git diff, or a message indicating no changes.
-      # @raise [SystemCallError] when git commands fail.
-      def self.capture_diff(sandbox_dir)
-        sandbox_path = File.realpath(sandbox_dir)
-        tmp_prefix = File.realpath(Dir.tmpdir) + File::SEPARATOR
-        raise "Sandbox directory #{sandbox_dir} is outside temp directory" unless sandbox_path.start_with?(tmp_prefix)
+      # @return [String] The git diff, or {NO_CHANGES}.
+      # @raise [RuntimeError] when the container cannot be stopped or a git command fails.
+      def capture_diff
+        ensure_container_stopped
 
-        return NO_CHANGES unless File.directory?(File.join(sandbox_path, '.git'))
-
-        raise "Failed to stage changes in #{sandbox_path}" unless system(*git_command('add', '.'), chdir: sandbox_path)
-
-        diff, status = Open3.capture2(*git_command('diff', '--cached'), chdir: sandbox_path)
-        raise "Failed to capture diff in #{sandbox_path}" unless status.success?
-
+        diff = @repository.diff
         diff.strip.empty? ? NO_CHANGES : diff
       end
 
       # Reads the files the agent left in the git directory, which the diff never shows.
-      # Stops the container first: a process left running in it could swap a listed
-      # file for a symlink to a host file.
       #
       # @return [Hash] See {GitDirFiles#call}.
       # @raise [RuntimeError] when the container cannot be stopped.
       def agent_git_files
-        stop_container
-        raise "Failed to stop Docker container #{@container_id}" if @container_id
+        ensure_container_stopped
 
         @git_dir_files.call
       end
 
       private
 
-      # Initializes a fresh git repository in the sandbox and commits the
-      # copied source as the baseline. All git calls are hardened so a
-      # malicious source cannot trigger external programs (see GIT_HARDENING).
+      # Stops the container before the host reads the sandbox: a process left
+      # running in it could swap a file for a symlink to a host file.
       #
-      # @raise [RuntimeError] when any git command fails.
-      def setup_git
-        # Subcommands only — git_command prepends the binary + GIT_HARDENING flags.
-        subcommands = [
-          ['init', '--quiet'],
-          ['config', 'user.email', 'evaluator@example.com'],
-          ['config', 'user.name', 'Evaluator Sandbox'],
-          ['add', '.'],
-          ['commit', '--quiet', '-m', 'Initial commit']
-        ]
-
-        subcommands.each do |args|
-          argv = self.class.git_command(*args)
-          raise "Git command failed: #{argv.join(' ')}" unless system(*argv, chdir: @path)
-        end
+      # @raise [RuntimeError] when the container may still be running.
+      def ensure_container_stopped
+        stop_container
+        raise "Failed to stop Docker container #{@container_id}" if @container_id
       end
 
       # Copies source files into the sandbox, including dotfiles, but never the
@@ -177,7 +132,7 @@ module SkillBench
       end
 
       # Recursively copies entries from +src_dir+ into +dst_dir+. Any entry
-      # named `.git` is skipped so a pre-existing repository (config diff/filter
+      # named `.git`, in any case because some disks ignore it, is skipped so a pre-existing repository (config diff/filter
       # drivers, hooks) from untrusted source never reaches host git operations.
       # {HIDDEN_ROOT_FILES} are skipped at the source root only, as are symlinks to
       # them; the same names in subfolders are fixtures and are copied.
@@ -189,7 +144,7 @@ module SkillBench
       def copy_tree(src_dir, dst_dir, source_real)
         Dir.entries(src_dir).each do |entry|
           next if %w[. ..].include?(entry)
-          next if entry == '.git'
+          next if entry.casecmp?('.git')
 
           src = File.join(src_dir, entry)
           dst = File.join(dst_dir, entry)

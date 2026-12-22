@@ -55,7 +55,7 @@ module SkillBench
                            error_msg = response&.dig(:error, :message) || 'Unknown error'
                            "Error: #{error_msg}"
                          end
-          [final_answer, Execution::Sandbox.capture_diff(working_dir)]
+          [final_answer, sandbox.capture_diff]
         end
       end
 
