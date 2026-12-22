@@ -1,87 +1,65 @@
-# ---------------------------------------------------------------------------
-# Ruby Skill Bench — CI gate (COPY-PASTE TEMPLATE)
-# ---------------------------------------------------------------------------
-# Drop this file into your own repository at `.github/workflows/skill-bench.yml`
-# to gate a skill change on every pull request.
+# Run one skill eval with a real model and save a JUnit report.
 #
-# IMPORTANT: This file lives under `examples/` on purpose. It is NOT placed in
-# `.github/workflows/`, so it does NOT run in the ruby-skill-bench repo's own
-# CI — it is a template for *you* to copy.
+# Copy this file to `.github/workflows/skill-bench.yml` in your own repository.
+# It does not run in the ruby-skill-bench repository.
 #
-# No secrets required. It runs the bundled `offline-quickstart` eval with the
-# built-in `mock` provider, so there is no API key and no network call. Point
-# the `working-directory` and the eval/skill paths at your own eval once you
-# have it wired up.
+# Before the first run:
+#   1. Commit a `skill-bench.json` for your provider, with "api_key": null.
+#   2. Add the API key as a repository secret. This file uses OpenAI; change
+#      SKILL_BENCH_OPENAI_API_KEY in both steps for another provider.
+#   3. Replace `my-first-eval` and `my-service` with your eval and skill.
 #
-# How the gate works:
-#   `skill-bench run ... --format junit` writes JUnit XML to stdout and sets the
-#   process exit code to 0 on PASS and non-zero (1) on FAIL. We redirect stdout
-#   to `junit.xml` and let the non-zero exit fail the step — that is the gate.
-#   (Diagnostic lines such as "Config load failed, using mock provider" go to
-#   stderr, so the redirected `junit.xml` stays valid XML.)
-# ---------------------------------------------------------------------------
+# Every run costs money, so it starts by hand. For a free check on every pull
+# request, see `examples/ci/README.md`.
+#
+# `skill-bench run` exits 0 on PASS and 1 on FAIL or error. That exit code
+# decides whether the job passes.
 
 name: skill-bench
 
-on:
-  pull_request:
-    # Only run when a skill or eval actually changes. Adjust these globs to
-    # match where your skills/evals live.
-    paths:
-      - "examples/offline-quickstart/**"
-      - ".github/workflows/skill-bench.yml"
-  workflow_dispatch: {}
+on: workflow_dispatch
+
+permissions:
+  contents: read
 
 jobs:
   skill-bench:
     runs-on: ubuntu-latest
-
-    # The offline-quickstart example is self-contained in this directory.
-    # Change it to wherever your `skill-bench.json` / evals / skills live.
-    defaults:
-      run:
-        working-directory: examples/offline-quickstart
-
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Set up Ruby
-        uses: ruby/setup-ruby@v1
+      - uses: ruby/setup-ruby@v1
         with:
           ruby-version: "3.3"
-          # Caches gems between runs. Requires a Gemfile + Gemfile.lock in the
-          # working-directory. If you install the gem globally instead (see the
-          # next step), set this to false.
-          bundler-cache: true
 
-      # Option A (used here): install the gem directly. No Gemfile needed.
-      #   bundler-cache above can be set to false in that case.
-      # Option B: add `ruby-skill-bench` to your Gemfile and use `bundle exec`.
+      # Installs the newest version. Add `-v <version>` to stay on one.
       - name: Install ruby-skill-bench
         run: gem install ruby-skill-bench
 
-      - name: Run skill eval (offline, mock provider) and emit JUnit
-        # `--format junit` => JUnit XML on stdout, exit 0 on PASS / non-zero on FAIL.
-        # The redirect captures the report; the non-zero exit gates the build.
-        run: skill-bench run evals/improve-greeting --skill skills/greeting-skill --format junit > junit.xml
+      # Without a valid skill-bench.json, `run` falls back to the mock provider.
+      # This step stops the job in that case.
+      # Only the two steps that need the key can read it.
+      - name: Check the config, key and criteria
+        env:
+          SKILL_BENCH_OPENAI_API_KEY: ${{ secrets.SKILL_BENCH_OPENAI_API_KEY }}
+        run: skill-bench validate --criteria evals/my-first-eval/criteria.json
 
-      - name: Upload JUnit report
-        # `always()` so the artifact is uploaded even when the eval fails,
-        # which is exactly when you want to read the report.
+      # Built first, because an automatic build prints an image ID into junit.xml.
+      - name: Build the sandbox image
+        run: |
+          image="$(ruby -e 'require "skill_bench"; puts SkillBench::Constants::Sandbox.image_ref')"
+          context="$(ruby -e 'require "skill_bench"; puts SkillBench::Constants::Sandbox.docker_context_path')"
+          docker build -t "$image" "$context"
+
+      - name: Run the eval
+        env:
+          SKILL_BENCH_OPENAI_API_KEY: ${{ secrets.SKILL_BENCH_OPENAI_API_KEY }}
+        run: skill-bench run my-first-eval --skill my-service --format junit > junit.xml
+
+      # Uploaded even when the eval fails, which is when you want to read it.
+      - name: Upload the JUnit report
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: skill-bench-junit
-          path: examples/offline-quickstart/junit.xml
-
-      # Optional: surface the JUnit results as a PR check / annotations.
-      # Uncomment and pick a reporter action that suits your setup, e.g.:
-      #
-      # - name: Publish test report
-      #   if: always()
-      #   uses: dorny/test-reporter@v1
-      #   with:
-      #     name: skill-bench
-      #     path: examples/offline-quickstart/junit.xml
-      #     reporter: java-junit
+          path: junit.xml

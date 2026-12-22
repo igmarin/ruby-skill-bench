@@ -3,11 +3,11 @@
 # ---------------------------------------------------------------------------
 # Add this to a downstream repo to gate a skill change on every run:
 #
-#   - uses: igmarin/ruby-skill-bench@v1
+#   - uses: igmarin/ruby-skill-bench@v2.1.1
 #     with:
 #       evals-dir: evals
 #       skill: skills/greeting-skill
-#       format: junit          # human | json | junit (CI gate) | html
+#       format: junit          # human | json | junit
 #
 # The action installs the `ruby-skill-bench` gem and runs
 # `skill-bench run --all` over `evals-dir`. The gem exits 0 when every eval

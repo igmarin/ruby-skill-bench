@@ -1,13 +1,10 @@
 # Historical plans
 
-These files are pre-1.0 / Phase 5 design notes. They are not the current backlog.
+Design notes from before 1.0. They are not open work, and the status lines inside them are out of date. For current work see [`ROADMAP.md`](../ROADMAP.md).
 
-| File | Era |
+| File | Topic |
 | --- | --- |
-| `config-and-client-fixes-v0.1.0.md` | v0.1.0 |
-| `config-system-unification-v0.1.0.md` | v0.1.0 |
-| `pre-launch-remediation-v0.1.0.md` | v0.1.0 |
-| `evaluation-engine-redesign-v0.2.md` | v0.2 (shipped as the blind-judge engine) |
-| `Task-G-Phase5-Skill-Bench-Pack-Integration.md` | Phase 5 pack resolution (shipped) |
-
-Current intent: [`ROADMAP.md`](../ROADMAP.md).
+| [`config-and-client-fixes-v0.1.0.md`](config-and-client-fixes-v0.1.0.md) | Config and provider client fixes |
+| [`config-system-unification-v0.1.0.md`](config-system-unification-v0.1.0.md) | Merging the two config systems |
+| [`pre-launch-remediation-v0.1.0.md`](pre-launch-remediation-v0.1.0.md) | Security and quality fixes before the first release |
+| [`evaluation-engine-redesign-v0.2.md`](evaluation-engine-redesign-v0.2.md) | The judge-based engine that replaced fixed scoring |
