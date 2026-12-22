@@ -110,6 +110,26 @@ class OllamaProviderTest < Minitest::Test
     assert SkillBench::Clients::Providers::Ollama.new(options.merge(api_key: nil))
   end
 
+  def test_an_address_from_anywhere_keeps_the_rules_for_keys
+    remote = 'http://192.168.1.5:11434'
+    key = { base_url: nil, api_key: 'key' }
+
+    SkillBench::Config.setup { |config| config.set_provider_base_url(:ollama, remote) }
+
+    assert_rules_for_keys(key)
+    SkillBench::Config.reset
+
+    %w[OLLAMA_BASE_URL SKILL_BENCH_OLLAMA_BASE_URL].each do |name|
+      ENV[name] = remote
+
+      assert_rules_for_keys(key.merge(base_url: 'http://localhost:9999'))
+    ensure
+      ENV.delete(name)
+    end
+  ensure
+    SkillBench::Config.reset
+  end
+
   def test_valid_config_with_model
     provider = SkillBench::Clients::Providers::Ollama.new(
       system_prompt: 'test',
@@ -160,5 +180,16 @@ class OllamaProviderTest < Minitest::Test
     provider = SkillBench::Clients::Providers::Ollama.new(system_prompt: 'test', messages: [])
 
     assert_equal '/v1/chat/completions', provider.send(:request_path)
+  end
+
+  private
+
+  # An http address on another machine is refused with a key, unless the user allows it.
+  def assert_rules_for_keys(options)
+    ollama = SkillBench::Clients::Providers::Ollama
+
+    assert_raises(SkillBench::Clients::BaseUrlValidator::InvalidBaseURLError) { ollama.new(options) }
+    assert ollama.new(options.merge(allow_insecure_base_url: true))
+    assert ollama.new(options.merge(api_key: nil))
   end
 end
