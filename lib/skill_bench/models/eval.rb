@@ -9,7 +9,12 @@ module SkillBench
   module Models
     # Represents an evaluation scenario
     class Eval
-      attr_reader :name, :path, :task, :criteria, :source_code, :metadata
+      attr_reader :name, :path, :criteria, :source_code, :metadata
+
+      # Every user message of the eval, in the order sent: the task, then the follow-ups.
+      #
+      # @return [Array<String>]
+      attr_reader :user_messages
 
       # @param name [String] Eval name
       # @param path [String] Path to eval directory
@@ -17,13 +22,24 @@ module SkillBench
       # @param criteria [Hash] Criteria from criteria.json
       # @param source_code [String] Source code to evaluate
       # @param metadata [Hash] Metadata from metadata.json
-      def initialize(name:, path:, task: '', criteria: {}, source_code: '', metadata: {})
+      # @param follow_ups [Array<String>] User messages sent after the task, from follow_ups.json
+      def initialize(name:, path:, task: '', criteria: {}, source_code: '', metadata: {}, follow_ups: [])
         @name = name
         @path = path
-        @task = task
         @criteria = criteria
         @source_code = source_code
         @metadata = metadata
+        @user_messages = [task, *follow_ups]
+      end
+
+      # @return [String] Task description from task.md
+      def task
+        user_messages.first
+      end
+
+      # @return [Array<String>] User messages sent after the task, from follow_ups.json
+      def follow_ups
+        user_messages.drop(1)
       end
 
       # Load an eval from a directory
@@ -39,9 +55,10 @@ module SkillBench
         task = load_task(path)
         criteria = load_criteria(path)
         metadata = load_metadata(path)
-        FollowUps.load(path) # Fails here, before any tokens are spent, when the file is invalid.
+        # Read once, so an invalid file fails before any tokens are spent and both agents get the same messages.
+        follow_ups = FollowUps.load(path)
 
-        new(name: name, path: dir_path, task: task, criteria: criteria, metadata: metadata)
+        new(name: name, path: dir_path, task: task, criteria: criteria, metadata: metadata, follow_ups: follow_ups)
       end
 
       # Load task description from task.md

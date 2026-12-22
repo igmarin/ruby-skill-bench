@@ -2,7 +2,6 @@
 
 require_relative '../execution/sandbox'
 require_relative '../agent/react_agent'
-require_relative '../models/follow_ups'
 
 module SkillBench
   module Services
@@ -57,7 +56,7 @@ module SkillBench
           agent_result = Agent::ReactAgent.call(
             system_prompt: @system_prompt,
             initial_prompt: @evaluation.task,
-            follow_ups: Models::FollowUps.load(@evaluation.path),
+            follow_ups: @evaluation.follow_ups,
             working_dir: sandbox.path,
             container_id: sandbox.container_id,
             client_params: client_params,

@@ -30,7 +30,7 @@ module SkillBench
         tmp = Dir.mktmpdir('agent_spawner_test')
         begin
           File.write(File.join(tmp, 'app.rb'), "# frozen_string_literal: true\n")
-          evaluation = Struct.new(:task, :path).new('Test task', tmp)
+          evaluation = Models::Eval.new(name: 'test-eval', path: tmp, task: 'Test task')
           provider = Struct.new(:name, :runtime, :llm, :merged_config).new('openai', 'openai', 'gpt-4o', {})
           config = { api_key: 'fake-key', model: 'gpt-4o' }
 
