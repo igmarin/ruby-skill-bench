@@ -40,8 +40,8 @@ module SkillBench
       # @return [Hash] :files, each with a :path relative to .git and its :content
       #   (shortened), and :omitted, the number of files left out.
       def call
-        paths = (list - @initial).grep_v(GIT_OWN_FILES).sort
-        files = paths.first(MAX_FILES).map { |path| { path: path, content: read(path) } }
+        paths = (list - @initial).reject { |path| GIT_OWN_FILES.match?(path.scrub) }.sort
+        files = paths.first(MAX_FILES).map { |path| { path: path.scrub, content: read(path) } }
         { files: files, omitted: paths.size - files.size }
       end
 
@@ -49,11 +49,11 @@ module SkillBench
 
       # Lists the regular files in the git directory.
       #
-      # @return [Array<String>] Relative paths, or none when the directory is missing or a symlink.
+      # @return [Array<String>] Relative paths, not always valid UTF-8, or none when the directory is missing or a symlink.
       def list
         return [] if File.symlink?(@git_dir) || !File.directory?(@git_dir)
 
-        Find.find(@git_dir).select { |file| regular?(file) }.map { |file| file.delete_prefix("#{@git_dir}/").scrub }
+        Find.find(@git_dir).select { |file| regular?(file) }.map { |file| file.delete_prefix("#{@git_dir}/") }
       end
 
       # Whether a path is a regular file and not a symlink.
