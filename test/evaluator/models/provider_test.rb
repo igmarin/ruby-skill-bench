@@ -120,6 +120,22 @@ module SkillBench
         SkillBench::Config.instance_variable_set(:@store, original_store)
       end
 
+      # The home file has the same shape as the local one, with its model under `config`.
+      def test_merged_config_prefers_home_file_model_over_default
+        SkillBench::Config.unstub(:for_provider)
+        original_store = SkillBench::Config.instance_variable_get(:@store)
+
+        Dir.mktmpdir do |home|
+          File.write(File.join(home, 'skill-bench.json'), { provider: 'anthropic', config: { model: 'home-model' } }.to_json)
+          SkillBench::Config.stubs(:home_config_path).returns(Pathname.new(home).join('skill-bench.json'))
+          SkillBench::Config.reset
+
+          assert_equal 'home-model', merged_model('anthropic', {})
+        end
+      ensure
+        SkillBench::Config.instance_variable_set(:@store, original_store)
+      end
+
       # An exported but empty env variable lands in the store as an empty string.
       def test_merged_config_ignores_blank_model_from_config_store
         SkillBench::Config.stubs(:for_provider).returns({ model: '' })
