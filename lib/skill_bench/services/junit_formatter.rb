@@ -70,12 +70,19 @@ module SkillBench
       end
       private_class_method :testcase
 
-      # Renders the <failure> child of a failing result.
+      # Renders the <failure> child of a failing result. A run that failed with an error
+      # includes its message instead of an empty score.
       #
       # @param result [Hash] A single-eval result envelope.
       # @return [String, nil] A <failure> XML fragment, or nil when the eval passed.
       def self.failure(result)
         return if passing?(result)
+
+        error = xml_text(result.dig(:response, :error, :message))
+        unless error.empty?
+          escaped = CGI.escapeHTML(error)
+          return %(    <failure message="#{escaped}">#{escaped}</failure>)
+        end
 
         %(    <failure message="Score: #{CGI.escapeHTML(score_for(result).to_s)}">Eval failed</failure>)
       end
@@ -91,10 +98,19 @@ module SkillBench
         return if parts.empty?
 
         # Provider error text can hold control characters, which XML forbids.
-        text = parts.join('; ').scrub.gsub(/[\x00-\x08\x0B\x0C\x0E-\x1F]/, '')
+        text = xml_text(parts.join('; '))
         "    <system-out>#{CGI.escapeHTML(text)}</system-out>"
       end
       private_class_method :system_out
+
+      # Removes characters that XML forbids from a text value.
+      #
+      # @param value [Object] The value to clean
+      # @return [String] The text without forbidden control characters
+      def self.xml_text(value)
+        value.to_s.scrub.gsub(/[\x00-\x08\x0B\x0C\x0E-\x1F]/, '')
+      end
+      private_class_method :xml_text
 
       # Whether a result passed (DeltaReport verdict or legacy :pass).
       #
