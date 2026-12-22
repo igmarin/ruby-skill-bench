@@ -40,6 +40,7 @@ class JudgeTest < Minitest::Test
     assert_match(/data/i, system_prompt)
     assert_match(/never.*instruction/i, system_prompt)
     assert_match(/criteria/i, system_prompt)
+    assert_match(/"Harness note:".*never attribute it to the agent/, system_prompt)
   end
 
   def test_call_returns_error_when_judge_response_invalid

@@ -14,8 +14,8 @@ module SkillBench
       # @param task [String] The task description.
       # @param criteria [SkillBench::Criteria] The eval criteria.
       # @param skill_context [String] The skill context XML.
-      # @param baseline_output [String] The baseline agent output.
-      # @param context_output [String] The context agent output.
+      # @param baseline_output [String, Hash] The baseline agent output, as {Judge::Prompt} accepts it.
+      # @param context_output [String, Hash] The context agent output, as {Judge::Prompt} accepts it.
       # @param judge_params [Hash] Provider config passed to the Judge as client_params (api_key, model, provider).
       # @return [Hash] Service response with report or error.
       def self.call(task:, criteria:, skill_context:, baseline_output:, context_output:, judge_params: {})
@@ -25,8 +25,8 @@ module SkillBench
       # @param task [String] The task description.
       # @param criteria [SkillBench::Criteria] The eval criteria.
       # @param skill_context [String] The skill context XML.
-      # @param baseline_output [String] The baseline agent output.
-      # @param context_output [String] The context agent output.
+      # @param baseline_output [String, Hash] The baseline agent output, as {Judge::Prompt} accepts it.
+      # @param context_output [String, Hash] The context agent output, as {Judge::Prompt} accepts it.
       # @param judge_params [Hash] Provider config passed to the Judge as client_params.
       def initialize(task:, criteria:, skill_context:, baseline_output:, context_output:, judge_params: {})
         @task = task

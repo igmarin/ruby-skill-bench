@@ -146,7 +146,7 @@ This produces more consistent scores than the generic default description.
 
 ### 3. What the Judge Sees
 
-Understanding the judge prompt helps you write better tasks and criteria. The judge receives a structured prompt with four sections:
+Understanding the judge prompt helps you write better tasks and criteria. The judge receives a structured prompt with these sections:
 
 ```text
 ## Task
@@ -159,11 +159,21 @@ Dimensions:
 - skill_adherence: max_score=25, description=...
 ...
 
-## Skill Context
-[Contents of SKILL.md wrapped in XML]
+## Agent Final Message
+[The agent's last reply]
 
-## Agent Output
-[Git diff + file listing + reasoning excerpt]
+## Code Changes (git diff)
+[Uncommitted changes in the working tree]
+
+## Files Written Under .git
+[Path and content of files the agent left under .git, such as drafts. Git's own files are left out.
+ At most 20 files, 4,000 bytes each.]
+
+## Tool Log
+1. [success] read_file app/models/user.rb
+2. [error, exit 1] run_command bundle exec rspec spec/models/user_spec.rb
+3. [success] write_file app/models/user.rb
+[Every tool call in order: status, tool, path or command. Never tool output. Logs over 60 calls keep the first and last 30.]
 
 ## Instructions
 Score each dimension independently. Return JSON with:
@@ -171,7 +181,11 @@ Score each dimension independently. Return JSON with:
 - "overall_reasoning": string summarizing the evaluation
 ```
 
-**Important:** The judge is called **twice** per eval — once for baseline output (no skill context section) and once for context output (with skill context). The judge never sees both outputs in the same call. This prevents the judge from being biased by direct comparison.
+The task and everything the agent produced sit inside fences that mark them as untrusted data. When a section is empty, or the run was cut off, a line starting with `Harness note:` outside the fence says so, and the judge is told not to score it as the agent's words.
+
+The tool log lets you score process, for example "runs the spec before editing the class".
+
+**Important:** The judge is called **twice** per eval, once per run, and never sees both outputs in the same call. It is not given the skill, and nothing marks which run had it. In the tool log and the `.git` paths, skill names are removed and failed attempts to open the skill's own files are left out. A hyphenated or underscored name that `task.md` mentions stays, because both runs know it. Do not write criteria that depend on a path containing the skill's name.
 
 ---
 

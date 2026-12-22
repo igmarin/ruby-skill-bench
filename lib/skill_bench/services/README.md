@@ -238,7 +238,7 @@ Spawns and executes LLM agents for evaluation.
 
 ```ruby
 result = AgentSpawnerService.call(evaluation, system_prompt, provider, config)
-# => { result: '...', status: :success, iterations: [...] }
+# => { result: '...', evidence: { final_message:, diff:, git_files: }, status: :success, iterations: [...] }
 # status is :cut_off when the run hit max_iterations, :error on a provider or network failure
 ```
 
@@ -334,14 +334,15 @@ Formats agent output for evaluation.
 
 **Responsibilities:**
 
-- Convert agent result to string
-- Handle nil and non-string inputs
+- Turn a run's evidence into text for the judge: final message, diff, `.git` files and tool log
+- Hide the skill's identity in the log and `.git` paths (`SkillBlinder`, `ToolLogFormatter`)
+- Fall back to the result as a string when a run has no evidence, as with the mock provider
 
 **Usage:**
 
 ```ruby
-output = OutputFormatter.call(agent_result)
-# => "Agent output as string"
+output = OutputFormatter.call(agent_result, SkillBlinder.new(skills: skills, task: evaluation.task))
+# => { final_message: '...', diff: '...', git_files: '...', tool_log: '...', cut_off: false }
 ```
 
 ### OptionParserService

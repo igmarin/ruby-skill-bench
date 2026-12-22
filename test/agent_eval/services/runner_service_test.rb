@@ -408,9 +408,9 @@ module SkillBench
           skill_names: ['test-skill']
         )
 
-        assert_includes captured[:baseline], 'Agent result'
-        assert_includes captured[:baseline], '+added line'
-        assert_includes captured[:context], 'Agent result'
+        assert_equal 'Agent result', captured[:baseline][:final_message]
+        assert_equal '+added line', captured[:baseline][:diff]
+        assert_equal 'Agent result', captured[:context][:final_message]
       end
 
       def test_runs_baseline_and_context_with_distinct_outputs
@@ -448,10 +448,8 @@ module SkillBench
         # Both runs must execute and stay correctly attributed; this fails if
         # either run is dropped or both collapse onto the same prompt path.
         assert result[:success]
-        assert_includes captured[:baseline], 'BASELINE ANSWER'
-        assert_includes captured[:context], 'CONTEXT ANSWER'
-        refute_includes captured[:baseline], 'CONTEXT ANSWER'
-        refute_includes captured[:context], 'BASELINE ANSWER'
+        assert_equal 'BASELINE ANSWER', captured[:baseline][:final_message]
+        assert_equal 'CONTEXT ANSWER', captured[:context][:final_message]
       end
 
       def test_cut_off_run_is_judged_and_flagged_in_every_output_format
@@ -512,6 +510,27 @@ module SkillBench
         assert_equal 'Context agent failed: Network Error: down', result[:response][:error][:message]
       end
 
+      def test_judge_sees_the_tool_log_without_learning_which_run_had_the_skill
+        write_openai_config
+        stub_trend_tracker
+        prompts = stub_judges
+        stub_client do |system_prompt, messages|
+          skilled = system_prompt.include?('Test skill')
+          calls = [['read_file', { path: 'task.md' }], ['write_file', { path: ".git/#{'test-skill/' if skilled}draft.md", content: 'DRAFT' }]]
+          calls.unshift(['read_file', { path: 'skills/test-skill/SKILL.md' }]) if skilled
+          messages.size == 1 ? tool_reply('', calls) : final_reply('Done')
+        end
+
+        assert RunnerService.call(eval_name: 'test-eval', skill_names: ['test-skill'])[:success]
+
+        assert_equal 2, prompts.size
+        assert_equal 1, prompts.map { |prompt| prompt.gsub(/[0-9a-f]{32}/, 'S') }.uniq.size
+        assert_includes prompts.first, "1. [success] read_file task.md\n2. [success] write_file .git/draft.md\n"
+        assert_includes prompts.first, "--- .git/draft.md ---\nDRAFT\n"
+        assert_includes prompts.first, 'Harness note: the run left no uncommitted file changes.'
+        refute_includes prompts.first, 'No code changes made.'
+      end
+
       private
 
       # Answers every agent request with the block's reply for its system prompt.
@@ -519,7 +538,7 @@ module SkillBench
       def stub_client
         Execution::Sandbox.any_instance.stubs(:docker_available?).returns(false)
         client = Object.new
-        client.define_singleton_method(:call) { |system_prompt:, **| yield(system_prompt) }
+        client.define_singleton_method(:call) { |system_prompt:, messages:, **| yield(system_prompt, messages) }
         SkillBench::Clients::ProviderRegistry.stubs(:for).returns(client)
       end
 
@@ -540,9 +559,9 @@ module SkillBench
         { success: true, usage: {}, response: { message: { 'role' => 'assistant', 'content' => text } } }
       end
 
-      def tool_reply(text)
-        call = { 'id' => 'c1', 'function' => { 'name' => 'read_file', 'arguments' => '{"path":"task.md"}' } }
-        { success: true, usage: {}, response: { message: { 'role' => 'assistant', 'content' => text, 'tool_calls' => [call] } } }
+      def tool_reply(text, calls = [['read_file', { path: 'task.md' }]])
+        tool_calls = calls.map { |name, arguments| { 'id' => 'c1', 'function' => { 'name' => name, 'arguments' => arguments.to_json } } }
+        { success: true, usage: {}, response: { message: { 'role' => 'assistant', 'content' => text, 'tool_calls' => tool_calls } } }
       end
 
       def network_error
