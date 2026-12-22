@@ -102,7 +102,7 @@ module SkillBench
         # @return [Integer] Exit code 0
         def call(_argv)
           puts 'Usage: skill-bench eval new <name> [options]'
-          puts '  --runtime TYPE  rails, ruby, etc. (default: ruby)'
+          puts '  --runtime TYPE  ruby or rails (default: ruby)'
           puts 'Usage: skill-bench eval generate <skill-name> [--name <eval-name>]'
           0
         end

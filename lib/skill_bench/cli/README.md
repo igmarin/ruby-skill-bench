@@ -25,7 +25,7 @@ Each class parses the options of one subcommand and returns an exit code. `cli.r
 | `1` | The eval failed, or there was an error |
 | `130` | Interrupted with Ctrl-C (set in `bin/skill-bench`) |
 
-`compare` currently returns `1` even when both variants pass. Read its table instead.
+`compare` returns `0` when both variants pass, and `1` otherwise.
 
 Commands return the code and never call `exit`, so tests can call them directly:
 

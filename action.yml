@@ -30,11 +30,11 @@ inputs:
     required: false
     default: "evals"
   skill:
-    description: "Skill to apply to every eval (passed to --skill). Leave blank when using --pack via `args`."
+    description: "Skill to apply to every eval (passed to --skill). Also required when `args` contains --pack."
     required: false
     default: ""
   format:
-    description: "Output format: human, json, junit, or html. junit/json are machine-readable CI gates."
+    description: "Output format: human, json or junit. junit/json are machine-readable CI gates."
     required: false
     default: "junit"
   ruby-version:

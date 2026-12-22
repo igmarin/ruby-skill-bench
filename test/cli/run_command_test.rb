@@ -133,6 +133,26 @@ module SkillBench
         assert_equal 1, exit_code
       end
 
+      def test_pack_without_skill_returns_error
+        Commands::Run.expects(:run).never
+
+        exit_code = nil
+        _, err = capture_io { exit_code = RunCommand.call(['test-eval', '--pack=rails']) }
+
+        assert_equal 1, exit_code
+        assert_includes err, 'Error: skill name is required, also with --pack'
+      end
+
+      def test_batch_pack_without_skill_returns_error
+        SkillBench::Services::BatchRunnerService.expects(:call).never
+
+        exit_code = nil
+        _, err = capture_io { exit_code = RunCommand.call(['--all', '--pack=rails']) }
+
+        assert_equal 1, exit_code
+        assert_includes err, 'Error: skill name is required, also with --pack'
+      end
+
       private
 
       def batch_aggregate(failed:)

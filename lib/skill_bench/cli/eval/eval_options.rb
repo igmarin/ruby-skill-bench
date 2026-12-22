@@ -49,7 +49,7 @@ module SkillBench
         def create_parser
           OptionParser.new do |opts|
             opts.banner = 'Usage: skill-bench eval new <name> [options]'
-            opts.on('--runtime TYPE', 'rails, ruby, etc.') { |v| @options[:runtime] = v }
+            opts.on('--runtime TYPE', 'ruby or rails') { |v| @options[:runtime] = v }
             opts.on('-h', '--help', 'Prints this help') do
               puts opts
               raise HelpRequested

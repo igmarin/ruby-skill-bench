@@ -36,6 +36,7 @@ module SkillBench
               --variant-a  First variant (e.g., "pack:rails" or "/path/to/skill")
               --variant-b  Second variant (e.g., "pack:hanami")
               --eval       Path to the eval directory
+              --cache      Enable content-addressed response caching
 
             skill new <name> [--mode MODE] [--template TYPE]
               Create a new skill
@@ -44,7 +45,7 @@ module SkillBench
 
             eval new <name> [--runtime TYPE]
               Create a new eval
-              --runtime  rails, ruby, etc. (default: ruby)
+              --runtime  ruby or rails (default: ruby)
 
             eval generate <skill-name> [--name <eval-name>]
               Auto-generate an eval from a skill

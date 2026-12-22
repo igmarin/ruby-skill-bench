@@ -405,7 +405,7 @@ No directory with that name has a `SKILL.md`. `skill new` writes one only in its
 Pass the path instead of the name.
 
 **`Skill context is empty. Ensure SKILL.md exists and has content.`**
-`SKILL.md` is empty, or you used `--pack` without `--skill`.
+`SKILL.md` is empty.
 
 **`Registry manifest not found: ...`**
 Clone agent-mcp-runtime next to your project, or pass `--registry-manifest`.
