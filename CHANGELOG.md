@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - The human report now prints the `TREND` line and judge variance: the formatter read the trend from the top level instead of `response`. (#160)
+- Sandbox and Docker failures keep their original error message instead of raising a `TypeError` while the error result is built, and JUnit failures include the error message. (#158)
 
 ## [2.2.0] - 2026-12-22
 

@@ -23,6 +23,33 @@ module SkillBench
         assert_includes output, '<failure message="Score: 0.3">'
       end
 
+      def test_format_with_error_result_includes_the_error_message
+        result = {
+          success: false,
+          eval_name: 'error-eval',
+          response: { error: { message: 'Baseline agent failed: Docker daemon is not running' } }
+        }
+        output = JUnitFormatter.format(result)
+
+        assert_includes output, 'failures="1"'
+        assert_includes output,
+                        '<failure message="Baseline agent failed: Docker daemon is not running">' \
+                        'Baseline agent failed: Docker daemon is not running</failure>'
+        refute_includes output, 'Score: '
+      end
+
+      def test_format_with_error_result_escapes_and_cleans_the_message
+        result = {
+          success: false,
+          eval_name: 'error-eval',
+          response: { error: { message: "Sandbox <failed> & \x00stopped" } }
+        }
+        output = JUnitFormatter.format(result)
+
+        assert_includes output, 'Sandbox &lt;failed&gt; &amp; stopped'
+        refute_includes output, "\x00"
+      end
+
       def test_format_with_delta_report_pass
         report = build_delta_report(verdict: true)
         result = {

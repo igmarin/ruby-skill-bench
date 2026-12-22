@@ -119,6 +119,20 @@ module SkillBench
       assert_equal 'mine', File.read('evals/test-skill-reply/fixture.rb')
     end
 
+    def test_a_reply_without_a_task_writes_nothing
+      valid = { correctness: 30, skill_adherence: 25, code_quality: 20, test_coverage: 15, documentation: 10 }
+      reply = JSON.parse(criteria_reply(valid))
+      write_existing_eval
+
+      [reply.except('task'), reply.merge('task' => " \n"), reply.merge('task' => ['a list'])].each do |data|
+        result = generate_from(JSON.generate(data), force: true)
+
+        refute result[:success]
+        assert_match(/no task/, result[:response][:error][:message])
+        assert_equal 'mine', File.read('evals/test-skill-reply/task.md')
+      end
+    end
+
     def test_force_replaces_the_task_and_criteria_only
       write_existing_eval
       reply = MockLLMClient.call(system_prompt: '', messages: [])[:result]

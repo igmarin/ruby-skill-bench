@@ -44,6 +44,23 @@ module SkillBench
         assert_includes result[:response][:error][:message], 'unknown error'
       end
 
+      def test_agent_error_handles_an_error_string_from_a_sandbox_failure
+        agent_result = { raw_response: { error: 'Docker daemon is not running', backtrace: [] } }
+        result = ErrorResponseBuilder.agent_error(agent_result, 'baseline', @evaluation, @provider, @skill_names)
+
+        refute result[:success]
+        assert_equal 'Baseline agent failed: Docker daemon is not running',
+                     result[:response][:error][:message]
+      end
+
+      def test_agent_error_handles_an_error_message_hash_at_the_top_level
+        agent_result = { raw_response: { error: { message: 'Sandbox setup failed' } } }
+        result = ErrorResponseBuilder.agent_error(agent_result, 'context', @evaluation, @provider, @skill_names)
+
+        refute result[:success]
+        assert_equal 'Context agent failed: Sandbox setup failed', result[:response][:error][:message]
+      end
+
       def test_empty_context_error_builds_error_result
         result = ErrorResponseBuilder.empty_context_error(@evaluation, @provider, @skill_names)
 
