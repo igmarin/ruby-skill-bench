@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- The human report now prints the `TREND` line and judge variance: the formatter read the trend from the top level instead of `response`. (#160)
+
 ## [2.2.0] - 2026-12-22
 
 Baseline and context scores, deltas and trends are not comparable with earlier versions, because both agents now start from the same instructions.

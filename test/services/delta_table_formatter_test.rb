@@ -45,21 +45,49 @@ module SkillBench
 
       def test_format_includes_trend_when_present
         report = build_delta_report(verdict: true)
-        result = { trend: { baseline_trend: :improved, context_trend: :regressed, baseline_delta: 5, context_delta: -3 } }
+        result = {
+          success: true,
+          response: {
+            trend: {
+              baseline_trend: :improved,
+              context_trend: :regressed,
+              baseline_delta: 5,
+              context_delta: -3
+            }
+          }
+        }
         output = DeltaTableFormatter.format(report, result)
 
         assert_includes output, 'TREND: baseline ↑ (+5), context ↓ (-3)'
       end
 
-      def test_format_includes_judge_variance_when_present
+      def test_format_omits_trend_outside_response
         report = build_delta_report(verdict: true)
         result = {
           trend: {
-            baseline_trend: :unchanged,
-            context_trend: :unchanged,
-            baseline_delta: 0,
-            context_delta: 0,
-            judge_variance: { n: 3, mean: 83.0, stddev: 3.0, spread: 6.0 }
+            baseline_trend: :improved,
+            context_trend: :regressed,
+            baseline_delta: 5,
+            context_delta: -3
+          }
+        }
+        output = DeltaTableFormatter.format(report, result)
+
+        refute_includes output, 'TREND'
+      end
+
+      def test_format_includes_judge_variance_when_present
+        report = build_delta_report(verdict: true)
+        result = {
+          success: true,
+          response: {
+            trend: {
+              baseline_trend: :unchanged,
+              context_trend: :unchanged,
+              baseline_delta: 0,
+              context_delta: 0,
+              judge_variance: { n: 3, mean: 83.0, stddev: 3.0, spread: 6.0 }
+            }
           }
         }
         output = DeltaTableFormatter.format(report, result)

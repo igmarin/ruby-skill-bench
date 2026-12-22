@@ -635,7 +635,7 @@ module SkillBench
       end
 
       def stub_trend_tracker
-        TrendTracker.any_instance.stubs(:trend_for).returns({})
+        TrendTracker.any_instance.stubs(:trend_for).returns(nil)
         TrendTracker.any_instance.stubs(:record).returns({ success: true })
       end
 

@@ -26,7 +26,7 @@ module SkillBench
         lines << '  ──────────────────────── ───────── ───────── ───────'
         lines << format_total_row(report)
         lines << ''
-        trend = result[:trend] if result
+        trend = result.dig(:response, :trend) if result
         lines << format_trend(trend) if trend
 
         status = report.verdict ? 'PASS' : 'FAIL'
