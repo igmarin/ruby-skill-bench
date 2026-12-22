@@ -64,6 +64,7 @@ module SkillBench
         ResponseCache.clear
         Models::Config.instance_variable_set(:@loaded, nil)
         Clients::ProviderRegistry.stubs(:for).returns(ScriptedClient)
+        Execution::Sandbox.any_instance.stubs(:docker_available?).returns(false)
 
         @tmp_dir = Dir.mktmpdir('repeat_runner_test')
         Dir.chdir(@tmp_dir)
