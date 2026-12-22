@@ -57,7 +57,7 @@ Where each part runs:
 - **A hostile `skill-bench.json`.** The file in the current directory decides where your API key is sent and which commands may run. Read it before you run SkillBench in a repository you did not write.
 - **Allowed commands that run other commands.** The checks look at the first word only. Allowing `rake`, `rspec`, `bundle`, `make`, `find`, `env` or `git` in effect gives the agent a shell. The blocklist matches exact names, so an allowed `/bin/sh` is not blocked. `command_argument_constraints` makes misuse harder but does not prevent it.
 - **Commands on your machine.** With `allow_host_execution` and no Docker, commands run as your user. They can read your files, use the network, and see your environment variables, including API keys.
-- **Every way to send a key over plain `http`.** The check does not cover a full URL in `request_path`, or an Ollama address set under `providers.ollama`. It can also miss one in `OLLAMA_BASE_URL`. Use `https` there.
+- **Every way to send a key over plain `http`.** The check does not cover a full URL in `request_path`. Use `https` there.
 - **Heavy use of resources.** Containers have no memory, CPU or process limits. A command that starts background processes can run past its time limit.
 - **Background processes.** An allowed command that keeps running can get past the symlink check of the file tools.
 - **Data sent to the provider.** The task, the skill, the scoring criteria, the files the agent reads or changes, and the output of its commands go to the provider you configured. Do not put secrets in an eval.

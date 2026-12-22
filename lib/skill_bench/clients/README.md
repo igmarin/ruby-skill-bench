@@ -45,4 +45,4 @@ A failed call has `success: false` and the reason at `response[:error][:message]
 
 `base_url` and Azure's `endpoint` must be absolute `http` or `https` URLs. When an API key is set, `http` is allowed only for `localhost`, `127.0.0.1` and `::1`, unless `allow_insecure_base_url` is true. So a key goes to another host over cleartext `http` only with that setting. Neither exception encrypts the connection.
 
-The check covers URLs in the call options and the `Config` store, and call options win even when they are `nil`. `providers/ollama.rb` then reads its URL again by itself, so for the agents a URL under `providers.ollama` is not checked.
+The check covers URLs in the call options and the `Config` store, and call options win even when they are `nil`. `providers/ollama.rb` picks its address from the environment, the options and `providers.ollama` before the check runs, so every source is covered.

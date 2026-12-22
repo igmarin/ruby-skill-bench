@@ -76,6 +76,17 @@ module SkillBench
       assert_same first, second
     end
 
+    def test_failed_response_is_returned_but_not_replayed
+      ENV['SKILL_BENCH_CACHE'] = '1'
+      failure = { success: false, response: { error: { message: '503' } } }
+      reply = { success: true, response: { message: { content: 'ok' } } }
+      CountingClient.stubs(:call).returns(failure, reply, failure)
+
+      assert_same failure, call_counting('hi')
+      assert_same reply, call_counting('hi')
+      assert_same reply, call_counting('hi')
+    end
+
     def test_null_client_is_never_cached
       ENV['SKILL_BENCH_CACHE'] = '1'
 

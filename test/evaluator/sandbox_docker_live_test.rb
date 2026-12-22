@@ -43,12 +43,20 @@ class SandboxDockerLiveTest < Minitest::Test
       refute_nil container_id
     end
 
-    _out, _err, status = Open3.capture3('docker', 'inspect', container_id)
+    refute_equal 'true', container_running(container_id), 'container should be stopped when the sandbox exits'
+    # Docker removes a stopped --rm container in the background, after `docker stop` returns.
+    100.times { container_running(container_id) ? sleep(0.1) : break }
 
-    refute_predicate status, :success?, 'container should be removed/stopped after sandbox exits'
+    assert_nil container_running(container_id), 'container should be removed after the sandbox exits'
   end
 
   private
+
+  # Returns 'true' or 'false', or nil when the container does not exist.
+  def container_running(container_id)
+    out, _err, status = Open3.capture3('docker', 'inspect', '--format', '{{.State.Running}}', container_id)
+    out.strip if status.success?
+  end
 
   def docker_daemon_available?
     _out, _err, status = Open3.capture3('docker', 'info')

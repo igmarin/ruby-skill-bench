@@ -9,6 +9,7 @@ module SkillBench
       ENV_KEYS = %w[
         SKILL_BENCH_OPENAI_API_KEY OPENAI_API_KEY
         SKILL_BENCH_OPENAI_MODEL OPENAI_MODEL
+        AWS_BEARER_TOKEN_BEDROCK
       ].freeze
 
       def setup
@@ -176,6 +177,15 @@ module SkillBench
         assert_equal 0, exit_code
         assert_includes output, '[PASS] provider key'
         assert_includes output, 'openai credentials present'
+      end
+
+      def test_provider_key_in_the_vendor_variable_passes
+        write_config(provider: 'bedrock', max_execution_time: 30, config: { api_key: nil, location: 'us-east-1' })
+        ENV['AWS_BEARER_TOKEN_BEDROCK'] = 'aws-key'
+
+        output = capture_stdout { ValidateCommand.call([]) }
+
+        assert_includes output, 'bedrock credentials present'
       end
 
       def test_mock_provider_passes_key_check

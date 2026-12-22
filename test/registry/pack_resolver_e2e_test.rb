@@ -6,7 +6,7 @@ require 'json'
 module SkillBench
   class PackResolverE2ETest < Minitest::Test
     def setup
-      @registry_path = File.expand_path('../../agent-mcp-runtime/registry.json', __dir__)
+      @registry_path = File.expand_path('../../../agent-mcp-runtime/registry.json', __dir__)
       skip 'E2E sibling repositories not present' unless File.exist?(@registry_path)
 
       @resolver = Registry::PackResolver.new(@registry_path)
@@ -19,43 +19,41 @@ module SkillBench
       assert_includes @resolver.pack_names, 'planning'
     end
 
-    def test_e2e_resolves_skills_across_packs
-      %w[core rails hanami planning].each do |pack|
-        pack_config = @resolver.instance_variable_get(:@manifest)['packs'][pack]
-        source_path = @resolver.send(:resolve_source, pack_config['source'])
-        tile_path = File.join(source_path, pack_config['tile'] || 'tile.json')
-        next unless File.exist?(tile_path)
+    def test_e2e_resolves_every_skill_of_every_pack
+      @resolver.pack_names.each do |pack|
+        skills = listed_skills(pack)
 
-        tile = JSON.parse(File.read(tile_path))
-        skills = tile['skills'] || {}
-        next if skills.empty?
+        refute_empty skills, "No skills listed for pack #{pack}"
+        skills.each do |name, entry|
+          resolved = @resolver.resolve_skill(pack, name)
 
-        first_skill = skills.keys.first
-        resolved = @resolver.resolve_skill(pack, first_skill)
-
-        refute_nil resolved, "Could not resolve skill #{first_skill} in pack #{pack}"
-
-        expected_suffix = skills[first_skill]['path'].sub(%r{/SKILL\.md$}, '')
-
-        assert resolved.end_with?(expected_suffix), "Expected #{resolved} to end with #{expected_suffix}"
-        assert Dir.exist?(resolved), "Resolved path #{resolved} for skill #{first_skill} does not exist"
+          refute_nil resolved, "Could not resolve skill #{name} in pack #{pack}"
+          assert resolved.end_with?(entry['path'].delete_suffix('/SKILL.md')), "#{resolved} is not #{entry['path']}"
+          assert_path_exists File.join(resolved, 'SKILL.md')
+        end
       end
     end
 
     def test_e2e_deprecated_skill_resolution
-      deprecated = @resolver.resolve_skill('rails', 'write-yard-docs')
-
-      refute_nil deprecated, 'Deprecated write-yard-docs should resolve'
-      assert Dir.exist?(deprecated), "Resolved path #{deprecated} should exist"
-      assert_match(/ruby-core-skills/, deprecated)
+      assert_match(%r{agnostic-planning-skills/.*heads-down\z}, @resolver.resolve_skill('rails', 'rails-feature').to_s)
     end
 
     def test_e2e_depends_on_chain
-      resolved = @resolver.resolve_skill('rails', 'tdd-process')
+      assert_match(%r{ruby-core-skills/.*model-domain\z}, @resolver.resolve_skill('rails', 'model-domain').to_s)
+    end
 
-      refute_nil resolved, 'tdd-process should resolve via depends_on'
-      assert Dir.exist?(resolved), "Resolved path #{resolved} should exist"
-      assert_match(/ruby-core-skills/, resolved)
+    private
+
+    # Reads the skills a pack repository lists, without going through the resolver's file lookup.
+    def listed_skills(pack)
+      config = JSON.parse(File.read(@registry_path)).dig('packs', pack)
+      repo = @resolver.send(:resolve_source, config['source'])
+
+      refute_nil repo, "Repository of pack #{pack} not found"
+      file = [config['tile'] || 'tile.json', 'directory.json'].map { |name| File.join(repo, name) }.find { |path| File.exist?(path) }
+
+      refute_nil file, "No skill list in #{repo}"
+      JSON.parse(File.read(file)).fetch('skills')
     end
   end
 end

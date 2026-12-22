@@ -105,8 +105,33 @@ module SkillBench
         end
       end
 
-      # Azure's env names carry an OPENAI segment that only EnvOverrides maps,
-      # so they reach the provider through the Config store.
+      def test_merged_config_and_judge_use_the_vendor_names_of_azure
+        ENV.update('AZURE_OPENAI_API_KEY' => 'azure-key', 'AZURE_OPENAI_ENDPOINT' => 'https://az.example.com',
+                   'AZURE_OPENAI_API_VERSION' => '2024-10-21')
+        provider = Models::Config.new({ provider: 'azure', config: { api_key: nil, endpoint: nil } }).to_provider
+
+        [provider.merged_config, Services::JudgeParamsBuilder.call(provider, nil)].each do |params|
+          assert_equal ['azure-key', 'https://az.example.com', '2024-10-21'],
+                       params.values_at(:api_key, :endpoint, :api_version)
+        end
+      end
+
+      def test_merged_config_uses_the_aws_names_for_bedrock
+        ENV.update('AWS_BEARER_TOKEN_BEDROCK' => 'aws-key', 'AWS_REGION' => 'eu-west-1')
+        merged = Provider.new(name: 'bedrock', runtime: 'bedrock', llm: 'bedrock', config: {}).merged_config
+
+        assert_equal %w[aws-key eu-west-1], merged.values_at(:api_key, :location)
+      end
+
+      # AWS_REGION is often exported for other tools; it must not move a configured run.
+      def test_merged_config_keeps_configured_values_over_vendor_names
+        ENV.update('AWS_BEARER_TOKEN_BEDROCK' => 'aws-key', 'AWS_REGION' => 'eu-west-1')
+        merged = Provider.new(name: 'bedrock', runtime: 'bedrock', llm: 'bedrock',
+                              config: { api_key: 'file-key', location: 'us-east-1' }).merged_config
+
+        assert_equal %w[file-key us-east-1], merged.values_at(:api_key, :location)
+      end
+
       def test_merged_config_prefers_azure_openai_env_model_over_default
         SkillBench::Config.unstub(:for_provider)
         original_store = SkillBench::Config.instance_variable_get(:@store)

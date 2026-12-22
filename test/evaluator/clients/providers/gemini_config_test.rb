@@ -10,6 +10,12 @@ module SkillBench
         Config.current_llm_provider = :gemini
       end
 
+      def test_global_location_uses_the_host_without_a_region
+        hosts = %w[global us-central1].map { |location| Providers::Gemini.new(location: location).send(:base_url) }
+
+        assert_equal %w[https://aiplatform.googleapis.com https://us-central1-aiplatform.googleapis.com], hosts
+      end
+
       def test_call_returns_error_on_missing_api_key
         Config.setup do |config|
           config.set_provider_api_key(:gemini, nil)

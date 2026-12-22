@@ -8,7 +8,7 @@ module SkillBench
       PROVIDER_SCHEMAS = {
         openai: {
           api_key: nil,
-          model: 'gpt-4o'
+          model: 'gpt-6-luna'
         }.freeze,
         anthropic: {
           api_key: nil,
@@ -16,8 +16,8 @@ module SkillBench
         }.freeze,
         gemini: {
           api_key: nil,
-          model: 'gemini-1.5-flash-latest',
-          location: 'us-central1',
+          model: 'gemini-3.8-flash',
+          location: 'global',
           project_id: nil
         }.freeze,
         ollama: {
@@ -33,11 +33,11 @@ module SkillBench
         }.freeze,
         groq: {
           api_key: nil,
-          model: 'llama-3.3-70b-versatile'
+          model: 'openai/gpt-oss-120b'
         }.freeze,
         deepseek: {
           api_key: nil,
-          model: 'deepseek-chat'
+          model: 'deepseek-flash'
         }.freeze,
         mistral: {
           api_key: nil,
@@ -50,7 +50,7 @@ module SkillBench
         }.freeze,
         openrouter: {
           api_key: nil,
-          model: 'anthropic/claude-3.5-sonnet'
+          model: 'anthropic/claude-sonnet-5.6'
         }.freeze,
         xai: {
           api_key: nil,

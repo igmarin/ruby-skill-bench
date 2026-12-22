@@ -55,6 +55,20 @@ module SkillBench
         end
       end
 
+      def test_call_passes_the_configured_step_limit_to_the_agent
+        Dir.mktmpdir do |dir|
+          File.write(File.join(dir, 'task.md'), 'Task')
+          Execution::Sandbox.any_instance.stubs(:docker_available?).returns(false)
+          evaluation = Models::Eval.new(name: 'test-eval', path: dir)
+          provider = Struct.new(:name, :runtime, :llm, :merged_config).new('openai', 'openai', 'gpt-4o', {})
+          Agent::ReactAgent.expects(:call).with { |params| params[:max_iterations] == 7 }.returns(success: true, response: {})
+
+          result = AgentSpawnerService.call(evaluation, @system_prompt, provider, { max_iterations: 7 })
+
+          assert_equal :success, result[:status]
+        end
+      end
+
       def test_call_returns_zero_usage_on_rescue
         evaluation = Struct.new(:task, :path).new('Test task', '/nonexistent/path/for/spawn')
         provider = Struct.new(:name, :runtime, :llm, :merged_config).new('openai', 'openai', 'gpt-4o', {})

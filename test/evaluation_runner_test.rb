@@ -55,7 +55,7 @@ module SkillBench
 
     def test_passes_judge_params_to_judge
       criteria = build_criteria
-      judge_params = { api_key: 'test-key', model: 'deepseek-chat', provider: :deepseek }
+      judge_params = { api_key: 'test-key', model: 'deepseek-flash', provider: :deepseek }
 
       Judge::Prompt.expects(:call).twice.returns({ success: true, response: { prompt: 'Prompt' } })
       Judge::Judge.expects(:call).with(prompt: 'Prompt', client_params: judge_params).twice.returns({

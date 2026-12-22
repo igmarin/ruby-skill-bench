@@ -27,8 +27,8 @@ module SkillBench
         assert config.key?(:max_execution_time)
         assert config.key?(:config)
         assert_nil config[:config][:api_key]
-        assert_equal 'gemini-1.5-flash-latest', config[:config][:model]
-        assert_equal 'us-central1', config[:config][:location]
+        assert_equal 'gemini-3.8-flash', config[:config][:model]
+        assert_equal 'global', config[:config][:location]
         assert_nil config[:config][:project_id]
       end
 
@@ -40,7 +40,7 @@ module SkillBench
 
         assert_equal 'openai', config[:provider]
         assert_nil config[:config][:api_key]
-        assert_equal 'gpt-4o', config[:config][:model]
+        assert_equal 'gpt-6-luna', config[:config][:model]
         refute config[:config].key?(:location)
         refute config[:config].key?(:project_id)
       end
@@ -89,7 +89,7 @@ module SkillBench
 
         assert_equal 'groq', config[:provider]
         assert_nil config[:config][:api_key]
-        assert_equal 'llama-3.3-70b-versatile', config[:config][:model]
+        assert_equal 'openai/gpt-oss-120b', config[:config][:model]
       end
 
       def test_run_with_deepseek_provider_generates_single_provider_config
@@ -100,7 +100,7 @@ module SkillBench
 
         assert_equal 'deepseek', config[:provider]
         assert_nil config[:config][:api_key]
-        assert_equal 'deepseek-chat', config[:config][:model]
+        assert_equal 'deepseek-flash', config[:config][:model]
       end
 
       def test_run_raises_on_unknown_provider

@@ -95,6 +95,9 @@ module SkillBench
 
         # Returns the cached value for a key, computing and storing it on a miss.
         #
+        # A failed response (`success: false`) is returned but not stored, so the
+        # next identical request is a new attempt.
+        #
         # The value is computed outside the lock so requests for distinct keys run
         # concurrently; the store read and the store write are each serialized by
         # {MUTEX}, and a missing key is written exactly once (first writer wins).
@@ -102,12 +105,14 @@ module SkillBench
         # @param key [String] Cache key from {key}
         # @yield Computes the value to cache when the key is absent
         # @yieldreturn [Object] The value to cache
-        # @return [Object] The cached value (existing on a hit, freshly stored on a miss)
+        # @return [Object] The cached value on a hit, the computed one on a miss
         def fetch(key)
           hit = MUTEX.synchronize { store[key] }
           return hit unless hit.nil?
 
           value = yield
+          return value if value.is_a?(Hash) && value[:success] == false
+
           MUTEX.synchronize { store[key] ||= value }
         end
 

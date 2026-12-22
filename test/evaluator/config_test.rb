@@ -19,7 +19,7 @@ module SkillBench
     end
 
     def test_default_model_is_gpt4o
-      assert_equal 'gpt-4o', Config.model
+      assert_equal 'gpt-6-luna', Config.model
     end
 
     def test_default_max_execution_time
@@ -90,7 +90,7 @@ module SkillBench
           end
 
           assert_match(/Warning: Failed to parse config file/, stderr)
-          assert_equal 'gpt-4o', Config.model # Falls back to code defaults
+          assert_equal 'gpt-6-luna', Config.model # Falls back to code defaults
         end
       end
     end

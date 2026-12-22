@@ -186,20 +186,10 @@ module SkillBench
       def provider_client_options(provider_sym, provider_config)
         options = provider_config.is_a?(Hash) ? provider_config.dup : {}
         Models::Provider::ENV_OVERRIDABLE_SETTINGS.each do |setting|
-          value = env_setting(provider_sym, setting)
+          value = SkillBench::Config::EnvOverrides.resolve(provider: provider_sym, setting:, configured: options[setting])
           options[setting] = value unless value.nil?
         end
         options
-      end
-
-      def env_setting(provider_sym, setting)
-        provider = provider_sym.to_s.upcase
-        name = setting.to_s.upcase
-        ["SKILL_BENCH_#{provider}_#{name}", "#{provider}_#{name}"].each do |var|
-          value = ENV.fetch(var, nil)
-          return value if value && !value.empty?
-        end
-        nil
       end
 
       # --- Config loading ----------------------------------------------------
