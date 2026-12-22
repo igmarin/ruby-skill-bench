@@ -35,7 +35,7 @@ module SkillBench
         source_path = resolve_source(pack['source'])
         return nil unless source_path
 
-        tile_path = skill_list_path(source_path, pack.fetch('tile', 'tile.json'))
+        tile_path = skill_list_path(source_path, pack['tile'] || 'tile.json')
         return nil unless tile_path
 
         tile = JSON.parse(File.read(tile_path))

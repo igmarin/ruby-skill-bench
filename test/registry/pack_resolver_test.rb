@@ -110,12 +110,14 @@ module SkillBench
     end
 
     def test_reads_tile_json_when_the_registry_names_no_file
-      manifest = { 'packs' => { 'rails' => { 'source' => 'igmarin/rails-agent-skills' } } }
-      File.write(@registry_path, JSON.generate(manifest))
-      resolver = Registry::PackResolver.new(@registry_path)
-      stub_resolve_source(resolver, @rails_repo)
+      [{}, { 'tile' => nil }].each do |tile|
+        manifest = { 'packs' => { 'rails' => { 'source' => 'igmarin/rails-agent-skills', **tile } } }
+        File.write(@registry_path, JSON.generate(manifest))
+        resolver = Registry::PackResolver.new(@registry_path)
+        stub_resolve_source(resolver, @rails_repo)
 
-      assert_equal @code_review_dir, resolver.resolve_skill('rails', 'code-review')
+        assert_equal @code_review_dir, resolver.resolve_skill('rails', 'code-review')
+      end
     end
 
     def test_resolves_deprecated_skill_via_redirect
