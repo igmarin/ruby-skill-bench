@@ -87,6 +87,39 @@ module SkillBench
       assert_nil result
     end
 
+    def test_reads_directory_json_when_the_registered_file_is_missing
+      File.rename(File.join(@rails_repo, 'tile.json'), File.join(@rails_repo, 'directory.json'))
+
+      assert_equal @code_review_dir, two_pack_resolver(nil).resolve_skill('rails', 'code-review')
+    end
+
+    def test_prefers_the_registered_file
+      File.write(File.join(@rails_repo, 'directory.json'), JSON.generate('skills' => {}))
+
+      assert_equal @code_review_dir, two_pack_resolver(nil).resolve_skill('rails', 'code-review')
+    end
+
+    def test_reads_directory_json_when_the_registry_names_no_file
+      File.rename(File.join(@rails_repo, 'tile.json'), File.join(@rails_repo, 'directory.json'))
+      manifest = { 'packs' => { 'rails' => { 'source' => 'igmarin/rails-agent-skills' } } }
+      File.write(@registry_path, JSON.generate(manifest))
+      resolver = Registry::PackResolver.new(@registry_path)
+      stub_resolve_source(resolver, @rails_repo)
+
+      assert_equal @code_review_dir, resolver.resolve_skill('rails', 'code-review')
+    end
+
+    def test_reads_tile_json_when_the_registry_names_no_file
+      [{}, { 'tile' => nil }].each do |tile|
+        manifest = { 'packs' => { 'rails' => { 'source' => 'igmarin/rails-agent-skills', **tile } } }
+        File.write(@registry_path, JSON.generate(manifest))
+        resolver = Registry::PackResolver.new(@registry_path)
+        stub_resolve_source(resolver, @rails_repo)
+
+        assert_equal @code_review_dir, resolver.resolve_skill('rails', 'code-review')
+      end
+    end
+
     def test_resolves_deprecated_skill_via_redirect
       core_repo = File.join(@tmpdir, 'ruby-core-skills')
       core_skills_dir = File.join(core_repo, 'skills')
