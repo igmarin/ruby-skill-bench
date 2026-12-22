@@ -56,7 +56,7 @@ module SkillBench
       def parse_json
         { success: true, response: { data: Clients::ResponseParser.parse_final_json(json) } }
       rescue JSON::ParserError => e
-        { success: false, response: { error: { message: "Invalid JSON: #{e.message}" } } }
+        { success: false, response: { error: { message: "Invalid JSON: #{e.message} (reply ends with #{json.to_s.chars.last(80).join.inspect})" } } }
       end
 
       def validate_structure(payload)

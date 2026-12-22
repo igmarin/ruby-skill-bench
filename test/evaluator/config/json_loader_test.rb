@@ -52,6 +52,23 @@ module SkillBench
         end
       end
 
+      def test_config_model_goes_to_the_named_provider
+        {
+          { provider: ' anthropic ', config: { model: 'm' } } => { anthropic: { model: 'm' } },
+          { provider: 'anthropic', config: { model: 'm' }, providers: { anthropic: { model: 'wins' } } } => { anthropic: { model: 'wins' } },
+          { provider: 5, config: { model: 'm' } } => { '5': { model: 'm' } },
+          { provider: ' ', config: { model: 'm' } } => {},
+          { provider: 'anthropic', config: 'not-a-hash' } => {}
+        }.each do |payload, providers|
+          with_config_file(payload) do |path|
+            result = JsonLoader.call(path)
+
+            assert result[:success]
+            assert_equal providers, result[:response][:config][:providers]
+          end
+        end
+      end
+
       def test_nil_scalar_values_are_compacted
         with_config_file(current_llm_provider: nil, max_execution_time: 45) do |path|
           result = JsonLoader.call(path)

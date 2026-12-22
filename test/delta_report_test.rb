@@ -49,6 +49,23 @@ module SkillBench
       refute report.verdict
     end
 
+    def test_negative_minimum_delta_tolerates_a_bounded_drop
+      baseline = build_response(27, 22, 17, 13, 8) # 87
+
+      { 82 => true, 77 => true, 76 => false }.each do |context_total, verdict|
+        context = build_response(context_total - 60, 22, 17, 13, 8)
+
+        assert_equal verdict, verdict_for(baseline, context, build_criteria(70, -10)), "context total #{context_total}"
+      end
+    end
+
+    def test_negative_minimum_delta_still_requires_pass_threshold
+      baseline = build_response(20, 18, 14, 11, 8) # 71
+      context = build_response(18, 18, 14, 11, 8) # 69
+
+      refute verdict_for(baseline, context, build_criteria(70, -10))
+    end
+
     def test_returns_error_when_dimensions_mismatch
       baseline = build_response(20, 15, 10, 8, 5)
       context = { 'correctness' => { score: 28, max_score: 30, reasoning: '' } }
@@ -128,6 +145,10 @@ module SkillBench
     end
 
     private
+
+    def verdict_for(baseline, context, criteria)
+      DeltaReport.call(baseline: baseline, context: context, criteria: criteria).dig(:response, :delta_report).verdict
+    end
 
     def build_response_with_reasoning(score, reasoning)
       {
