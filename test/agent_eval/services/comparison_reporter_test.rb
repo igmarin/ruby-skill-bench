@@ -54,6 +54,15 @@ module SkillBench
         refute_includes $stdout.string, 'pack:rails: Cut off'
       end
 
+      def test_call_prints_why_a_variant_failed
+        failed = { success: false, response: { error: { message: 'no config' } } }
+
+        ComparisonReporter.call(@result_a, failed, 'pack:rails', 'pack:hanami')
+
+        assert_includes $stdout.string, 'pack:hanami: Error: no config'
+        refute_includes $stdout.string, 'pack:rails: Error'
+      end
+
       def test_call_returns_early_when_reports_missing
         result_a = { response: {} }
         result_b = { response: {} }

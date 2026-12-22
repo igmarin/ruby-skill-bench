@@ -50,32 +50,30 @@ module SkillBench
         refute_includes stderr, 'Config load failed'
       end
 
-      def test_missing_config_still_warns
-        Models::Config.instance_variable_set(:@loaded, nil)
+      def test_an_unusable_config_is_an_error_and_never_the_mock_provider
+        {
+          nil => 'not found',
+          '{ "api_key": "sk_secret" oops' => 'not valid JSON',
+          '[]' => 'must be a Hash',
+          '{"max_execution_time": 30}' => 'no "provider"'
+        }.each do |content, message|
+          Models::Config.instance_variable_set(:@loaded, nil)
+          content ? File.write(SkillBench::Config::CONFIG_FILENAME, content) : FileUtils.rm_f(SkillBench::Config::CONFIG_FILENAME)
 
-        result = nil
-        stderr = capture_stderr { result = ProviderResolver.call }
+          result = ProviderResolver.call
 
-        assert_includes stderr, 'Config load failed'
-        assert_equal 'mock', result[:provider].name
+          refute result[:success]
+          assert_equal 'none', result[:provider].name
+          assert_includes result[:error].message, message
+          refute_includes result[:error].message, 'sk_secret'
+        end
       end
 
-      def test_broken_config_still_warns
+      def test_an_unreadable_config_is_an_error
         Models::Config.instance_variable_set(:@loaded, nil)
-        File.write(SkillBench::Config::CONFIG_FILENAME, '{ not valid json')
+        FileUtils.mkdir_p(SkillBench::Config::CONFIG_FILENAME)
 
-        stderr = capture_stderr { ProviderResolver.call }
-
-        assert_includes stderr, 'Config load failed'
-      end
-
-      def test_missing_provider_key_still_warns
-        Models::Config.instance_variable_set(:@loaded, nil)
-        File.write(SkillBench::Config::CONFIG_FILENAME, JSON.generate({ max_execution_time: 30 }))
-
-        stderr = capture_stderr { ProviderResolver.call }
-
-        assert_includes stderr, 'Config load failed, using mock provider'
+        refute ProviderResolver.call[:success]
       end
 
       def test_resolve_reads_config_file_once_across_calls

@@ -391,11 +391,14 @@ It can also report a missing model for `azure`, `gemini` or `ollama` when the fi
 
 ## Troubleshooting
 
-**`Config load failed with error: ..., using mock provider`**
-`skill-bench.json` is missing or is not valid JSON. The run continues with made-up mock scores, so check the `Provider:` line in the report. In CI, run `skill-bench validate` first; it fails in this case.
+**`Configuration error: skill-bench.json not found in the current directory`**
+SkillBench reads the file from the directory you run in. Change to that directory, or create the file with `skill-bench init`.
 
-**`Config load failed, using mock provider`**
-The file has no `provider` key.
+**`Configuration error: skill-bench.json is not valid JSON`**
+Often a missing or extra comma. The warning before the report names the line.
+
+**`Configuration error: skill-bench.json has no "provider"`**
+Add one of the names in [Providers](#providers).
 
 **`Configuration error: API key not found for provider '...'`**
 Set the variable named in the message, or `config.api_key`. A key under `providers` or in the home file is not used. Ollama needs a [placeholder key](#ollama).

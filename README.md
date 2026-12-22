@@ -127,7 +127,7 @@ This report was printed by the real formatter from example scores:
 - **PASS** needs both: context at or above the threshold, and delta at or above the minimum delta.
 - A **high score with a small delta** means the model did not need the skill for this task.
 - A **negative delta** means the run with the skill scored lower.
-- Check the **Provider** line first. If `skill-bench.json` is missing or broken, the tool warns and runs the mock provider instead.
+- Check the **Provider** line first. `mock` means the scores are fixed and measure nothing.
 
 ## Getting useful results
 

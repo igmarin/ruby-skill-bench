@@ -280,7 +280,7 @@ The skill name, both variants and `--eval` are required. A variant is a skill na
 - `Delta` is A minus B, so put the new version in A.
 - Read the last line for the verdicts. The exit code is 1 even when both variants pass.
 - The output is always this table, including with `--format json`.
-- An empty table means one variant failed to run. Run it alone with `run` to see the error.
+- If a variant fails to run, its error is printed above an empty table.
 - There is no `--runs`. For a decision you can rely on, see [comparing two versions](recommended-usage.md#compare-two-versions-of-a-skill).
 
 ## Verdict and exit codes

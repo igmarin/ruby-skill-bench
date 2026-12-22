@@ -35,6 +35,8 @@ module SkillBench
         puts "\n=== Comparison Report ==="
         print_cut_off_note(@label_a, @result_a)
         print_cut_off_note(@label_b, @result_b)
+        print_error(@label_a, @result_a)
+        print_error(@label_b, @result_b)
         puts "| Dimension | #{@label_a} | #{@label_b} | Delta |"
         puts '|-----------|----------|----------|-------|'
 
@@ -56,6 +58,15 @@ module SkillBench
       def print_cut_off_note(label, result)
         note = FormattingHelpers.cut_off_note(result)
         puts "#{label}: #{note}" if note
+      end
+
+      # Prints why a variant has no scores, if it failed.
+      #
+      # @param label [String] Variant label
+      # @param result [Hash] Evaluation result
+      def print_error(label, result)
+        message = result.dig(:response, :error, :message)
+        puts "#{label}: Error: #{message}" if message
       end
 
       # Prints dimension score comparison.
