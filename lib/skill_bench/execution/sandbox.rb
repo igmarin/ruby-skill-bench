@@ -130,8 +130,11 @@ module SkillBench
       # file for a symlink to a host file.
       #
       # @return [Hash] See {GitDirFiles#call}.
+      # @raise [RuntimeError] when the container cannot be stopped.
       def agent_git_files
         stop_container
+        raise "Failed to stop Docker container #{@container_id}" if @container_id
+
         @git_dir_files.call
       end
 
@@ -284,9 +287,12 @@ module SkillBench
         return unless @container_id
 
         # Stop and remove the container (it's --rm so stopping also removes it)
-        # We don't fail-fast on stop to avoid swallowing the original error if this is in an ensure block
-        system('docker', 'stop', @container_id, out: File::NULL, err: File::NULL)
-        @container_id = nil
+        # We don't fail-fast on stop to avoid swallowing the original error if this is in an ensure block.
+        # The id is kept when both commands fail, so callers can tell the container may still run.
+        stopped = [%w[stop], %w[rm --force]].any? do |command|
+          system('docker', *command, @container_id, out: File::NULL, err: File::NULL)
+        end
+        @container_id = nil if stopped
       end
     end
   end
