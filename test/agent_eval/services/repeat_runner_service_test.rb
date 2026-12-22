@@ -24,7 +24,7 @@ module SkillBench
           def call(system_prompt:, messages:, tools: nil, **_options)
             return judge(messages.first[:content]) unless tools
 
-            agent(system_prompt.include?('Your job is to read the task') ? :baseline : :context, messages)
+            agent(system_prompt.include?('Test skill') ? :context : :baseline, messages)
           end
 
           private
