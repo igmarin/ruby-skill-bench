@@ -140,7 +140,7 @@ module SkillBench
       def test_merged_config_ignores_blank_model_from_config_store
         SkillBench::Config.stubs(:for_provider).returns({ model: '' })
 
-        assert_equal 'claude-sonnet-5-5', merged_model('anthropic', {})
+        assert_equal 'claude-sonnet-5-6', merged_model('anthropic', {})
       end
 
       def test_agent_and_judge_both_get_the_default_model
@@ -148,13 +148,13 @@ module SkillBench
         merged = provider.merged_config
         sandbox = stub(path: Dir.tmpdir, container_id: nil, capture_diff: '', agent_git_files: { files: [], omitted: 0 })
         Execution::Sandbox.stubs(:run).yields(sandbox)
-        Agent::ReactAgent.expects(:call).with { |params| params[:client_params][:model] == 'claude-sonnet-5-5' }
+        Agent::ReactAgent.expects(:call).with { |params| params[:client_params][:model] == 'claude-sonnet-5-6' }
                          .returns({ success: true, response: { content: 'done' } })
 
         evaluation = Eval.new(name: 'test-eval', path: Dir.tmpdir, task: 'Task')
         Services::AgentSpawnerService.call(evaluation, 'System', provider, merged)
 
-        assert_equal 'claude-sonnet-5-5', Services::JudgeParamsBuilder.call(provider, merged)[:model]
+        assert_equal 'claude-sonnet-5-6', Services::JudgeParamsBuilder.call(provider, merged)[:model]
       end
 
       private

@@ -133,32 +133,15 @@ module SkillBench
         end
       end
 
-      def test_call_raises_when_config_not_found
+      def test_call_returns_config_error_without_scoring_when_config_not_found
         Models::Config.instance_variable_set(:@loaded, nil)
+        SkillBench::Evaluation::Runner.expects(:call).never
 
-        # Mock the evaluation runner to avoid real HTTP calls
-        SkillBench::Evaluation::Runner.expects(:call).returns({
-                                                                success: true,
-                                                                response: {
-                                                                  report: Struct.new(:verdict, :baseline_total, :context_total, :deltas,
-                                                                                     keyword_init: true).new(
-                                                                                       verdict: true,
-                                                                                       baseline_total: 30,
-                                                                                       context_total: 80,
-                                                                                       deltas: { 'correctness' => 16 }
-                                                                                     )
-                                                                }
-                                                              })
+        result = RunnerService.call(eval_name: 'test-eval', skill_names: ['test-skill'])
 
-        # With the new error handling in ProviderResolver, missing config falls back to mock
-        result = RunnerService.call(
-          eval_name: 'test-eval',
-          skill_names: ['test-skill']
-        )
-
-        # Should use mock provider
-        assert_equal 'mock', result[:provider_name]
-        assert result[:success]
+        refute result[:success]
+        assert_equal 'none', result[:provider_name]
+        assert_includes result[:response][:error][:message], 'skill-bench.json not found'
       end
 
       def test_call_returns_config_error_when_api_key_missing

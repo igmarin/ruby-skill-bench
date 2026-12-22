@@ -36,8 +36,7 @@ jobs:
       - name: Install ruby-skill-bench
         run: gem install ruby-skill-bench
 
-      # Without a valid skill-bench.json, `run` falls back to the mock provider.
-      # This step stops the job in that case.
+      # Stops the job early when the config, the key or the criteria have a problem.
       # Only the two steps that need the key can read it.
       - name: Check the config, key and criteria
         env:

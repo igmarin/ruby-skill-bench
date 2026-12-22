@@ -7,9 +7,9 @@ module SkillBench
   module Services
     # Resolves the provider and its configuration.
     class ProviderResolver
-      # Stand-in provider when no LLM config is available.
-      MOCK_PROVIDER = Struct.new(:name, :runtime, :llm, :merged_config)
-      private_constant :MOCK_PROVIDER
+      # Stand-in for a provider model: the offline mock, or none when the config is unusable.
+      STAND_IN = Struct.new(:name, :runtime, :llm, :merged_config)
+      private_constant :STAND_IN
 
       # Resolves the provider and its configuration.
       #
@@ -40,30 +40,30 @@ module SkillBench
             config: config_result[:config]
           }
         else
-          {
-            success: false,
-            provider: provider,
-            error: config_result[:error]
-          }
+          failure(provider, config_result[:error])
         end
+      rescue ArgumentError, SystemCallError => e
+        failure(STAND_IN.new('none', 'none', 'none', {}), e)
       end
 
       private
 
+      def failure(provider, error)
+        { success: false, provider: provider, error: error }
+      end
+
+      # A config that cannot be used is an error: mock scores in its place would look like a real result.
       def resolve_provider
         config = SkillBench::Models::Config.loaded
-        provider = config.to_provider
-        return provider if provider
+        return STAND_IN.new('mock', 'mock', 'mock', {}) if config.mock?
 
-        # Explicit `{"provider":"mock"}` is a valid choice, not a load failure,
-        # so it falls through to the mock provider without a warning. A missing
-        # provider key (genuine misconfiguration) still warns below.
-        warn 'Config load failed, using mock provider' unless config.mock?
-        MOCK_PROVIDER.new('mock', 'mock', 'mock', {})
-      rescue JSON::ParserError, ArgumentError, Errno::ENOENT => e
-        # Config parsing/validation errors or missing config file - fall back to mock
-        warn "Config load failed with error: #{e.message}, using mock provider"
-        MOCK_PROVIDER.new('mock', 'mock', 'mock', {})
+        config.to_provider || raise(ArgumentError, 'skill-bench.json has no "provider".')
+      rescue Errno::ENOENT
+        raise ArgumentError, 'skill-bench.json not found in the current directory. Create it with `skill-bench init --openai` ' \
+                             '(or another provider), or with `skill-bench init --mock` to work offline.'
+      rescue JSON::ParserError
+        # The parser's message can quote the file, which may hold an API key.
+        raise ArgumentError, 'skill-bench.json is not valid JSON.'
       end
 
       def resolve_provider_config(provider)

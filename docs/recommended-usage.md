@@ -155,7 +155,7 @@ Split it in two.
 
 **On every pull request:** check that the files load, with `validate` and the mock provider. No key, no cost. The [CI example](https://github.com/igmarin/ruby-skill-bench/blob/main/examples/ci/README.md) has a workflow to copy. Do not use the mock verdict as a gate: with a positive `minimum_delta` it is always FAIL.
 
-**On demand:** real runs, started by hand, before a release, or when a skill changes. Use the [GitHub Action](testing-guide.md#ci-and-the-github-action), or your own workflow if you want to save the report as a file. With a missing or broken `skill-bench.json`, `run` falls back to the mock provider. In your own workflow, call `skill-bench validate` first to stop the job in that case. Do not block every merge on a live score. It costs money and can change between runs with no change in the skill.
+**On demand:** real runs, started by hand, before a release, or when a skill changes. Use the [GitHub Action](testing-guide.md#ci-and-the-github-action), or your own workflow if you want to save the report as a file. With a missing or invalid `skill-bench.json`, `run` stops with a configuration error. In your own workflow, call `skill-bench validate` first to catch that and other setup problems early. Do not block every merge on a live score. It costs money and can change between runs with no change in the skill.
 
 Do not expose the API key to pull requests from forks.
 
