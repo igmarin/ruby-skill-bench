@@ -56,4 +56,4 @@ The template was not tested on GitHub with a real key. Its comments explain why 
 
 This repository also has a reusable action that runs a whole directory of evals. The [testing guide](../../docs/testing-guide.md#ci-and-the-github-action) describes it.
 
-Both the template and the action install the newest published gem. To stay on one version, use `gem install ruby-skill-bench -v <version>` in your own workflow.
+Both the template and the action install the newest published gem. To stay on one version, use `gem install ruby-skill-bench -v <version>` in the template, or the `version` input of the action (v2.2.1 or newer).

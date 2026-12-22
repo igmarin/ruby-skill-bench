@@ -23,6 +23,10 @@ module SkillBench
         assert_equal '-3', FormattingHelpers.delta_str(-3)
       end
 
+      def test_delta_str_shows_a_drop_rounded_to_zero_as_plus_zero
+        assert_equal '+0.0', FormattingHelpers.delta_str(-0.0)
+      end
+
       def test_truncate_leaves_short_text_untouched
         assert_equal 'hello', FormattingHelpers.truncate('hello', 10)
       end

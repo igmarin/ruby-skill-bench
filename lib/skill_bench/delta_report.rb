@@ -7,6 +7,10 @@ module SkillBench
   # the total delta meets minimum_delta. A negative minimum_delta tolerates a
   # context score up to that many points below the baseline.
   class DeltaReport
+    # Decimal places kept in totals and deltas. Drops binary float noise from
+    # fractional scores, so a gain of exactly minimum_delta passes.
+    PRECISION = 6
+
     attr_reader :deltas, :baseline_total, :context_total, :verdict, :baseline_scores, :context_scores, :criteria,
                 :baseline_dimensions, :context_dimensions
 
@@ -74,7 +78,7 @@ module SkillBench
     #
     # @return [Numeric]
     def total_delta
-      context_total - baseline_total
+      (context_total - baseline_total).round(PRECISION)
     end
 
     # Returns the scores, verdict, thresholds and judge reasoning as plain data.
@@ -115,15 +119,15 @@ module SkillBench
     end
 
     def compute_totals
-      @baseline_total = baseline.values.sum { |v| extract_score(v) }
-      @context_total = context.values.sum { |v| extract_score(v) }
+      @baseline_total = baseline.values.sum { |v| extract_score(v) }.round(PRECISION)
+      @context_total = context.values.sum { |v| extract_score(v) }.round(PRECISION)
     end
 
     def compute_deltas
       baseline.each do |name, base|
         base_score = extract_score(base)
         context_score = extract_score(context[name])
-        @deltas[name] = context_score - base_score
+        @deltas[name] = (context_score - base_score).round(PRECISION)
       end
     end
 

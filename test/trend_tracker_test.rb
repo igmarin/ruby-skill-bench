@@ -45,6 +45,17 @@ module SkillBench
       assert_equal 5, trend[:baseline_delta]
     end
 
+    def test_trend_has_no_float_noise
+      tracker = TrendTracker.new(history_file: @history_file)
+      # Entries written before 2.2.1 hold unrounded totals.
+      tracker.record(build_result(baseline_total: 32.800000000000004, context_total: 80.1))
+
+      trend = tracker.trend_for(build_result(baseline_total: 32.8, context_total: 74.55))
+
+      assert_equal :unchanged, trend[:baseline_trend]
+      assert_equal '[0.0, -5.55, 5.55]', [trend[:baseline_delta], trend[:context_delta], trend.dig(:judge_variance, :spread)].to_s
+    end
+
     def test_computes_trend_unchanged
       tracker = TrendTracker.new(history_file: @history_file)
       tracker.record(build_result(baseline_total: 30, context_total: 80))

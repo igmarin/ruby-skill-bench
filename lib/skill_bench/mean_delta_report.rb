@@ -93,9 +93,9 @@ module SkillBench
       end.join(' | ')
     end
 
-    # Rounding to 6 digits drops binary float noise from fractional scores (70.1 becomes 701/10).
+    # Rounding to {PRECISION} drops binary float noise from fractional scores (70.1 becomes 701/10).
     def mean(values)
-      values.sum { |value| value.to_r.round(6) } / values.size
+      values.sum { |value| value.to_r.round(PRECISION) } / values.size
     end
 
     def display(value)
