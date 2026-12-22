@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require 'fileutils'
+require_relative '../project_file'
 
 module SkillBench
   module Commands
@@ -12,14 +12,15 @@ module SkillBench
       # @param template [String] Rails template type (service_object, concern, active_record_model)
       # @param force [Boolean] Whether to overwrite existing files
       # @return [void]
-      # @raise [ArgumentError] if mode or template is invalid, or a file exists and force is false
+      # @raise [ArgumentError] if mode or template is invalid, a file exists and force is false,
+      #   or a symlink leads out of the project
       def self.run(name:, mode: 'simple', template: 'service_object', force: false)
         skill_path = File.join('skills', name)
         targets = ['SKILL.md', *ruby_file(mode, template)].map { |file| File.join(skill_path, file) }
         existing = targets.select { |path| File.exist?(path) }
         raise ArgumentError, "#{existing.join(', ')} already exists. Use --force to overwrite." if existing.any? && !force
 
-        FileUtils.mkdir_p(skill_path)
+        ProjectFile.check!(*targets)
         create_simple_skill(skill_path, name)
 
         case mode
@@ -59,7 +60,7 @@ module SkillBench
       # @param name [String] Skill name
       # @return [void]
       def self.create_simple_skill(path, name)
-        File.write(File.join(path, 'SKILL.md'), simple_skill_template(name))
+        ProjectFile.write(File.join(path, 'SKILL.md'), simple_skill_template(name))
       end
 
       # Create an advanced skill with Ruby class
@@ -67,7 +68,7 @@ module SkillBench
       # @param name [String] Skill name
       # @return [void]
       def self.create_advanced_skill(path, name)
-        File.write(File.join(path, 'skill.rb'), advanced_skill_template(name))
+        ProjectFile.write(File.join(path, 'skill.rb'), advanced_skill_template(name))
       end
 
       # Generate simple skill template
@@ -135,7 +136,7 @@ module SkillBench
         # not pull it (and its dependencies) in at boot.
         require_relative '../rails/skill_templates'
         content = Rails::SkillTemplates.public_send(template.to_sym, name)
-        File.write(File.join(path, file_name), content)
+        ProjectFile.write(File.join(path, file_name), content)
       end
     end
   end

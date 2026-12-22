@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require 'json'
-require 'fileutils'
 require 'tmpdir'
 require_relative '../clients/response_parser'
 require_relative '../services/skill_resolver'
@@ -10,6 +9,7 @@ require_relative '../models/config'
 require_relative '../models/criteria_validator'
 require_relative '../dimension'
 require_relative '../criteria'
+require_relative '../project_file'
 
 module SkillBench
   module Evaluation
@@ -67,6 +67,8 @@ module SkillBench
           message = "#{eval_dir} already exists. Use --force to overwrite."
           return { success: false, response: { error: { message: message } } }
         end
+
+        ProjectFile.check!(File.join(eval_dir, 'task.md'), File.join(eval_dir, 'criteria.json'))
 
         skill = resolve_skill
         return skill_not_found_result unless skill
@@ -185,10 +187,8 @@ module SkillBench
       end
 
       def write_eval_files(eval_dir, data, criteria_json)
-        FileUtils.mkdir_p(eval_dir)
-
-        File.write(File.join(eval_dir, 'task.md'), data['task'] || data[:task] || '')
-        File.write(File.join(eval_dir, 'criteria.json'), criteria_json)
+        ProjectFile.write(File.join(eval_dir, 'task.md'), data['task'] || data[:task] || '')
+        ProjectFile.write(File.join(eval_dir, 'criteria.json'), criteria_json)
       end
 
       def build_criteria_hash(data)
