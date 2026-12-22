@@ -67,7 +67,7 @@ skill-bench validate --criteria evals/my-first-eval/criteria.json
 skill-bench run my-first-eval --skill my-service
 ```
 
-Each run makes paid calls: two agent runs, each with several model calls, and two judge calls.
+Each run makes paid calls: two agent runs, each with several model calls, and two judge calls. A judge is asked once more if its reply cannot be read.
 
 The supported providers are OpenAI, Anthropic, Gemini, Azure OpenAI, Ollama, Groq, DeepSeek, Mistral, OpenCode, OpenRouter, xAI and Amazon Bedrock. Some need more than a key. See [configuration](docs/configuration.md) for the variables and default models.
 
