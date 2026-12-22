@@ -305,8 +305,6 @@ With `--runs`, the check uses the exact means, while the report rounds them to t
 
 ## Output formats
 
-If you save the output to a file and Docker is running, [build the sandbox image](docker.md#building-the-image) once before the first real run. Otherwise the automatic build prints an image ID into the same output, and the JSON or XML is invalid.
-
 ### Human
 
 Example with invented scores:

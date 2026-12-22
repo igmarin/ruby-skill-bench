@@ -43,7 +43,7 @@ jobs:
           SKILL_BENCH_OPENAI_API_KEY: ${{ secrets.SKILL_BENCH_OPENAI_API_KEY }}
         run: skill-bench validate --criteria evals/my-first-eval/criteria.json
 
-      # Built first, because an automatic build prints an image ID into junit.xml.
+      # Optional. Built first, so a build problem fails here and not during the eval.
       - name: Build the sandbox image
         run: |
           image="$(ruby -e 'require "skill_bench"; puts SkillBench::Constants::Sandbox.image_ref')"

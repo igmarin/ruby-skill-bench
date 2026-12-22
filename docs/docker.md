@@ -29,7 +29,7 @@ SkillBench also [blocks some commands](configuration.md#commands-the-agent-may-r
 
 ## Building the image
 
-You need this only to see a build error, or to have the image ready before a run. Build it first in CI, and when you pipe `--format json` or `--format junit` to a file, because an automatic build prints the image ID into that output.
+You need this only to see a build error, or to have the image ready before a run. An automatic build prints to stderr, so it does not change the output of `--format json` or `--format junit`.
 
 With the gem installed:
 

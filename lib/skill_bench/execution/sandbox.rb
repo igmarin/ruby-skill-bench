@@ -27,6 +27,10 @@ module SkillBench
       # cannot read the rubric it is judged against or the messages it gets next.
       HIDDEN_ROOT_FILES = %w[criteria.json follow_ups.json metadata.json].freeze
 
+      # Held while checking for and building the image: the two agents of an eval start together.
+      BUILD_LOCK = Mutex.new
+      private_constant :BUILD_LOCK
+
       # Absolute path to the packaged Docker build context.
       #
       # @return [String] path to lib/skill_bench/execution/docker
@@ -228,23 +232,27 @@ module SkillBench
       end
 
       # Ensures the versioned evaluator image exists locally, building only if missing.
+      # Build output goes to stderr, because stdout may hold a JSON or JUnit report.
       #
       # @raise [RuntimeError] when the image cannot be built.
       # @return [void]
       def ensure_image
-        image = self.class.image_ref
-        return if image_present?(image)
+        BUILD_LOCK.synchronize do
+          image = self.class.image_ref
+          next if image_present?(image)
 
-        docker_dir = self.class.docker_context_path
-        latest = Constants::Sandbox.latest_image_ref
-        built = system(
-          'docker', 'build',
-          '-t', image,
-          '-t', latest,
-          docker_dir,
-          '--quiet'
-        )
-        raise "Failed to build Docker image #{image}" unless built
+          docker_dir = self.class.docker_context_path
+          latest = Constants::Sandbox.latest_image_ref
+          built = system(
+            'docker', 'build',
+            '-t', image,
+            '-t', latest,
+            docker_dir,
+            '--quiet',
+            out: :err
+          )
+          raise "Failed to build Docker image #{image}" unless built
+        end
       end
 
       # @param image [String] full image reference including tag
