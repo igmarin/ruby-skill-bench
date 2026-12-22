@@ -10,6 +10,9 @@ module SkillBench
     # Expects a JSON object with a 'dimensions' key mapping dimension names
     # to score hashes, and an optional 'overall_reasoning' string.
     class Response
+      # Safe to print anywhere: unlike the error message, it never quotes the judge's reply.
+      REPLY_ERROR_SUMMARY = "The judge's reply could not be scored. Use `skill-bench run` with this skill to see details."
+
       attr_reader :dimensions, :overall_reasoning
 
       # Parses a judge JSON string.
@@ -46,7 +49,7 @@ module SkillBench
         { success: true, response: { judge_response: self } }
       rescue StandardError => e
         SkillBench::ErrorLogger.log_error(e, 'Judge::Response Parse Error')
-        { success: false, response: { error: { message: e.message } } }
+        reply_error(e.message)
       end
 
       private
@@ -56,7 +59,15 @@ module SkillBench
       def parse_json
         { success: true, response: { data: Clients::ResponseParser.parse_final_json(json) } }
       rescue JSON::ParserError => e
-        { success: false, response: { error: { message: "Invalid JSON: #{e.message} (reply ends with #{json.to_s.chars.last(80).join.inspect})" } } }
+        reply_error("Invalid JSON: #{e.message} (reply ends with #{json.to_s.chars.last(80).join.inspect})")
+      end
+
+      # Builds an error whose message may quote the judge's reply.
+      #
+      # @param message [String] The detailed message
+      # @return [Hash] Error result with a :summary that is safe to print
+      def reply_error(message)
+        { success: false, response: { error: { message: message, summary: REPLY_ERROR_SUMMARY } } }
       end
 
       def validate_structure(payload)
@@ -129,19 +140,19 @@ module SkillBench
       end
 
       def missing_score_result(name)
-        { success: false, response: { error: { message: "Judge dimension '#{name}' missing score" } } }
+        reply_error("Judge dimension '#{name}' missing score")
       end
 
       def invalid_score_result(name, score)
-        { success: false, response: { error: { message: "Judge dimension '#{name}' has invalid score: #{score.inspect}" } } }
+        reply_error("Judge dimension '#{name}' has invalid score: #{score.inspect}")
       end
 
       def out_of_bounds_result(name, score, max_score)
-        { success: false, response: { error: { message: "Judge dimension '#{name}' score #{score} out of bounds (0..#{max_score})" } } }
+        reply_error("Judge dimension '#{name}' score #{score} out of bounds (0..#{max_score})")
       end
 
       def invalid_max_score_result(name, max_score)
-        { success: false, response: { error: { message: "Judge dimension '#{name}' has invalid max_score: #{max_score.inspect} (must be numeric)" } } }
+        reply_error("Judge dimension '#{name}' has invalid max_score: #{max_score.inspect} (must be numeric)")
       end
     end
   end

@@ -132,6 +132,23 @@ module SkillBench
       assert_match(/reply ends with .*I also checked the diff\./m, result[:response][:error][:message])
     end
 
+    def test_errors_that_quote_the_reply_carry_a_safe_summary
+      replies = [
+        'SECRET',
+        { dimensions: { SECRET: {} } }.to_json,
+        { dimensions: { correctness: { score: 'SECRET' } } }.to_json,
+        { dimensions: { correctness: { score: 1, max_score: 'SECRET' } } }.to_json,
+        { dimensions: { SECRET: { score: 9, max_score: 1 } } }.to_json
+      ]
+
+      replies.each do |reply|
+        error = Judge::Response.call(json: reply)[:response][:error]
+
+        assert_includes error[:message], 'SECRET'
+        assert_equal Judge::Response::REPLY_ERROR_SUMMARY, error[:summary]
+      end
+    end
+
     def test_accepts_json_between_prompt_style_markers
       result = Judge::Response.call(json: "<<JUDGE_OUTPUT>>\n#{valid_judge_json}\n<<END_JUDGE_OUTPUT>>")
 

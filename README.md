@@ -94,7 +94,7 @@ Useful options for `run`:
 | `--evals-dir DIR` | Run every eval under another directory |
 | `--summary` | Print a JSON summary of a batch run |
 
-`run` exits with 0 when every eval passes and 1 when one fails or an error stops the run. `compare` currently always exits with 1, so read its table instead of its exit code.
+`run` exits with 0 when every eval passes and 1 when one fails or an error stops the run. `compare` exits with 0 when both variants pass, and 1 otherwise.
 
 The [testing guide](docs/testing-guide.md) covers the eval files, output formats, batch runs and `compare` in full.
 
@@ -127,7 +127,7 @@ This report was printed by the real formatter from example scores:
 - **PASS** needs both: context at or above the threshold, and delta at or above the minimum delta.
 - A **high score with a small delta** means the model did not need the skill for this task.
 - A **negative delta** means the run with the skill scored lower.
-- Check the **Provider** line first. If `skill-bench.json` is missing or broken, the tool warns and runs the mock provider instead.
+- Check the **Provider** line first. `mock` means the scores are fixed and measure nothing.
 
 ## Getting useful results
 

@@ -47,7 +47,7 @@ The order for `skill-bench run <eval> --skill <name>`:
 2. `Commands::Run` calls `RepeatRunnerService`, which hands a single run straight to `RunnerService`.
 3. `EvalResolver` loads the eval. A name containing `/` is used as a path; otherwise `evals/` is prepended.
 4. `SkillResolverService` finds the skills: by path, by name, or through `Registry::PackResolver` with `--pack`.
-5. `ProviderResolver` reads `./skill-bench.json` and the provider's environment variables. A missing or malformed file falls back to the mock provider with a warning on stderr.
+5. `ProviderResolver` reads `./skill-bench.json` and the provider's environment variables. A missing or malformed file, or one without a `provider`, is a configuration error.
 6. `ContextLoaderService` reads each skill's `SKILL.md`. It reads no other file in the skill directory; step 7 has one exception. Empty content is an error.
 7. `PromptBuilderService` builds the baseline prompt, then the context prompt: the same text plus a skill section. For a `skill_bundle_xml` eval without a `source/` directory, that section also holds top-level files of the inferred skill directory, so they are sent to the provider. See [`Execution::ContextHydrator`](#executioncontexthydrator).
 8. Both agents run concurrently, each in its own `Execution::Sandbox`. The mock provider skips the agents and the sandbox.

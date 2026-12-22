@@ -6,8 +6,8 @@ module SkillBench
   module Services
     class ExitCodeCalculatorTest < Minitest::Test
       def test_call_returns_0_when_both_pass
-        result_a = { response: { report: { verdict: 'PASS' } } }
-        result_b = { response: { report: { verdict: 'PASS' } } }
+        result_a = result(true)
+        result_b = result(true)
 
         exit_code = ExitCodeCalculator.call(result_a, result_b)
 
@@ -15,8 +15,8 @@ module SkillBench
       end
 
       def test_call_returns_1_when_a_fails
-        result_a = { response: { report: { verdict: 'FAIL' } } }
-        result_b = { response: { report: { verdict: 'PASS' } } }
+        result_a = result(false)
+        result_b = result(true)
 
         exit_code = ExitCodeCalculator.call(result_a, result_b)
 
@@ -24,8 +24,8 @@ module SkillBench
       end
 
       def test_call_returns_1_when_b_fails
-        result_a = { response: { report: { verdict: 'PASS' } } }
-        result_b = { response: { report: { verdict: 'FAIL' } } }
+        result_a = result(true)
+        result_b = result(false)
 
         exit_code = ExitCodeCalculator.call(result_a, result_b)
 
@@ -33,8 +33,8 @@ module SkillBench
       end
 
       def test_call_returns_1_when_both_fail
-        result_a = { response: { report: { verdict: 'FAIL' } } }
-        result_b = { response: { report: { verdict: 'FAIL' } } }
+        result_a = result(false)
+        result_b = result(false)
 
         exit_code = ExitCodeCalculator.call(result_a, result_b)
 
@@ -57,6 +57,15 @@ module SkillBench
         exit_code = ExitCodeCalculator.call(result_a, result_b)
 
         assert_equal 1, exit_code
+      end
+
+      private
+
+      # A real report, so the test follows the type of its verdict.
+      def result(passing)
+        report = DeltaReport.allocate
+        report.instance_variable_set(:@verdict, passing)
+        { response: { report: report } }
       end
     end
   end
