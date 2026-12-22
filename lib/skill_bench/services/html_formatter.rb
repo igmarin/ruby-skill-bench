@@ -2,6 +2,7 @@
 
 require 'cgi'
 require_relative 'formatting_helpers'
+require_relative 'run_spread_formatter'
 require_relative '../delta_report'
 
 module SkillBench
@@ -45,6 +46,8 @@ module SkillBench
       def self.format(result)
         report = result.dig(:response, :report)
         body = report.is_a?(SkillBench::DeltaReport) ? delta_body(result, report) : legacy_section(result)
+        runs = result.dig(:response, :runs)
+        body = "#{body}\n#{RunSpreadFormatter.html(runs)}" if runs
         build_document(result, body)
       end
 
@@ -167,9 +170,8 @@ module SkillBench
       # @param report [SkillBench::DeltaReport] The delta report.
       # @return [String] An HTML table row for the totals.
       def self.total_row(report)
-        total_delta = report.deltas.values.sum
         row_cells('total', 'Total', "#{report.baseline_total}/100",
-                  "#{report.context_total}/100", delta_str(total_delta))
+                  "#{report.context_total}/100", delta_str(total_delta(report)))
       end
       private_class_method :total_row
 

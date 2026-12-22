@@ -4,6 +4,7 @@ require_relative 'services/formatting_helpers'
 require_relative 'services/iteration_formatter'
 require_relative 'services/delta_table_formatter'
 require_relative 'services/feedback_generator'
+require_relative 'services/run_spread_formatter'
 require_relative 'services/json_formatter'
 require_relative 'services/junit_formatter'
 require_relative 'services/html_formatter'
@@ -71,7 +72,9 @@ module SkillBench
     def self.batch_result_line(result)
       status = exit_code(result).zero? ? 'PASS' : 'FAIL'
       line = "#{status}  #{result[:eval_name]}"
-      [line, result.dig(:response, :error, :message), Services::FormattingHelpers.cut_off_note(result)].compact.join(' — ')
+      runs = result.dig(:response, :runs)
+      detail = runs ? Services::RunSpreadFormatter.summary(runs) : result.dig(:response, :error, :message)
+      [line, detail, Services::FormattingHelpers.cut_off_note(result)].compact.join(' — ')
     end
     private_class_method :batch_result_line
 
@@ -122,6 +125,7 @@ module SkillBench
       ]
       error_msg = result.dig(:response, :error, :message)
       lines << "Error: #{error_msg}" if error_msg
+      lines.concat(build_runs_lines(result))
       lines << ('=' * 60)
       lines.join("\n")
     end
@@ -147,6 +151,7 @@ module SkillBench
 
       lines.concat(build_iteration_lines(result))
       lines << Services::DeltaTableFormatter.format(report, result)
+      lines.concat(build_runs_lines(result))
 
       feedback_result = Services::FeedbackGenerator.call(report)
       if feedback_result[:success]
@@ -157,6 +162,16 @@ module SkillBench
       lines.join("\n")
     end
     private_class_method :format_delta_report
+
+    # Builds the mean/min/max section of a repeated eval.
+    #
+    # @param result [Hash] Eval result envelope.
+    # @return [Array<String>] Lines to append, or empty array for a single run.
+    def self.build_runs_lines(result)
+      runs = result.dig(:response, :runs)
+      runs ? ['', Services::RunSpreadFormatter.format(runs)] : []
+    end
+    private_class_method :build_runs_lines
 
     # Builds the token/cost summary line for the report header.
     #

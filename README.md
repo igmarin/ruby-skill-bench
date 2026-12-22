@@ -388,6 +388,28 @@ Both skill contexts are concatenated and sent to the agent. The judge evaluates 
   skill-bench run my-first-eval --skill=my-service --format html > report.html
   ```
 
+**Repeat a run (`--runs N`):**
+
+One run cannot separate a small gain from noise. `--runs N` runs both agents and the judge `N` times and reports the mean, minimum and maximum of the baseline, context and delta. The verdict uses the means:
+
+```bash
+skill-bench run my-first-eval --skill=my-service --runs 3
+```
+
+```text
+  === RUNS (3 of 3 runs completed) ===
+                                MEAN       MIN     MAX
+  Baseline                      55.0        50      60
+  Context                       75.0        60      85
+  Delta                        +20.0        +5     +35
+```
+
+- The score table above this section shows the mean of each dimension. Judge reasoning is labelled by run.
+- `Tokens` and `Est. Cost` cover all runs, including failed ones. `N` runs cost about `N` times as much as one.
+- A failed run is listed with its error, and the means cover the runs that completed. If every run fails, the eval fails.
+- JSON adds `response.runs`: `requested`, `completed`, `failures`, the spread, and the full `results` of each run. The iteration timelines are only in these results.
+- Works with `--all` / `--evals-dir`, where every eval runs `N` times and the `--summary` gate gains a `runs` list.
+
 ---
 
 ## Pre-flight Checks: `validate` / `doctor`
@@ -513,6 +535,8 @@ The cache is in-memory (process-lifetime) and content-addressed: the key is a SH
 
 This pays off most with `compare`, which runs the skill-less baseline twice with identical inputs — with caching enabled, the repeated baseline reuses the cached response instead of making a second call.
 
+With `--runs N` (`N` above 1), the repeats neither read nor write the cache, so each repeat gets its own replies.
+
 ---
 
 ## File Reference: What Lives on Disk
@@ -577,6 +601,8 @@ SkillBench creates and manages three files in your project. Understanding them h
   }
 ]
 ```
+
+A `--runs N` run adds one entry with the mean scores, not one entry per repeat.
 
 **Why it matters:** This file powers the **TREND** line you see in human-readable output:
 

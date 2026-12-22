@@ -2,7 +2,7 @@
 
 require 'pathname'
 require 'parallel'
-require_relative 'runner_service'
+require_relative 'repeat_runner_service'
 require_relative '../output_formatter'
 require_relative '../task/directory_finder'
 
@@ -33,32 +33,30 @@ module SkillBench
       # @param pack [String, nil] Optional pack name for registry-based skill resolution
       # @param registry_manifest [String, nil] Optional path to registry.json manifest
       # @param threads [Integer] Batch-level thread count
+      # @param runs [Integer] How many times to run each eval
       # @return [Hash] Aggregate envelope with :results and :summary
       # @raise [ArgumentError] when no evals are found under +evals_dir+
-      def self.call(skill_names:, evals_dir: DEFAULT_EVALS_DIR, pack: nil, registry_manifest: nil, threads: DEFAULT_THREADS)
+      def self.call(skill_names:, evals_dir: DEFAULT_EVALS_DIR, pack: nil, registry_manifest: nil, threads: DEFAULT_THREADS, runs: 1)
         new(
           skill_names: skill_names,
           evals_dir: evals_dir,
           pack: pack,
           registry_manifest: registry_manifest,
-          threads: threads
+          threads: threads,
+          runs: runs
         ).call
       end
 
-      # @param skill_names [Array<String>] Names of the skills
       # @param evals_dir [String] Directory to scan for evals
-      # @param pack [String, nil] Optional pack name
-      # @param registry_manifest [String, nil] Optional registry.json path
       # @param threads [Integer] Batch-level thread count
-      def initialize(skill_names:, evals_dir:, pack:, registry_manifest:, threads:)
-        @skill_names = skill_names
+      # @param run_options [Hash] Arguments passed to {RepeatRunnerService} for every eval
+      def initialize(evals_dir:, threads:, **run_options)
         @evals_dir = evals_dir
-        @pack = pack
-        @registry_manifest = registry_manifest
         @threads = threads
+        @run_options = run_options
       end
 
-      # Discovers the target evals and runs each through {RunnerService}.
+      # Discovers the target evals and runs each through {RepeatRunnerService}.
       #
       # @return [Hash] Aggregate envelope with :results and :summary
       # @raise [ArgumentError] when no evals are found under the directory
@@ -72,7 +70,7 @@ module SkillBench
 
       private
 
-      attr_reader :skill_names, :evals_dir, :pack, :registry_manifest, :threads
+      attr_reader :evals_dir, :threads, :run_options
 
       # Finds every eval directory under the configured root.
       #
@@ -81,18 +79,13 @@ module SkillBench
         Task::DirectoryFinder.call(Pathname.new(evals_dir))
       end
 
-      # Runs every eval directory through {RunnerService} concurrently.
+      # Runs every eval directory through {RepeatRunnerService} concurrently.
       #
       # @param eval_dirs [Array<Pathname>] Discovered eval directories
       # @return [Array<Hash>] Per-eval RunnerService results
       def run_all(eval_dirs)
         Parallel.map(eval_dirs, in_threads: threads) do |eval_dir|
-          RunnerService.call(
-            eval_name: eval_dir.to_s,
-            skill_names: skill_names,
-            pack: pack,
-            registry_manifest: registry_manifest
-          )
+          RepeatRunnerService.call(eval_name: eval_dir.to_s, **run_options)
         end
       end
 

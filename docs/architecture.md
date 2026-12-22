@@ -17,7 +17,7 @@ User / CI
 bin/skill-bench  ->  SkillBench::CLI
     |
     +-- init / validate / skill / eval / compare
-    +-- run  ->  Commands::Run  ->  Services::RunnerService
+    +-- run  ->  Commands::Run  ->  Services::RepeatRunnerService  ->  RunnerService
                                       |
                                       +-- EvalResolver, SkillResolverService, ProviderResolver
                                       +-- ContextLoaderService (ContextHydrator)
@@ -37,7 +37,7 @@ Outside the gem: LLM HTTP APIs (OpenAI-compatible and native), optional Docker d
 ### Dependency hierarchy
 
 ```text
-CLI  ->  Commands  ->  Services (RunnerService, BatchRunnerService, ComparisonRunner)
+CLI  ->  Commands  ->  Services (RunnerService, RepeatRunnerService, BatchRunnerService, ComparisonRunner)
                          |
                          +--> Agent / Tools
                          +--> Execution (Sandbox, ContextHydrator)
@@ -55,8 +55,8 @@ Dependencies point inward: CLI does not call providers; agents do not load confi
 Exact order for `skill-bench run <eval> --skill <name>`:
 
 1. `SkillBench::CLI` shifts the subcommand and calls `Cli::RunCommand`.
-2. `RunCommand` parses flags (`--skill`, `--pack`, `--format`, `--all`, `--evals-dir`, `--summary`, `--cache`). `--cache` sets `SKILL_BENCH_CACHE=1`.
-3. `Commands::Run` calls `Services::RunnerService.call`.
+2. `RunCommand` parses flags (`--skill`, `--pack`, `--format`, `--all`, `--evals-dir`, `--runs`, `--summary`, `--cache`). `--cache` sets `SKILL_BENCH_CACHE=1`.
+3. `Commands::Run` calls `Services::RepeatRunnerService`, which hands a single run straight to `Services::RunnerService.call`. With `--runs N` it repeats steps 4 to 10 and 12 one after the other, bypasses the response cache for the repeats, records one trend entry, and merges the reports into a `MeanDeltaReport`.
 4. `EvalResolver` loads `task.md` and `criteria.json`, and checks the optional `follow_ups.json`. Path with `/` is used as-is; otherwise `evals/` is prepended.
 5. `SkillResolverService` resolves skills (local path, `skill_sources`, or `--pack` via `Registry::PackResolver`).
 6. `ProviderResolver` builds a `Models::Provider` from `Config` (defaults, then `~/.skill-bench.json`, then `./skill-bench.json`, then `ENV`).
@@ -68,7 +68,7 @@ Exact order for `skill-bench run <eval> --skill <name>`:
 12. `CostCalculator` estimates USD from aggregated token usage.
 13. `Cli::ResultPrinter` / `SkillBench::OutputFormatter` prints human, json, junit, or html and returns exit 0 or 1.
 
-Batch mode (`--all` / `--evals-dir`) uses `BatchRunnerService` instead of a single `RunnerService` call. `compare` runs `RunnerService` twice via `ComparisonRunner`.
+Batch mode (`--all` / `--evals-dir`) uses `BatchRunnerService`, which calls `RepeatRunnerService` once per eval. `compare` runs `RunnerService` twice via `ComparisonRunner`.
 
 Failure behavior:
 

@@ -2,6 +2,7 @@
 
 require 'cgi'
 require_relative 'formatting_helpers'
+require_relative 'run_spread_formatter'
 
 module SkillBench
   module Services
@@ -57,26 +58,43 @@ module SkillBench
       # @param result [Hash] A single-eval result envelope.
       # @return [String] A <testcase> XML fragment.
       def self.testcase(result)
-        opening = %(  <testcase name="#{CGI.escapeHTML(result[:eval_name].to_s)}" classname="#{CLASSNAME}")
-        children = testcase_children(result)
-        return "#{opening}/>" if children.empty?
+        name = CGI.escapeHTML(result[:eval_name].to_s)
+        children = [failure(result), system_out(result)].compact
+        return %(  <testcase name="#{name}" classname="#{CLASSNAME}"/>) if children.empty?
 
-        ["#{opening}>", *children, '  </testcase>'].join("\n")
+        [
+          %(  <testcase name="#{name}" classname="#{CLASSNAME}">),
+          *children,
+          '  </testcase>'
+        ].join("\n")
       end
       private_class_method :testcase
 
-      # Renders the child elements of a <testcase>.
+      # Renders the <failure> child of a failing result.
       #
       # @param result [Hash] A single-eval result envelope.
-      # @return [Array<String>] A <failure> for a failing eval and a <system-out> for cut-off runs.
-      def self.testcase_children(result)
-        children = []
-        children << %(    <failure message="Score: #{CGI.escapeHTML(score_for(result).to_s)}">Eval failed</failure>) unless passing?(result)
-        note = FormattingHelpers.cut_off_note(result)
-        children << "    <system-out>#{CGI.escapeHTML(note)}</system-out>" if note
-        children
+      # @return [String, nil] A <failure> XML fragment, or nil when the eval passed.
+      def self.failure(result)
+        return if passing?(result)
+
+        %(    <failure message="Score: #{CGI.escapeHTML(score_for(result).to_s)}">Eval failed</failure>)
       end
-      private_class_method :testcase_children
+      private_class_method :failure
+
+      # Renders the cut-off note and the spread of a repeated eval as one <system-out> child.
+      #
+      # @param result [Hash] A single-eval result envelope.
+      # @return [String, nil] A <system-out> XML fragment, or nil when there is neither.
+      def self.system_out(result)
+        runs = result.dig(:response, :runs)
+        parts = [FormattingHelpers.cut_off_note(result), runs && RunSpreadFormatter.summary(runs)].compact
+        return if parts.empty?
+
+        # Provider error text can hold control characters, which XML forbids.
+        text = parts.join('; ').scrub.gsub(/[\x00-\x08\x0B\x0C\x0E-\x1F]/, '')
+        "    <system-out>#{CGI.escapeHTML(text)}</system-out>"
+      end
+      private_class_method :system_out
 
       # Whether a result passed (DeltaReport verdict or legacy :pass).
       #

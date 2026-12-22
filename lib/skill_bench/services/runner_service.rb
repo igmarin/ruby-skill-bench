@@ -46,12 +46,21 @@ module SkillBench
       # @param skill_names [Array<String>] Names of the skills
       # @param pack [String, nil] Optional pack name
       # @param registry_manifest [String, nil] Optional registry.json path
-      def initialize(eval_name:, skill_names:, pack: nil, registry_manifest: nil)
+      # @param trend_recorder [#call] Records the result in the trend history
+      def initialize(eval_name:, skill_names:, pack: nil, registry_manifest: nil, trend_recorder: TrendRecorderService)
         @eval_name = eval_name
         @skill_names = skill_names
         @pack = pack
         @registry_manifest = registry_manifest
+        @trend_recorder = trend_recorder
+        @usage = { tokens: empty_usage, cost: nil }
       end
+
+      # Usage of the agents started by {#call}. Set even when the run then fails,
+      # because a failed result carries no usage of its own.
+      #
+      # @return [Hash] :tokens (prompt/completion/total counts) and :cost (USD, or nil when the model is unknown)
+      attr_reader :usage
 
       # Executes the eval: resolves entities, runs baseline and context, evaluates.
       #
@@ -72,6 +81,8 @@ module SkillBench
         return empty_context_error_result(evaluation, provider) if skill_context.strip.empty?
 
         baseline_output, context_output = run_agents_concurrently(evaluation, skills, skill_context, provider, config)
+        tokens = aggregate_usage(baseline_output, context_output)
+        @usage = { tokens: tokens, cost: CostCalculator.call(usage: tokens, model: agent_model(config, provider)) }
         return agent_error_result(baseline_output, 'baseline', evaluation, provider) if baseline_output[:status] == :error
         return agent_error_result(context_output, 'context', evaluation, provider) if context_output[:status] == :error
 
@@ -89,7 +100,7 @@ module SkillBench
 
       private
 
-      attr_reader :eval_name, :skill_names, :pack, :registry_manifest
+      attr_reader :eval_name, :skill_names, :pack, :registry_manifest, :trend_recorder
 
       def config_error_result(error, evaluation, provider)
         ErrorResponseBuilder.config_error(error, evaluation, provider, skill_names)
@@ -163,19 +174,15 @@ module SkillBench
         return enrich_error_result(result, evaluation, provider) unless result[:success]
 
         cut_off = cut_off_runs(context)
-        trend_result = cut_off.empty? ? TrendRecorderService.call(result, eval_name, skill_names) : NOT_RECORDED
+        trend_result = cut_off.empty? ? trend_recorder.call(result, eval_name, skill_names) : NOT_RECORDED
         return enrich_error_result(trend_result, evaluation, provider) unless trend_result[:success]
-
-        tokens = aggregate_usage(context.baseline_output, context.context_output)
-        cost = CostCalculator.call(usage: tokens, model: agent_model(config, provider))
 
         {
           success: true,
           eval_name: eval_name,
           skill_name: skill_names.join(', '),
           provider_name: provider.name,
-          tokens: tokens,
-          cost: cost,
+          **usage,
           cut_off: cut_off,
           response: result[:response].merge(
             trend: trend_result[:trend],

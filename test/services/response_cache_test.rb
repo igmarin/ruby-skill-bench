@@ -126,6 +126,29 @@ module SkillBench
         assert_equal 'second', recomputed
       end
 
+      def test_bypass_covers_threads_started_inside_it_and_no_others
+        ENV['SKILL_BENCH_CACHE'] = '1'
+        go = Queue.new
+        other_eval = Thread.new { go.pop && ResponseCache.enabled? }
+
+        ResponseCache.bypass do
+          refute_predicate ResponseCache, :enabled?
+          refute Thread.new { Thread.new { ResponseCache.enabled? }.value }.value
+          go << true
+
+          assert other_eval.value
+        end
+        assert_predicate ResponseCache, :enabled?
+      end
+
+      def test_bypass_ends_when_the_block_raises_and_returns_its_value
+        ENV['SKILL_BENCH_CACHE'] = '1'
+
+        assert_raises(RuntimeError) { ResponseCache.bypass { raise 'boom' } }
+        assert_predicate ResponseCache, :enabled?
+        assert_equal(:reply, ResponseCache.bypass { :reply })
+      end
+
       private
 
       def base_args
