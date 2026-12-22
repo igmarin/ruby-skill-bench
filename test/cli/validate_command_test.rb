@@ -82,6 +82,15 @@ module SkillBench
         end
       end
 
+      def test_metadata_without_a_criteria_file_is_not_an_eval_file
+        write_config(provider: 'mock')
+        File.write('metadata.json', '[]')
+
+        output = capture_stdout { assert_equal 0, ValidateCommand.call([]) }
+
+        refute_includes output, 'eval files'
+      end
+
       def test_valid_files_next_to_the_criteria_pass
         write_config(provider: 'mock')
         File.write('criteria.json', valid_criteria_json)

@@ -93,8 +93,8 @@ module SkillBench
 
       # @return [Hash, nil] Check result, or nil when the eval has no such files
       def check_eval_files(options)
-        dir = File.dirname(options[:criteria] || DEFAULT_CRITERIA)
-        files = Models::Eval.check_optional_files(dir)
+        dir, name = File.split(options[:criteria] || DEFAULT_CRITERIA)
+        files = File.exist?(File.join(dir, name)) ? Models::Eval.check_optional_files(dir) : []
         pass_result('eval files', "#{dir}: #{files.join(', ')} valid") if files.any?
       rescue StandardError => e
         fail_result('eval files', "#{dir}: #{e.message}")
