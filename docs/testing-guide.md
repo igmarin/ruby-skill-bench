@@ -289,6 +289,8 @@ The skill name, both variants and `--eval` are required. A variant is a skill na
 PASS when context_total >= pass_threshold AND total_delta >= minimum_delta
 ```
 
+Totals and deltas are rounded to six decimals first, so a gain of exactly `minimum_delta` passes.
+
 With `--runs`, the check uses the exact means, while the report rounds them to two decimals. A context mean of 69.999 is shown as 70.0 but fails a threshold of 70.
 
 | Baseline | Context | Delta | Verdict with 70 and 10 | Why |
@@ -353,8 +355,9 @@ Example with invented scores:
 ```
 
 - `BASELINE` is the run without the skill, `CONTEXT` the run with it.
-- Tokens and cost cover the two agents. Judge requests are not included. Cost is an estimate, and shows `—` for a model with no known price.
-- `Cut off` appears only when a run hit `max_iterations`. The unfinished work was still scored, so do not trust the numbers.
+- Tokens and cost cover the two agents and the judge requests. Cost is an estimate, and shows `—` for a model with no known price.
+- `Cut off at the step limit (max_iterations): baseline` appears under the tokens when that run hit `max_iterations`. The unfinished work was still scored, so do not trust the numbers. Such a run has no `TREND` or `JUDGE` line.
+- `TREND` is the change since the previous recorded run. `JUDGE` shows how much the context total varied over all recorded runs. Both start with the second recorded run. See [Trends file](#trends-file).
 - A dimension goes under `WHAT WENT WELL` when the context run earned 80% or more of its points. The text below it is the judge's reasoning. `ADVICE` repeats your dimension's description.
 
 ### JSON
@@ -367,7 +370,7 @@ skill-bench run my-eval --skill my-skill --format json
 |-----|---------|
 | `success` | The eval ran and was scored. It does not mean PASS. |
 | `eval_name`, `skill_name`, `provider_name` | What was run. |
-| `tokens`, `cost` | Agent usage, added up over all runs with `--runs`. `cost` is `null` when the price is unknown. |
+| `tokens`, `cost` | Agent and judge usage, added up over all runs with `--runs`. `cost` is `null` when the price is unknown. |
 | `cut_off` | `"baseline"` and/or `"context"` if that run hit the step limit. |
 | `response.report.verdict` | `true` for PASS, `false` for FAIL. |
 | `response.report.baseline_total`, `context_total`, `total_delta` | Totals. |
@@ -409,7 +412,7 @@ A single self-contained page for one eval: scores, verdict and iteration timelin
 
 ## Trends file
 
-Every scored run, PASS or FAIL, adds an entry to `.skill-bench-trends.json` in the current directory. `--runs` adds one entry with the means, or none if any scored repeat was cut off. Runs that fail with an error or are cut off add nothing.
+Every scored run, PASS or FAIL, adds an entry to `.skill-bench-trends.json` in the current directory. `--runs` adds one entry with the means, or none if any scored repeat was cut off. Runs that fail with an error or are cut off add nothing. If the file cannot be written, the error goes to stderr and the report has no trend.
 
 The trend is in the JSON output only:
 

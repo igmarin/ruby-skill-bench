@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative '../delta_report'
 require_relative '../judge/variance'
 
 module SkillBench
@@ -16,17 +17,17 @@ module SkillBench
         return nil if matching.empty?
 
         previous = matching.last
-        current_baseline = current_entry[:baseline_total]
-        current_context = current_entry[:context_total]
-        previous_baseline = previous[:baseline_total]
-        previous_context = previous[:context_total]
+        # Old history entries can hold unrounded totals.
+        current_baseline, current_context, previous_baseline, previous_context =
+          [current_entry, previous].flat_map { |entry| entry.values_at(:baseline_total, :context_total) }
+                                   .map { |total| total&.round(DeltaReport::PRECISION) }
         return nil unless current_baseline && current_context && previous_baseline && previous_context
 
         {
           baseline_trend: trend_direction(current_baseline, previous_baseline),
           context_trend: trend_direction(current_context, previous_context),
-          baseline_delta: current_baseline - previous_baseline,
-          context_delta: current_context - previous_context,
+          baseline_delta: (current_baseline - previous_baseline).round(DeltaReport::PRECISION),
+          context_delta: (current_context - previous_context).round(DeltaReport::PRECISION),
           previous_run: previous[:timestamp],
           judge_variance: judge_variance(matching, current_context)
         }

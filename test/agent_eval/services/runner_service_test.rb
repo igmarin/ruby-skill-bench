@@ -485,6 +485,81 @@ module SkillBench
         assert_nil result[:response][:trend]
       end
 
+      def test_failed_trend_write_keeps_the_scored_report
+        write_openai_config
+        stub_judges
+        stub_client { final_reply('Done') }
+        TrendTracker::Persistence.any_instance.stubs(:write).returns({ success: false, error: { message: 'Permission denied' } })
+        result = nil
+
+        _out, err = capture_io { result = RunnerService.call(eval_name: 'test-eval', skill_names: ['test-skill']) }
+
+        assert result[:success]
+        assert_equal 100, result[:response][:report].context_total
+        assert_nil result[:response][:trend]
+        assert_includes err, 'Permission denied'
+      end
+
+      def test_every_failed_run_keeps_its_usage_and_the_eval_name_as_typed
+        write_openai_config(model: 'gpt-4o')
+        paid = { usage: { prompt_tokens: 1000, completion_tokens: 500, total_tokens: 1500 } }
+        judge_error = { success: false, response: { error: { message: 'judge boom' } } }
+        SkillBench::Evaluation::Runner.stubs(:call).returns(judge_error)
+        run = -> { RunnerService.call(eval_name: 'evals/test-eval', skill_names: ['test-skill']) }
+
+        stub_client { final_reply('Done').merge(paid) }
+        judge_failure = run.call
+        stub_client { network_error.merge(paid) }
+        agent_failure = run.call
+        File.write(File.join(@skill_dir, 'SKILL.md'), '')
+        empty_skill = run.call
+        write_openai_config_without_key
+        config_failure = run.call
+
+        [judge_failure, agent_failure, empty_skill, config_failure].each do |result|
+          refute result[:success]
+          assert_equal 'evals/test-eval', result[:eval_name]
+        end
+        [judge_failure, agent_failure].each do |result|
+          assert_equal 3000, result[:tokens][:total_tokens]
+          assert_in_delta 2 * CostCalculator.call(**paid, model: 'gpt-4o'), result[:cost], 1e-9
+        end
+        [empty_skill, config_failure].each { |result| assert_equal 0, result[:tokens][:total_tokens] }
+      end
+
+      def test_tokens_and_cost_include_every_judge_request
+        write_openai_config(model: 'gpt-4o')
+        stub_trend_tracker
+        usage = { prompt_tokens: 1000, completion_tokens: 500, total_tokens: 1500 }
+        scores = { dimensions: { correctness: { score: 8, max_score: 30 } } }.to_json
+        judge_replies = Queue.new.push('not json').push(scores).push(scores)
+        stub_client do |system_prompt|
+          final_reply(system_prompt.include?('objective judge') ? judge_replies.pop(true) : 'Done').merge(usage: usage)
+        end
+
+        scored = RunnerService.call(eval_name: 'test-eval', skill_names: ['test-skill'])
+        4.times { judge_replies << 'not json' }
+        failed = RunnerService.call(eval_name: 'test-eval', skill_names: ['test-skill'])
+
+        assert scored[:success]
+        assert_equal 7500, scored[:tokens][:total_tokens]
+        assert_in_delta 5 * CostCalculator.call(usage: usage, model: 'gpt-4o'), scored[:cost], 1e-9
+        refute failed[:success]
+        assert_includes failed[:response][:error][:message], 'Invalid JSON'
+        assert_equal 9000, failed[:tokens][:total_tokens]
+        refute failed.key?(:judge_usage)
+      end
+
+      def test_a_second_call_does_not_add_the_usage_of_the_first
+        write_openai_config
+        stub_judges
+        stub_trend_tracker
+        stub_client { final_reply('Done').merge(usage: { total_tokens: 10 }) }
+        runner = RunnerService.new(eval_name: 'test-eval', skill_names: ['test-skill'])
+
+        assert_equal([20, 20], Array.new(2) { runner.call[:tokens][:total_tokens] })
+      end
+
       def test_finished_runs_are_not_flagged_as_cut_off
         write_openai_config
         stub_trend_tracker
@@ -665,12 +740,12 @@ module SkillBench
                                                                       }))
       end
 
-      def write_openai_config
+      def write_openai_config(**settings)
         Models::Config.instance_variable_set(:@loaded, nil)
         File.write(SkillBench::Config::CONFIG_FILENAME, JSON.generate({
                                                                         provider: 'openai',
                                                                         max_execution_time: 30,
-                                                                        config: { api_key: 'fake-key' }
+                                                                        config: { api_key: 'fake-key', **settings }
                                                                       }))
       end
 

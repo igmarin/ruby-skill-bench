@@ -51,7 +51,7 @@ The order for `skill-bench run <eval> --skill <name>`:
 6. `ContextLoaderService` reads each skill's `SKILL.md`. It reads no other file in the skill directory; step 7 has one exception. Empty content is an error.
 7. `PromptBuilderService` builds the baseline prompt, then the context prompt: the same text plus a skill section. For a `skill_bundle_xml` eval without a `source/` directory, that section also holds top-level files of the inferred skill directory, so they are sent to the provider. See [`Execution::ContextHydrator`](#executioncontexthydrator).
 8. Both agents run concurrently, each in its own `Execution::Sandbox`. The mock provider skips the agents and the sandbox.
-9. `CostCalculator` estimates USD from the tokens of the two agents. Judge calls are not counted.
+9. `CostCalculator` estimates USD from the tokens of the two agents. Step 10 adds the judge requests.
 10. `Evaluation::Runner` judges both outputs concurrently, in separate requests. Neither judge gets the skill text or the other output.
 11. `DeltaReport` computes the deltas. The verdict is `context_total >= pass_threshold AND total_delta >= minimum_delta`.
 12. `TrendRecorderService` appends the result to `.skill-bench-trends.json`.
@@ -64,8 +64,8 @@ With `--runs N`, steps 3 to 11 repeat one after the other without the response c
 - A missing API key returns an error result before any agent starts.
 - If an agent ends with a provider, network or Docker error, the run stops before judging.
 - An agent that reaches `max_iterations` is marked `cut_off`. It is still judged, the result names it, and the run is not added to the trend history.
-- A judge reply that cannot be parsed fails the run.
-- Errors use `{ success: false, response: { error: { message: } } }`.
+- A judge reply that cannot be parsed or has invalid scores is asked for once more, without the response cache. A second bad reply fails the run.
+- Errors use `{ success: false, response: { error: { message: } } }`. A failed run also carries the `tokens` and `cost` used so far.
 
 ## Main classes
 

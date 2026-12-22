@@ -141,12 +141,12 @@ Compare the `context` and `delta` ranges. The baselines should be close, because
 
 ## Control the cost
 
-One run is two agents, each with up to `max_iterations` model requests (25 by default), plus two judge requests. `--runs 3` multiplies that by three, and `--all` by the number of evals.
+One run is two agents, each with up to `max_iterations` model requests (25 by default), plus two judge requests. A judge is asked once more if its reply cannot be read. `--runs 3` multiplies that by three, and `--all` by the number of evals.
 
 - Use `validate` and the mock provider for everything that does not need a model.
 - Debug one eval with one run before you use `--runs` or `--all`.
 - Keep tasks small and skills short. Everything in `SKILL.md` is sent with every step of the context agent.
-- The cost shown is an estimate for the agents only. The judge comes on top, so check your provider's own usage page and set a spending limit there.
+- The cost shown is an estimate for the agents and the judge. Check your provider's own usage page and set a spending limit there.
 - Lower `max_iterations` to cap a run, but not so far that runs are cut off.
 
 ## Use it in CI
