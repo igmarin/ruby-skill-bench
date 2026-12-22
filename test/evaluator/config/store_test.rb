@@ -12,7 +12,7 @@ module SkillBench
         Applier.call(store:, data: defaults)
         defaults[:llm_providers_config][:openai][:model] = 'mutated'
 
-        assert_equal 'gpt-4o', store.model
+        assert_equal 'gpt-6-luna', store.model
       end
 
       def test_sets_custom_provider_values
@@ -31,7 +31,7 @@ module SkillBench
         store.assign_current_llm_provider('openai')
 
         assert_equal :openai, store.current_llm_provider
-        assert_equal 'gpt-4o', store.model
+        assert_equal 'gpt-6-luna', store.model
       end
     end
   end

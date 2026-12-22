@@ -32,7 +32,7 @@ module SkillBench
         assert config.key?(:provider)
         assert config.key?(:config)
         assert_equal 'openai', config[:provider]
-        assert_equal 'gpt-4o', config[:config][:model]
+        assert_equal 'gpt-6-luna', config[:config][:model]
       end
 
       def test_run_raises_when_file_exists_and_not_force

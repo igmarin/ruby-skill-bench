@@ -16,7 +16,7 @@ skill-bench validate
   "max_execution_time": 30,
   "config": {
     "api_key": null,
-    "model": "gpt-4o"
+    "model": "gpt-6-luna"
   }
 }
 ```
@@ -88,7 +88,7 @@ The home file is named `~/skill-bench.json`, with no leading dot. Use it for sha
 
 | `provider` | Key variable | Default model | Also needs |
 |---|---|---|---|
-| `openai` | `SKILL_BENCH_OPENAI_API_KEY` | `gpt-4o` | |
+| `openai` | `SKILL_BENCH_OPENAI_API_KEY` | `gpt-6-luna` | [a model that supports tools](#openai) |
 | `anthropic` | `SKILL_BENCH_ANTHROPIC_API_KEY` | `claude-sonnet-5-6` | |
 | `gemini` | `SKILL_BENCH_GEMINI_API_KEY` | `gemini-3.8-flash` | [project and location](#gemini) |
 | `azure` | `SKILL_BENCH_AZURE_API_KEY` | `gpt-4` | [endpoint and deployment name](#azure) |
@@ -112,7 +112,7 @@ Write `base_url`, `request_path`, `endpoint`, `api_version`, `location`, `projec
 {
   "provider": "openai",
   "config": {
-    "model": "gpt-4o",
+    "model": "gpt-6-luna",
     "base_url": "https://gateway.example.com"
   }
 }
@@ -127,6 +127,12 @@ Rules for a base URL:
 - It must be an absolute `http` or `https` URL.
 - With a key, `http` is allowed only for localhost, unless you set `allow_insecure_base_url` to `true`. The check does not cover a full URL in `request_path`, so use `https` there.
 - Give the host only. A path such as `/v1` in `base_url` is dropped. To use another path, set `request_path`.
+
+### OpenAI
+
+SkillBench uses the Chat Completions API, and the agents need tools. OpenAI does not support tools there for every model: `gpt-6-astra` and `gpt-6.1-sol`, for example, need the Responses API, which SkillBench does not use. For `gpt-6-luna` and `gpt-6-sol`, SkillBench turns reasoning off in the agents' requests, because they accept tools only that way. The judge keeps the model's default.
+
+OpenAI shuts down `gpt-4o`, the default of earlier versions, on January 14, 2027. If your `skill-bench.json` names it, change `config.model`.
 
 ### Azure
 

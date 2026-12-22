@@ -40,7 +40,7 @@ module SkillBench
 
         assert_equal 'openai', config[:provider]
         assert_nil config[:config][:api_key]
-        assert_equal 'gpt-4o', config[:config][:model]
+        assert_equal 'gpt-6-luna', config[:config][:model]
         refute config[:config].key?(:location)
         refute config[:config].key?(:project_id)
       end

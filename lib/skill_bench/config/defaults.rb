@@ -23,7 +23,7 @@ module SkillBench
           command_argument_constraints: {},
           skill_sources: {},
           llm_providers_config: {
-            openai: { api_key: nil, model: 'gpt-4o' },
+            openai: { api_key: nil, model: 'gpt-6-luna' },
             anthropic: { api_key: nil, model: 'claude-sonnet-5-6' },
             gemini: {
               api_key: nil,
