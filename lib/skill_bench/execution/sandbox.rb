@@ -34,9 +34,9 @@ module SkillBench
         '-c', 'core.symlinks=false'
       ].freeze
 
-      # Scoring files at the source root. They stay out of the sandbox so an
-      # agent cannot read the rubric it is judged against.
-      HIDDEN_ROOT_FILES = %w[criteria.json metadata.json].freeze
+      # Harness files at the source root. They stay out of the sandbox so an agent
+      # cannot read the rubric it is judged against or the messages it gets next.
+      HIDDEN_ROOT_FILES = %w[criteria.json follow_ups.json metadata.json].freeze
 
       # Builds a hardened `git` argv: the binary, the hardening flags, then the
       # given subcommand and arguments. Single source of truth so every git

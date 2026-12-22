@@ -59,14 +59,14 @@ class SandboxTest < Minitest::Test
     fixtures = File.join(@source_dir, 'fixtures')
     FileUtils.mkdir_p(fixtures)
     [@source_dir, fixtures].each do |dir|
-      %w[criteria.json metadata.json].each { |name| File.write(File.join(dir, name), '{}') }
+      %w[criteria.json follow_ups.json metadata.json].each { |name| File.write(File.join(dir, name), '{}') }
     end
     File.write(File.join(@source_dir, 'task.md'), 'Do the task')
 
     SkillBench::Execution::Sandbox.run(@source_dir) do |sandbox|
       copied = Dir.glob('**/*', base: sandbox.path)
 
-      assert_equal %w[fixtures fixtures/criteria.json fixtures/metadata.json task.md test_file.txt], copied.sort
+      assert_equal %w[fixtures fixtures/criteria.json fixtures/follow_ups.json fixtures/metadata.json task.md test_file.txt], copied.sort
     end
   end
 
