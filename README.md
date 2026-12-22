@@ -2,9 +2,8 @@
 
 ![Ruby Skill Bench Logo](https://github.com/user-attachments/assets/056d7ca4-8671-41ec-9efb-e323b73fb135)
 
-![CodeRabbit Pull Request Reviews](https://img.shields.io/coderabbit/prs/github/igmarin/ruby-skill-bench?utm_source=oss&utm_medium=github&utm_campaign=igmarin%2Fruby-skill-bench&labelColor=171717&color=FF570A&link=https%3A%2F%2Fcoderabbit.ai&label=CodeRabbit+Reviews)
-
-[![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/igmarin/ruby-skill-bench)
+[![CodeRabbit Reviews](https://img.shields.io/badge/CodeRabbit-Reviews-FF570A?labelColor=171717)](https://coderabbit.ai)
+[![Ask DeepWiki](https://img.shields.io/badge/Ask-DeepWiki-0969DA)](https://deepwiki.com/igmarin/ruby-skill-bench)
 
 Ruby Skill Bench tells you whether a skill (a `SKILL.md` file of instructions for an AI coding agent) improves the agent's work. It gives the agent the same task twice, once without the skill and once with it. A judge model then scores each result separately against criteria you write. The report shows both scores, the difference, and a PASS or FAIL. The tool is a Ruby gem, but the tasks and skills can be about any language.
 
