@@ -62,6 +62,14 @@ module SkillBench
         assert_match(/Generated eval: custom-eval from skill: test-skill/, $stdout.string)
       end
 
+      def test_eval_generate_overwrites_only_with_force
+        EvalCommand.call(%w[generate test-skill])
+
+        assert_equal 1, EvalCommand.call(%w[generate test-skill])
+        assert_match(/Error: .* already exists. Use --force to overwrite/, $stderr.string)
+        assert_equal 0, EvalCommand.call(%w[generate test-skill --force])
+      end
+
       # Characterization test: Shows help for eval command
       def test_eval_help_shows_usage
         exit_code = EvalCommand.call(['help'])

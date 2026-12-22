@@ -90,8 +90,58 @@ module SkillBench
       assert_match(/Invalid eval name/, result[:response][:error][:message])
     end
 
-    def generate_from(reply)
-      generator = Evaluation::Generator.new(skill_name: 'test-skill', eval_name: 'test-skill-reply')
+    def test_refuses_an_existing_eval_before_the_paid_request
+      FileUtils.mkdir_p('evals/test-skill-reply')
+      Evaluation::Generator.any_instance.expects(:load_provider).never
+
+      result = Evaluation::Generator.new(skill_name: 'test-skill', eval_name: 'test-skill-reply').call
+
+      refute result[:success]
+      assert_equal 'evals/test-skill-reply already exists. Use --force to overwrite.', result[:response][:error][:message]
+    end
+
+    def test_writes_nothing_when_the_criteria_are_invalid
+      [criteria_reply(correctness: 50), criteria_reply(correctness: 100)].each do |reply|
+        result = generate_from(reply)
+
+        refute result[:success]
+        refute_path_exists 'evals/test-skill-reply'
+      end
+    end
+
+    def test_invalid_criteria_with_force_keep_the_existing_eval
+      write_existing_eval
+
+      result = generate_from(criteria_reply(correctness: 50), force: true)
+
+      refute result[:success]
+      assert_equal 'mine', File.read('evals/test-skill-reply/task.md')
+      assert_equal 'mine', File.read('evals/test-skill-reply/fixture.rb')
+    end
+
+    def test_force_replaces_the_task_and_criteria_only
+      write_existing_eval
+      reply = MockLLMClient.call(system_prompt: '', messages: [])[:result]
+
+      assert generate_from(reply, force: true)[:success]
+      assert_equal 'Create a service object that validates user input.', File.read('evals/test-skill-reply/task.md')
+      assert_equal 'mine', File.read('evals/test-skill-reply/fixture.rb')
+    end
+
+    private
+
+    def write_existing_eval
+      FileUtils.mkdir_p('evals/test-skill-reply')
+      %w[task.md fixture.rb].each { |file| File.write("evals/test-skill-reply/#{file}", 'mine') }
+    end
+
+    def criteria_reply(scores)
+      dimensions = scores.map { |name, max_score| { name: name, max_score: max_score } }
+      JSON.generate(task: 'New task', dimensions: dimensions, pass_threshold: 70, minimum_delta: 10)
+    end
+
+    def generate_from(reply, **)
+      generator = Evaluation::Generator.new(skill_name: 'test-skill', eval_name: 'test-skill-reply', **)
       generator.stubs(:load_provider).returns(stub(name: 'test', runtime: 'test', llm: 'test', merged_config: {}))
       client = stub(call: { success: true, result: reply })
       SkillBench::Clients::ProviderRegistry.stubs(:for).returns(client)
