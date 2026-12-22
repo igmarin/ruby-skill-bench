@@ -50,7 +50,7 @@ module SkillBench
       repo = @resolver.send(:resolve_source, config['source'])
 
       refute_nil repo, "Repository of pack #{pack} not found"
-      file = [config['tile'], 'directory.json'].compact.map { |name| File.join(repo, name) }.find { |path| File.exist?(path) }
+      file = [config['tile'] || 'tile.json', 'directory.json'].map { |name| File.join(repo, name) }.find { |path| File.exist?(path) }
 
       refute_nil file, "No skill list in #{repo}"
       JSON.parse(File.read(file)).fetch('skills')
