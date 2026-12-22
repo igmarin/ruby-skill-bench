@@ -57,7 +57,7 @@ Exact order for `skill-bench run <eval> --skill <name>`:
 1. `SkillBench::CLI` shifts the subcommand and calls `Cli::RunCommand`.
 2. `RunCommand` parses flags (`--skill`, `--pack`, `--format`, `--all`, `--evals-dir`, `--summary`, `--cache`). `--cache` sets `SKILL_BENCH_CACHE=1`.
 3. `Commands::Run` calls `Services::RunnerService.call`.
-4. `EvalResolver` loads `task.md` and `criteria.json`. Path with `/` is used as-is; otherwise `evals/` is prepended.
+4. `EvalResolver` loads `task.md` and `criteria.json`, and checks the optional `follow_ups.json`. Path with `/` is used as-is; otherwise `evals/` is prepended.
 5. `SkillResolverService` resolves skills (local path, `skill_sources`, or `--pack` via `Registry::PackResolver`).
 6. `ProviderResolver` builds a `Models::Provider` from `Config` (defaults, then `~/.skill-bench.json`, then `./skill-bench.json`, then `ENV`).
 7. `ContextLoaderService` / `Execution::ContextHydrator` reads skill files. Allowed extensions: `.md`, `.rb`, `.json`, `.yml`, `.yaml`, `.txt`. Per-file cap 50_000 bytes. Total cap 1_000_000 bytes. Symlinks are skipped. Empty context is an error.
@@ -100,7 +100,7 @@ Owns packing skill files into XML for the agent system prompt. Does not own skil
 
 ### `Agent::ReactAgent`
 
-Owns the Thought → Tool → Observation loop, capped at `max_iterations` (default 25). Tools: `read_file`, `write_file`, `run_command`. Does not own judging.
+Owns the Thought → Tool → Observation loop, capped at `max_iterations` (default 25). With follow-up messages the loop goes on after each final reply, and the cap covers the whole conversation, not each turn. Tools: `read_file`, `write_file`, `run_command`. Does not own judging.
 
 ### `Evaluation::Runner`
 

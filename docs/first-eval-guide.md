@@ -403,7 +403,7 @@ The iteration timeline shows every tool call the agent made. Watch for:
 }
 ```
 
-Default is 25. Complex Rails tasks often need 30–50+ steps.
+Default is 25, for the whole run including any follow-up messages. Complex Rails tasks often need 30–50+ steps.
 
 **JSON output:**
 

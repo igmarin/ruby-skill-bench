@@ -14,7 +14,7 @@ module SkillBench
         # @param messages [Array<Hash>] The conversation history.
         # @param config [Hash] Configuration for this step (client params, system prompt, working dir).
         # @return [Hash] Step outcome containing :continue (boolean), :result (hash, if finished),
-        #   :usage (token usage for this step), and :messages.
+        #   :usage (token usage for this step), and :messages (unless the step failed).
         def self.call(messages, config)
           messages = messages.dup
           client_result = Client.call(
@@ -38,7 +38,7 @@ module SkillBench
           tool_calls_array = Array(tool_calls)
           thought = content.to_s
 
-          return final_reply(content, usage) if tool_calls_array.empty?
+          return final_reply(content, usage, messages) if tool_calls_array.empty?
 
           if thought.strip.length.positive?
             warn "\n=== Agent Thought ==="
@@ -81,13 +81,15 @@ module SkillBench
         #
         # @param content [String, nil] The reply text.
         # @param usage [Hash] Token usage for this step.
+        # @param messages [Array<Hash>] The history, ending with this reply.
         # @return [Hash] A final step outcome; failed when the reply is blank.
-        def self.final_reply(content, usage)
+        def self.final_reply(content, usage, messages)
           text = content.to_s
           return empty_reply('Empty reply from LLM', usage) if text.strip.empty?
 
           {
             continue: false,
+            messages: messages,
             result: { success: true, response: { content: content } },
             usage: usage,
             iteration: build_iteration(thought: text, tools_used: [], observation_summary: '')

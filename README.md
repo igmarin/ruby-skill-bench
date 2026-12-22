@@ -333,6 +333,8 @@ Create a `UserRegistrationService` that:
 7. Includes RSpec tests that cover both success and failure paths
 ```
 
+**`follow_ups.json`** (optional) is a JSON array of user messages sent after the agent's replies, for skills that work over several turns. See the [testing guide](docs/testing-guide.md#3-follow-up-messages-follow_upsjson-optional).
+
 **`criteria.json`** tells the judge how to score the agent's output. See the [Scoring Engine](#scoring-engine) section for the full format.
 
 **Option B — Auto-Generated (from a skill):**
@@ -1009,7 +1011,7 @@ Containers launch with hardened security settings:
 - **File Size Limits:** Individual files in context hydration are limited to 50KB
 - **Total Context Size:** Total context size is limited to 1MB to prevent memory exhaustion
 - **Execution Timeout:** Commands are limited to a configurable timeout (default: 30 seconds)
-- **Max Iterations:** Agent loops are limited to prevent infinite loops. A run that hits the limit is still scored, on its diff and last message, and is flagged as cut off in every output format (`cut_off` in JSON). It is not added to the trend history
+- **Max Iterations:** Agent loops are limited to prevent infinite loops. The limit covers the whole run, across all follow-up turns. A run that hits the limit is still scored, on its diff and last message, and is flagged as cut off in every output format (`cut_off` in JSON). It is not added to the trend history
 
 ### API Key Security
 

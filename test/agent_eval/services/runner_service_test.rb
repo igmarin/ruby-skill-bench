@@ -531,6 +531,62 @@ module SkillBench
         refute_includes prompts.first, 'No code changes made.'
       end
 
+      def test_follow_ups_reach_both_agents_in_order_and_the_judge_sees_every_turn
+        write_openai_config
+        stub_trend_tracker
+        File.write(File.join(@eval_dir, 'follow_ups.json'), '["Are you sure?", "Final word?"]')
+        prompts = stub_judges
+        sent = Queue.new
+        stub_client do |system_prompt, messages|
+          asked = messages.select { |message| message[:role] == 'user' }.map { |message| message[:content] }
+          sent << [system_prompt.include?('Test skill'), asked]
+          final_reply("Reply #{asked.size}")
+        end
+
+        assert RunnerService.call(eval_name: 'test-eval', skill_names: ['test-skill'])[:success]
+
+        expected = [['Test task'], ['Test task', 'Are you sure?'], ['Test task', 'Are you sure?', 'Final word?']]
+        requests = Array.new(sent.size) { sent.pop }
+
+        [true, false].each { |skilled| assert_equal expected, requests.select { |run, _| run == skilled }.map(&:last) }
+        prompts.each do |prompt|
+          speakers = prompt.scan(/^### (Turn \d: \w+)$/).flatten
+
+          assert_equal ['Turn 1: User', 'Turn 1: Agent', 'Turn 2: User', 'Turn 2: Agent', 'Turn 3: User', 'Turn 3: Agent'], speakers
+        end
+      end
+
+      def test_editing_the_follow_ups_during_a_run_does_not_lose_the_run
+        write_openai_config
+        stub_trend_tracker
+        stub_judges
+        file = File.join(@eval_dir, 'follow_ups.json')
+        File.write(file, '["Are you sure?"]')
+        sent = Queue.new
+        stub_client do |_, messages|
+          sent << messages.last[:content] if messages.size > 1
+          final_reply('Done')
+        end
+        # Each sandbox calls this before its agent starts.
+        Execution::Sandbox.any_instance.stubs(:docker_available?).with { File.write(file, '["half-written') }.returns(false)
+
+        assert RunnerService.call(eval_name: 'test-eval', skill_names: ['test-skill'])[:success]
+        assert_equal ['Are you sure?'] * 2, Array.new(sent.size) { sent.pop }
+      end
+
+      def test_without_follow_ups_the_judge_sees_only_the_final_message
+        write_openai_config
+        stub_trend_tracker
+        prompts = stub_judges
+        stub_client { |_, messages| messages.size == 1 ? tool_reply('Looking') : final_reply('Done') }
+
+        RunnerService.call(eval_name: 'test-eval', skill_names: ['test-skill'])
+
+        assert_match(/## Agent Final Message\n\n<<FINAL_MESSAGE \h+>>\nDone\n/, prompts.first)
+        assert_includes prompts.first, "\n1. [success] read_file task.md\n"
+        refute_match(/## Conversation|Turn 1|\[turn/, prompts.first)
+      end
+
       private
 
       # Answers every agent request with the block's reply for its system prompt.

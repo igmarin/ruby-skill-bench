@@ -34,6 +34,21 @@ class SandboxTest < Minitest::Test
     end
   end
 
+  def test_run_hides_the_evals_follow_ups_but_keeps_same_named_fixtures
+    stub_docker
+    FileUtils.mkdir_p(File.join(@source_dir, 'fixtures'))
+    ['follow_ups.json', 'fixtures/follow_ups.json'].each { |file| File.write(File.join(@source_dir, file), '["Next"]') }
+
+    SkillBench::Execution::Sandbox.run(@source_dir) do |sandbox|
+      refute_path_exists File.join(sandbox.path, 'follow_ups.json')
+      assert_path_exists File.join(sandbox.path, 'fixtures', 'follow_ups.json')
+
+      committed = IO.popen(%w[git ls-files], chdir: sandbox.path, &:read)
+
+      assert_equal "fixtures/follow_ups.json\ntest_file.txt\n", committed
+    end
+  end
+
   # Fix (a): a pre-existing `.git` in the source must never be copied; the
   # sandbox creates its own fresh repository, so attacker-controlled repo
   # state (config diff/filter drivers, hooks) cannot reach host git ops.
