@@ -397,7 +397,7 @@ If a run fails, `success` is `false` and the cause is in `response.error.message
 </testsuite>
 ```
 
-Each eval is one test case. The message holds the context score. When it is empty, the run hit an error; use `--format json` to see it.
+Each eval is one test case. The message holds the context score. When a run fails with an error, the failure contains the error message.
 
 ### HTML
 
