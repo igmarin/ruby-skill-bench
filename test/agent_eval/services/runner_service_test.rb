@@ -174,6 +174,23 @@ module SkillBench
         assert_includes result[:response][:error][:message], 'Baseline'
       end
 
+      def test_sandbox_error_keeps_its_message_and_is_in_junit_output
+        write_openai_config
+        SkillBench::Execution::Sandbox.stubs(:run).raises(RuntimeError, 'Docker daemon is not running')
+
+        result = RunnerService.call(
+          eval_name: 'test-eval',
+          skill_names: ['test-skill']
+        )
+
+        refute result[:success]
+
+        message = 'Baseline agent failed: Docker daemon is not running'
+
+        assert_equal message, result[:response][:error][:message]
+        assert_includes SkillBench::OutputFormatter.format(result, format: :junit), message
+      end
+
       def test_call_enriches_evaluation_runner_error_with_metadata
         write_mock_config
 

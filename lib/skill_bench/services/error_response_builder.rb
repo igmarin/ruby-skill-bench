@@ -71,8 +71,7 @@ module SkillBench
       # @param phase [String] The phase that failed (e.g., 'baseline', 'context')
       # @return [Hash] Error result with metadata
       def agent_error(result, phase)
-        raw = result[:raw_response]
-        error_msg = raw&.dig(:response, :error, :message) || raw&.dig(:error, :message) || 'unknown error'
+        error_msg = agent_error_message(result[:raw_response])
         base_error_result("#{phase.capitalize} agent failed: #{error_msg}")
       end
 
@@ -96,6 +95,31 @@ module SkillBench
       end
 
       private
+
+      # Extracts the error message from the raw response of an agent or sandbox failure.
+      #
+      # @param raw [Object] The raw response from the agent or sandbox
+      # @return [String] The error message, or 'unknown error' when none is present
+      def agent_error_message(raw)
+        return 'unknown error' unless raw.is_a?(Hash)
+
+        response = raw[:response]
+        nested = response.is_a?(Hash) ? error_message(response[:error]) : nil
+        return nested if nested
+
+        error_message(raw[:error]) || 'unknown error'
+      end
+
+      # Reads a message from an error that is a String or a Hash with :message.
+      #
+      # @param error [Object] The error value
+      # @return [String, nil] The non-empty message, or nil
+      def error_message(error)
+        message = error.is_a?(Hash) ? error[:message] : error
+        return unless message.is_a?(String) && !message.empty?
+
+        message
+      end
 
       # Builds a base error result with metadata.
       #
