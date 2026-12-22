@@ -355,7 +355,7 @@ skill-bench run my-first-eval --skill=my-service
 
 1. **Resolve** — Load eval (`task.md` + `criteria.json`), skill (`SKILL.md`), and provider config
 2. **Baseline run** — Agent receives `task.md` as a prompt, no skill context → produces output A
-3. **Context run** — Agent receives `task.md` + `SKILL.md` as prompt → produces output B
+3. **Context run** — Agent receives `task.md` + `SKILL.md` as prompt → produces output B. The system prompt is the baseline's plus the skill section, so the skill is the only difference
 4. **Blind judging** — LLM judge scores output A and output B independently across the dimensions defined in `criteria.json`
 5. **Delta computation** — Compare scores, compute deltas, apply pass/fail logic
 6. **History recording** — Store result in `.skill-bench-trends.json` for trend tracking
