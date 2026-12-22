@@ -3,6 +3,8 @@ set -euo pipefail
 
 # Run a full skill-bench eval fully offline using the built-in `mock` provider.
 # No API keys and no network access are required.
+# Expect FAIL and exit code 1: the mock provider gives both runs the same score,
+# and the eval asks for an improvement of 10 points.
 
 # Always run from this script's own directory so the eval/skill resolve by path.
 cd "$(dirname "$0")"

@@ -19,9 +19,8 @@
 #
 #   bundle exec ruby examples/api/generate_scaffold.rb ; echo "exit=$?"
 #
-# A benign `Config load failed, using mock provider` line may appear on
-# stderr — that is how the provider resolver reports "no LLM config, falling
-# back to mock", which is exactly what we want here.
+# Expect `FAIL` and exit code 1. The mock provider gives both runs the same
+# score, and the generated criteria ask for an improvement.
 #
 # Public API surface this example exercises:
 #

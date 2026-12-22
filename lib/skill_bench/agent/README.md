@@ -1,18 +1,14 @@
-# Agent Subsystem
+# Agent
 
-Executes AI agents within isolated sandboxes.
-
-## Components
+Runs the model in a loop of thought, tool call and observation. `Services::AgentSpawnerService` starts it inside a sandbox.
 
 | File | Class | Purpose |
-|------|-------|---------|
-| `runner.rb` | `Agent::Runner` | Sets up prompt, hydrates context, kicks off ReactAgent |
-| `summary.rb` | `Agent::Summary` | Captures execution metadata for judge |
-| `react_agent.rb` | `Agent::ReactAgent` | Public entry point for ReAct loop |
-
-## Sub-components
-
-`react_agent/` — ReAct loop implementation:
-- `loop_runner.rb` — Main ReAct execution loop
-- `step.rb` — Single ReAct step
-- `tool_executor.rb` — Tool dispatch and execution
+| --- | --- | --- |
+| `react_agent.rb` | `Agent::ReactAgent` | Entry point |
+| `react_agent/loop_runner.rb` | `LoopRunner` | Repeats steps until the agent finishes or reaches `max_iterations` |
+| `react_agent/step.rb` | `Step` | One model call and its tool calls |
+| `react_agent/conversation.rb` | `Conversation` | Tracks turns when the eval has follow-up messages |
+| `react_agent/tool_executor.rb` | `ToolExecutor` | Runs tool calls and returns their results as messages |
+| `react_agent/tool_log.rb` | `ToolLog` | Records each call for the judge, without its output |
+| `runner.rb` | `Agent::Runner` | Not used by `skill-bench run` |
+| `summary.rb` | `Agent::Summary` | Not used by `skill-bench run` |

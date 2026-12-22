@@ -1,145 +1,132 @@
 # Contributing to Ruby Skill Bench
 
-Thank you for your interest in contributing to Ruby Skill Bench! This document provides guidelines and instructions for contributing to the project.
+## Set up
 
-## Development Setup
+You need Ruby 3.3 or newer, Bundler and Git. Docker is optional.
 
-### Prerequisites
+```bash
+git clone https://github.com/igmarin/ruby-skill-bench.git
+cd ruby-skill-bench
+bundle install
+bundle exec rake test
+```
 
-- Ruby >= 3.3
-- Bundler
-- Git
-- Docker (optional). Needed only for container-isolation work. Live Docker tests are opt-in: `SKILL_BENCH_DOCKER_TESTS=1 bundle exec rake test`. See [docs/docker.md](docs/docker.md).
+Read [docs/architecture.md](docs/architecture.md) before changing how a run works. Planned work is in [ROADMAP.md](ROADMAP.md).
 
-### Setting Up the Development Environment
+## Make a change
 
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/igmarin/ruby-skill-bench.git
-   cd ruby-skill-bench
-   ```
+1. Fork the repository and create a branch: `git checkout -b fix/short-name`.
+2. Write a failing test under `test/`, then the smallest change that passes it. Cover the failure path too.
+3. Run the checks below.
+4. Update the docs and `CHANGELOG.md` when behavior changes.
+5. Commit with a `type: subject` message, for example `fix: reject empty tasks`.
+6. Open a pull request. Say what changed and why, and link the issue.
 
-2. Install dependencies:
-   ```bash
-   bundle install
-   ```
+## Checks
 
-3. Run the test suite:
-   ```bash
-   bundle exec rake test
-   ```
+CI runs all of these on every supported Ruby version:
 
-4. Run RuboCop for code style checking:
-   ```bash
-   bundle exec rubocop
-   ```
+```bash
+bundle exec rake test
+bundle exec rubocop
+bundle exec rake reek
+bundle exec rake yard:coverage
+bundle exec bundle-audit check --update
+```
 
-## Code Style and Conventions
+`bundle exec rake` runs RuboCop, Reek and the tests, but not the other two. Use `rake reek`, not plain `reek`, which reads stdin when it is not in a terminal.
 
-### Ruby Style Guide
+## Tests
 
-- Follow the [Ruby Style Guide](https://rubystyle.guide/)
-- Use `# frozen_string_literal: true` at the top of every Ruby file
-- Use meaningful variable and method names
-- Keep methods under 20 lines when possible
-- Use single quotes for strings unless interpolation is needed
+The suite uses Minitest, Mocha and WebMock. It makes no real HTTP requests. Coverage is written to `coverage/` on every run.
 
-### Service Object Pattern
+```bash
+# One file
+bundle exec ruby -Itest test/dimension_test.rb
 
-- Use the `.call` class method pattern for service objects
-- Return standardized response hashes: `{ success: true/false, response: { ... } }`
-- Include YARD documentation for all public methods
+# Live Docker tests, which build the sandbox image
+SKILL_BENCH_DOCKER_TESTS=1 bundle exec ruby -Itest test/evaluator/sandbox_docker_live_test.rb
+```
 
-### Error Handling
+| Directory | Covers |
+| --- | --- |
+| `test/cli/` | CLI commands |
+| `test/agent_eval/` | `Commands::*`, run services, Rails templates |
+| `test/services/` | Formatters, cost, cache, skill resolution, templates |
+| `test/evaluator/` | Provider clients, config, sandbox, agent loop, `run_command` |
+| `test/judge/` | Judge replies and variance |
+| `test/models/` | Eval, skill, criteria and follow-up models |
+| `test/registry/` | Pack resolution |
+| `test/tools/` | File tools |
+| `test/agent/`, `test/history_recorder/` | Agent helpers and the old history recorder |
+| `test/evals/` | Fixtures of the bundled evals |
 
-- Use the `ResponseBuilder` service object for standardized error responses
-- Log errors using `SkillBench::ErrorLogger.log_error`
-- Always include backtrace information in error logs
+The remaining tests are directly under `test/`.
 
-### Testing
+- A test that writes files works in a temporary directory and restores the original one in `teardown`.
+- `test/test_helper.rb` removes provider variables from the environment. A test that sets one must restore it.
+- `WebMock::NetConnectNotAllowedError` means a request has no stub. Add or fix the stub.
+- "E2E sibling repositories not present" is a normal skip. Those tests need `agent-mcp-runtime` cloned next to this repository.
 
-- Write tests for all new features and bug fixes
-- Use Minitest as the testing framework
-- Follow the TDD (Test-Driven Development) approach when possible
-- Test both success and failure paths
-- Use descriptive test method names
+## Code style
 
-### Documentation
+RuboCop, Reek and the YARD check enforce most rules. See `.rubocop.yml` and `.reek.yml` for the limits. In addition:
 
-- Add YARD documentation for all public methods
-- Include `@param`, `@return`, and `@raise` tags
-- Write clear and concise documentation
-- Update the README when adding new features
+- Start every Ruby file with `# frozen_string_literal: true`.
+- Give service objects a `.call` class method.
+- When a service can fail, return `{ success:, response: }`, with the reason at `response[:error][:message]`. Services that cannot fail may return a plain value.
+- Document public and protected methods with YARD, including `@param`, `@return` and `@raise`.
+- Log errors with `SkillBench::ErrorLogger.log_error`.
+- Use `Clients::ResponseBuilder` for provider errors and `Services::ErrorResponseBuilder` for run errors.
 
-## Contribution Workflow
+## Add a provider
 
-### 1. Fork and Branch
+Copy `lib/skill_bench/clients/providers/xai.rb` for an API that is compatible with OpenAI. This example adds `my_ai`:
 
-1. Fork the repository on GitHub
-2. Create a new branch for your feature or bugfix:
-   ```bash
-   git checkout -b feature/your-feature-name
-   ```
+1. Create `lib/skill_bench/clients/providers/my_ai.rb`. Subclass `BaseClient`, register the class with `ProviderRegistry.register(:my_ai, self)`, and define `provider_name`, `base_url` and `request_path`. Put the API version in `request_path`, because its leading `/` drops any path in `base_url`.
+2. If the API differs from OpenAI's, also override `request_headers`, `request_body`, `extract_message`, `extract_usage` or `missing_config_keys`.
+3. Require the file in `lib/skill_bench/clients/all.rb`.
+4. Add the settings and default model to `lib/skill_bench/clients/provider_schemas.rb`. This adds `init --my_ai`, the help entry and the name that `validate` accepts.
+5. Add the class to the `InstanceVariableAssumption` exclusions in `.reek.yml`.
+6. Add tests in `test/evaluator/clients/providers/`, and the provider name to the list in `test/test_helper.rb`.
+7. Add the provider to [docs/configuration.md](docs/configuration.md).
 
-### 2. Make Changes
+`SKILL_BENCH_MY_AI_API_KEY` and `SKILL_BENCH_MY_AI_MODEL` then work without more code. If users must set a `base_url`, `endpoint`, `location`, `project_id` or `api_version` through the environment, also map those variables in `lib/skill_bench/config/env_overrides.rb`, with the same `SKILL_BENCH_<PROVIDER>_<SETTING>` names. Without that mapping the agent sees them but the judge does not. A default other than the model, such as `location`, must also be in `lib/skill_bench/config/defaults.rb` for the judge to use it.
 
-- Write clear, descriptive commit messages
-- Follow the commit message format: `type: subject`
-- Keep commits focused and atomic
+Cost shows as `—` until the model has a price in `lib/skill_bench/services/cost_calculator.rb`.
 
-### 3. Test Your Changes
+## Add a command
 
-- Run the full test suite: `bundle exec rake test`
-- Run RuboCop: `bundle exec rubocop`
-- Ensure all tests pass and code style is compliant
+`lib/skill_bench/cli/init_command.rb` and `lib/skill_bench/commands/init.rb` are a small pair to copy. This example adds `skill-bench my`:
 
-### 4. Submit a Pull Request
+1. Create `lib/skill_bench/cli/my_command.rb` with `Cli::MyCommand.call(argv)`. It parses options, returns an integer exit code and never calls `exit`.
+2. Require it in `lib/skill_bench/cli.rb` and add `when 'my'` to `CLI#call`.
+3. If the command writes files or needs its own logic, put that in `lib/skill_bench/commands/my_command.rb` and require it in `lib/skill_bench.rb`. Use the same keyword names in both classes.
+4. Add the command to `lib/skill_bench/cli/help_printer.rb`.
+5. Add tests in `test/cli/`, and in `test/agent_eval/commands/` for step 3.
+6. Add the command to the README.
 
-1. Push your branch to your fork:
-   ```bash
-   git push origin feature/your-feature-name
-   ```
+Make private class methods with `private_class_method`. A plain `private` has no effect on `def self.`. RuboCop still requires a comment on them.
 
-2. Create a pull request on GitHub
-3. Provide a clear description of your changes
-4. Link to any relevant issues
+## Releases
 
-## Code Review Process
+Maintainers release the gem:
 
-All pull requests undergo code review. Be prepared to:
+1. Update `lib/skill_bench/version.rb` and `CHANGELOG.md`.
+2. Run `bundle exec rake package:verify` to build the gem and check its files.
+3. Tag the release and publish the gem.
+4. Update the release tag in the GitHub Action example in [docs/testing-guide.md](docs/testing-guide.md#ci-and-the-github-action).
 
-- Explain your design decisions
-- Address reviewer feedback
-- Make requested changes
-- Update documentation as needed
+## Report a problem
 
-## Release Process
+Use the [issue templates](https://github.com/igmarin/ruby-skill-bench/issues/new/choose). Remove API keys from anything you paste.
 
-Releases are managed by the maintainers. The process includes:
+Do not open a public issue for a security problem. Follow [SECURITY.md](SECURITY.md).
 
-1. Updating the version number in `lib/skill_bench/version.rb`
-2. Updating the CHANGELOG
-3. Creating a git tag
-4. Building and publishing the gem
+## Conduct
 
-## Reporting Issues
-
-When reporting issues, please include:
-
-- Ruby version
-- SkillBench version
-- Steps to reproduce the issue
-- Expected behavior
-- Actual behavior
-- Error messages and stack traces
-
-## Security Considerations
-
-To report a security vulnerability, please follow the process in
-[SECURITY.md](SECURITY.md): do not open a public issue — use GitHub's private
-vulnerability reporting or email the maintainer at
-[ismael.marin@gmail.com](mailto:ismael.marin@gmail.com).
+This project follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## License
 
-By contributing to Ruby Skill Bench, you agree that your contributions will be licensed under the MIT License.
+Contributions are licensed under the [MIT License](LICENSE).
