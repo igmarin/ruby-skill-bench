@@ -224,6 +224,13 @@ module SkillBench
       assert_includes output, 'connection refused'
     end
 
+    def test_format_batch_notes_cut_off_runs
+      results = [{ pass: true, eval_name: 'long-eval', cut_off: %w[baseline context] }]
+      output = OutputFormatter.format_batch(results: results, summary: { total: 1, passed: 1, failed: 0 })
+
+      assert_includes output, 'PASS  long-eval — Cut off at the step limit (max_iterations): baseline, context'
+    end
+
     def test_batch_exit_code_returns_0_when_all_pass
       aggregate = build_aggregate(passed: 2, failed: 0)
 

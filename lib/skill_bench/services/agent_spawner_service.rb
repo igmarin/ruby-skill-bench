@@ -62,7 +62,6 @@ module SkillBench
             max_iterations: max_iterations
           )
 
-          status = agent_result[:success] ? :success : :error
           final_answer = agent_result.dig(:response, :content) || ''
           diff = Execution::Sandbox.capture_diff(sandbox.path)
           iterations = agent_result.dig(:response, :iterations) || []
@@ -72,7 +71,7 @@ module SkillBench
 
           {
             result: output,
-            status: status,
+            status: run_status(agent_result),
             runtime: @provider.runtime,
             usage: usage,
             raw_response: agent_result,
@@ -88,6 +87,16 @@ module SkillBench
           raw_response: { error: e.message, backtrace: e.backtrace },
           iterations: []
         }
+      end
+
+      # Maps the agent result to a run status.
+      #
+      # @param agent_result [Hash] The ReactAgent result
+      # @return [Symbol] :success, :cut_off when the step limit ended the run, or :error
+      def run_status(agent_result)
+        return :success if agent_result[:success]
+
+        agent_result.dig(:response, :cut_off) ? :cut_off : :error
       end
 
       # Builds client parameters for the ReactAgent.

@@ -239,6 +239,7 @@ Spawns and executes LLM agents for evaluation.
 ```ruby
 result = AgentSpawnerService.call(evaluation, system_prompt, provider, config)
 # => { result: '...', status: :success, iterations: [...] }
+# status is :cut_off when the run hit max_iterations, :error on a provider or network failure
 ```
 
 ### ContextLoaderService
