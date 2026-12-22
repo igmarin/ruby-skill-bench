@@ -474,7 +474,7 @@ jobs:
       SKILL_BENCH_ANTHROPIC_API_KEY: ${{ secrets.SKILL_BENCH_ANTHROPIC_API_KEY }}
     steps:
       - uses: actions/checkout@v4
-      - uses: igmarin/ruby-skill-bench@v2.1.1
+      - uses: igmarin/ruby-skill-bench@v2.2.0
         with:
           evals-dir: evals
           skill: my-skill

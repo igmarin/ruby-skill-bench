@@ -3,7 +3,7 @@
 # ---------------------------------------------------------------------------
 # Add this to a downstream repo to gate a skill change on every run:
 #
-#   - uses: igmarin/ruby-skill-bench@v2.1.1
+#   - uses: igmarin/ruby-skill-bench@v2.2.0
 #     with:
 #       evals-dir: evals
 #       skill: skills/greeting-skill
