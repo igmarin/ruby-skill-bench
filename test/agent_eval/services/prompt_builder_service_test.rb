@@ -59,6 +59,37 @@ module SkillBench
         end
       end
 
+      def test_warns_when_the_source_directory_is_outside_the_project
+        FileUtils.mkpath(File.join(@tmp_dir, 'eval', 'source'))
+        FileUtils.mkpath(File.join(@tmp_dir, 'project'))
+        File.write(File.join(@tmp_dir, 'eval', 'source', 'app.rb'), 'SOURCE_SENTINEL')
+        evaluation = @evaluation.class.new('Test task', { 'context_mode' => 'skill_bundle_xml' }, '../eval')
+
+        Dir.chdir(File.join(@tmp_dir, 'project')) do
+          prompt = nil
+          out, err = capture_io { prompt = PromptBuilderService.build_baseline(evaluation) }
+
+          refute_includes prompt, 'SOURCE_SENTINEL'
+          assert_empty out
+          assert_match(%r{^Warning: files in ../eval/source were left out of the prompt: .* is outside the project directory}, err)
+        end
+      end
+
+      def test_warns_about_each_skipped_file
+        in_skill_bundle_eval do |evaluation|
+          source = File.join(evaluation.path, 'source')
+          FileUtils.mkpath(source)
+          File.write(File.join(source, 'app.rb'), 'code')
+
+          assert_silent { PromptBuilderService.build_baseline(evaluation) }
+
+          File.write(File.join(source, 'large.rb'), 'x' * 50_001)
+          _, err = capture_io { PromptBuilderService.build_baseline(evaluation) }
+
+          assert_equal "Warning: files in #{source} were left out of the prompt: large.rb (over 50000 bytes)\n", err
+        end
+      end
+
       def test_build_context_with_skill_bundle_xml_and_source
         @evaluation = Struct.new(:task, :metadata, :path).new(
           'Test task',
@@ -116,12 +147,14 @@ module SkillBench
 
         SkillBench::Execution::ContextHydrator.stubs(:call).returns(
           success: false,
-          response: { context: '' }
+          response: { error: { message: 'boom' } }
         )
 
-        baseline = PromptBuilderService.build_baseline(@evaluation)
+        baseline = nil
+        _, err = capture_io { baseline = PromptBuilderService.build_baseline(@evaluation) }
         result = PromptBuilderService.build_context(@evaluation, @skills, skill_context, baseline)
 
+        assert_includes err, 'boom'
         assert_only_skill_section_added(baseline, result, skill_context)
 
         FileUtils.rm_rf(source_dir)

@@ -317,7 +317,7 @@ Normally the context agent gets the text of `SKILL.md` and nothing else from the
 | `evals/skills/<category>/<skill>/<eval>` | `skills/<category>/<skill>/` |
 | `evals/workflows/<name>/<eval>` | `workflows/<name>/` |
 
-Only top-level `.md`, `.rb`, `.json`, `.yml`, `.yaml` and `.txt` files inside the project are read. A file over 50,000 bytes is skipped without a message. If the total is over 1,000,000 bytes, nothing is inlined. These limits do not apply to `SKILL.md` or `task.md`.
+Only top-level `.md`, `.rb`, `.json`, `.yml`, `.yaml` and `.txt` files inside the current directory are read. Symlinks and files over 50,000 bytes are skipped. If the total is over 1,000,000 bytes, or the directory is outside the current directory, nothing is inlined. A warning on stderr says what was left out and why. These limits do not apply to `SKILL.md` or `task.md`.
 
 ## Response cache
 

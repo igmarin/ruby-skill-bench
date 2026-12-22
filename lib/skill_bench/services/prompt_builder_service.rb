@@ -83,7 +83,7 @@ module SkillBench
         evaluation.metadata['context_mode'] == 'skill_bundle_xml'
       end
 
-      # Inlines the files of a directory.
+      # Inlines the files of a directory. Warns on stderr about files that are left out.
       #
       # @param path [String, nil] The directory to inline
       # @return [String] The files as XML, or an empty string if unavailable
@@ -91,7 +91,11 @@ module SkillBench
         return '' unless path
 
         result = Execution::ContextHydrator.call(source_path: path, base_path: Pathname.new(Dir.pwd))
-        result[:success] ? result[:response][:context] : ''
+        response = result[:response]
+        left_out = result[:success] ? Array(response[:skipped]).join(', ') : response.dig(:error, :message)
+        warn "Warning: files in #{path} were left out of the prompt: #{left_out}" unless left_out.empty?
+
+        result[:success] ? response[:context] : ''
       end
 
       # Finds the eval's own `source/` directory.

@@ -106,7 +106,7 @@ See [configuration.md](configuration.md) for the settings that reach both.
 
 ### `Execution::ContextHydrator`
 
-Inlines files as XML, only for evals whose `metadata.json` has `"context_mode": "skill_bundle_xml"`. It reads the eval's `source/` directory into both prompts. Without one, it reads the inferred skill directory into the context prompt only. Only top-level `.md`, `.rb`, `.json`, `.yml`, `.yaml` and `.txt` files are read. Symlinks and files over 50,000 bytes are skipped. If the total exceeds 1,000,000 bytes, nothing is inlined.
+Inlines files as XML, only for evals whose `metadata.json` has `"context_mode": "skill_bundle_xml"`. It reads the eval's `source/` directory into both prompts. Without one, it reads the inferred skill directory into the context prompt only. Only top-level `.md`, `.rb`, `.json`, `.yml`, `.yaml` and `.txt` files are read. Symlinks and files over 50,000 bytes are skipped. If the total exceeds 1,000,000 bytes, or the directory is outside the current directory, nothing is inlined. `PromptBuilderService` warns on stderr about everything left out.
 
 ### Two output formatters
 
