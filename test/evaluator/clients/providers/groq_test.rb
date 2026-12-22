@@ -65,6 +65,7 @@ module SkillBench
 
         def test_own_gateway_and_request_path_keep_their_url
           assert_requested_url 'https://gateway.example.com/chat/completions', base_url: 'https://gateway.example.com'
+          assert_requested_url 'https://api.groq.com.example.com/chat/completions', base_url: 'https://api.groq.com.example.com'
           assert_requested_url 'https://api.groq.com/other', request_path: '/other'
         end
 

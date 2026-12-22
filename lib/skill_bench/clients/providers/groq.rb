@@ -39,7 +39,7 @@ module SkillBench
         #
         # @return [String]
         def request_path
-          @request_path_config || (base_url.start_with?(HOST) ? '/openai/v1/chat/completions' : '/chat/completions')
+          @request_path_config || ("#{base_url}/".start_with?("#{HOST}/") ? '/openai/v1/chat/completions' : '/chat/completions')
         end
       end
     end
