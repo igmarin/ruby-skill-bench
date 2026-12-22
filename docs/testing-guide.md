@@ -189,7 +189,7 @@ skill-bench run my-eval --skill my-skill
 - The eval is a name (`my-eval` means `evals/my-eval`) or a path containing a slash.
 - `--skill` is required. It takes a name found under `skills/`, or a path to a directory with a `SKILL.md`. Repeat it to load several skills together. With `--pack`, names come from the pack's registry instead. See [finding skills](configuration.md#finding-skills).
 - The agent gets the text of `SKILL.md`. Other files in the skill directory are not sent by default.
-- The provider comes from `skill-bench.json`. There is no `--provider` flag. Always check the `Provider:` line in the output: with a missing or broken config, `run` warns and uses `mock`.
+- The provider comes from `skill-bench.json`. There is no `--provider` flag. With a missing or invalid config, `run` stops with a configuration error. To work offline, create the file with `skill-bench init --mock`.
 
 | Option | Effect |
 |--------|--------|
@@ -278,9 +278,9 @@ The skill name, both variants and `--eval` are required. A variant is a skill na
 ```
 
 - `Delta` is A minus B, so put the new version in A.
-- Read the last line for the verdicts. The exit code is 1 even when both variants pass.
+- Read the last line for the verdicts. The exit code is 0 when both variants pass, and 1 otherwise.
 - The output is always this table, including with `--format json`.
-- If a variant fails to run, its error is printed above an empty table.
+- If a variant fails to run, its error is printed above an empty table. If the judge's reply could not be scored, use `run` with that variant's skill to see details.
 - There is no `--runs`. For a decision you can rely on, see [comparing two versions](recommended-usage.md#compare-two-versions-of-a-skill).
 
 ## Verdict and exit codes

@@ -60,13 +60,14 @@ module SkillBench
         puts "#{label}: #{note}" if note
       end
 
-      # Prints why a variant has no scores, if it failed.
+      # Prints why a variant has no scores, if it failed. Prefers the summary,
+      # because a judge error message can quote the judge's reply.
       #
       # @param label [String] Variant label
       # @param result [Hash] Evaluation result
       def print_error(label, result)
-        message = result.dig(:response, :error, :message)
-        puts "#{label}: Error: #{message}" if message
+        text = result.dig(:response, :error, :summary) || result.dig(:response, :error, :message)
+        puts "#{label}: Error: #{text}" if text
       end
 
       # Prints dimension score comparison.

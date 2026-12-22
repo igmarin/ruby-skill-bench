@@ -94,7 +94,7 @@ Useful options for `run`:
 | `--evals-dir DIR` | Run every eval under another directory |
 | `--summary` | Print a JSON summary of a batch run |
 
-`run` exits with 0 when every eval passes and 1 when one fails or an error stops the run. `compare` currently always exits with 1, so read its table instead of its exit code.
+`run` exits with 0 when every eval passes and 1 when one fails or an error stops the run. `compare` exits with 0 when both variants pass, and 1 otherwise.
 
 The [testing guide](docs/testing-guide.md) covers the eval files, output formats, batch runs and `compare` in full.
 

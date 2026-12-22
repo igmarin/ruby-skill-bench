@@ -52,7 +52,7 @@ module SkillBench
 
       def test_an_unusable_config_is_an_error_and_never_the_mock_provider
         {
-          nil => 'not found',
+          nil => 'Create it with `skill-bench init --openai`',
           '{ "api_key": "sk_secret" oops' => 'not valid JSON',
           '[]' => 'must be a Hash',
           '{"max_execution_time": 30}' => 'no "provider"'

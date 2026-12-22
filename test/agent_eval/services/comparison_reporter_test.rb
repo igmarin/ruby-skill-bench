@@ -63,6 +63,15 @@ module SkillBench
         refute_includes $stdout.string, 'pack:rails: Error'
       end
 
+      def test_call_prints_the_summary_not_the_judge_reply
+        judged = Judge::Response.call(json: 'SECRET-REPLY is not JSON')
+
+        ComparisonReporter.call(@result_a, judged, 'pack:rails', 'pack:hanami')
+
+        assert_includes $stdout.string, "pack:hanami: Error: The judge's reply could not be scored."
+        refute_includes $stdout.string, 'SECRET-REPLY'
+      end
+
       def test_call_returns_early_when_reports_missing
         result_a = { response: {} }
         result_b = { response: {} }
