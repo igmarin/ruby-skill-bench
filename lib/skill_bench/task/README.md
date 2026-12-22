@@ -1,23 +1,16 @@
-# Task Subsystem
-
-Manages individual evaluation tasks.
-
-## Components
+# Task
 
 | File | Class | Purpose |
-|------|-------|---------|
-| `directory_finder.rb` | `Task::DirectoryFinder` | Finds the root task or nested task directories in sorted order |
-| `evaluator.rb` | `Task::Evaluator` | Orchestrates baseline + context runs + judge scoring |
-| `file_reader.rb` | `Task::FileReader` | Safely reads task.md and criteria.json |
-
-## Find eval task directories
+| --- | --- | --- |
+| `directory_finder.rb` | `Task::DirectoryFinder` | Finds eval directories for `--all` and `--evals-dir` |
+| `evaluator.rb` | `Task::Evaluator` | Deprecated, and it no longer works with the current judge |
+| `file_reader.rb` | `Task::FileReader` | Used only by `Task::Evaluator` |
 
 ```ruby
 require 'pathname'
 require 'skill_bench'
 
-root = Pathname.new('evals')
-task_dirs = SkillBench::Task::DirectoryFinder.call(root)
+SkillBench::Task::DirectoryFinder.call(Pathname.new('evals'))
 ```
 
-When `evals/task.md` exists, the result contains only `evals`. Otherwise, it contains the nested directories with a `task.md`, sorted by path. `SkillBench::Runner.discover_task_dirs` remains available for older callers.
+If `evals/task.md` exists, the result is `evals` alone. Otherwise it is every nested directory that has a `task.md`, sorted by path.
