@@ -25,7 +25,7 @@ module SkillBench
         config = Defaults.config
 
         assert config[:llm_providers_config].key?(:openai)
-        assert_equal 'gpt-4o', config[:llm_providers_config][:openai][:model]
+        assert_equal 'gpt-6-luna', config[:llm_providers_config][:openai][:model]
       end
 
       def test_config_has_gemini_provider

@@ -59,7 +59,7 @@ module SkillBench
         end
 
         assert_match(/provider 'openai'.*not a valid hash/, stderr)
-        assert_equal 'gpt-4o', Config.model
+        assert_equal 'gpt-6-luna', Config.model
       end
     end
 
@@ -85,7 +85,7 @@ module SkillBench
       Config.current_llm_provider = 'openai'
 
       assert_equal :openai, Config.current_llm_provider
-      assert_equal 'gpt-4o', Config.model
+      assert_equal 'gpt-6-luna', Config.model
     end
 
     def test_null_current_provider_config_is_ignored

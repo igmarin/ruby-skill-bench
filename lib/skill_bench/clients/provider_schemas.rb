@@ -8,7 +8,7 @@ module SkillBench
       PROVIDER_SCHEMAS = {
         openai: {
           api_key: nil,
-          model: 'gpt-4o'
+          model: 'gpt-6-luna'
         }.freeze,
         anthropic: {
           api_key: nil,
