@@ -76,6 +76,17 @@ module SkillBench
                      JSON.parse(SummaryFormatter.format(aggregate))['errors']
       end
 
+      # JSON parse errors quote the bytes of the invalid file; provider messages can be binary strings.
+      def test_error_messages_with_invalid_bytes_do_not_break_the_json
+        ["bad \xFF".dup, "bad \xFF".b].each do |message|
+          results = [{ success: false, eval_name: 'evals/bad', response: { error: { message: message } } }]
+
+          summary = JSON.parse(SummaryFormatter.format(results: results, summary: { total: 1, passed: 0, failed: 1 }))
+
+          assert_equal "bad \uFFFD", summary['errors'].first['message']
+        end
+      end
+
       def test_output_is_pretty_printed
         output = SummaryFormatter.format(sample_aggregate)
 

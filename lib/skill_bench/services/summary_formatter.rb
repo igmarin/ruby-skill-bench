@@ -53,12 +53,13 @@ module SkillBench
       end
 
       # Lists the evals that failed with an error, such as an invalid file, and why.
+      # Messages can quote bytes that are not valid UTF-8, which JSON refuses.
       #
       # @return [Hash] {:errors} with one entry per eval, or empty when there are none.
       def failed_with_error
         entries = results.filter_map do |result|
           message = result.dig(:response, :error, :message)
-          { eval_name: result[:eval_name], message: message } if message
+          { eval_name: result[:eval_name], message: message.to_s.dup.force_encoding(Encoding::UTF_8).scrub } if message
         end
         entries.empty? ? {} : { errors: entries }
       end
