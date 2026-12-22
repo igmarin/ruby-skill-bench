@@ -333,7 +333,7 @@ skill-bench compare my-service \
   --cache
 ```
 
-A single `run` gains almost nothing, because judge requests are never identical. The cache is in memory only, is not used with `--runs` above 1, and reused replies still count in the reported tokens and cost.
+A single `run` gains almost nothing, because judge requests are never identical. Failed requests are not cached. The cache is in memory only, is not used with `--runs` above 1, and reused replies still count in the reported tokens and cost.
 
 ## Checking your setup
 
