@@ -468,6 +468,21 @@ module SkillBench
         assert_nil result[:response][:trend]
       end
 
+      def test_failed_trend_write_keeps_the_scored_report
+        write_openai_config
+        stub_judges
+        stub_client { final_reply('Done') }
+        TrendTracker::Persistence.any_instance.stubs(:write).returns({ success: false, error: { message: 'Permission denied' } })
+        result = nil
+
+        _out, err = capture_io { result = RunnerService.call(eval_name: 'test-eval', skill_names: ['test-skill']) }
+
+        assert result[:success]
+        assert_equal 100, result[:response][:report].context_total
+        assert_nil result[:response][:trend]
+        assert_includes err, 'Permission denied'
+      end
+
       def test_finished_runs_are_not_flagged_as_cut_off
         write_openai_config
         stub_trend_tracker

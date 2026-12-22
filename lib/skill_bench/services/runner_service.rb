@@ -174,8 +174,8 @@ module SkillBench
         return enrich_error_result(result, evaluation, provider) unless result[:success]
 
         cut_off = cut_off_runs(context)
+        # A failed trend write is logged by the recorder and does not discard a paid run.
         trend_result = cut_off.empty? ? trend_recorder.call(result, eval_name, skill_names) : NOT_RECORDED
-        return enrich_error_result(trend_result, evaluation, provider) unless trend_result[:success]
 
         {
           success: true,

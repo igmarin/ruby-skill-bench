@@ -409,7 +409,7 @@ A single self-contained page for one eval: scores, verdict and iteration timelin
 
 ## Trends file
 
-Every scored run, PASS or FAIL, adds an entry to `.skill-bench-trends.json` in the current directory. `--runs` adds one entry with the means, or none if any scored repeat was cut off. Runs that fail with an error or are cut off add nothing.
+Every scored run, PASS or FAIL, adds an entry to `.skill-bench-trends.json` in the current directory. `--runs` adds one entry with the means, or none if any scored repeat was cut off. Runs that fail with an error or are cut off add nothing. If the file cannot be written, the error goes to stderr and the report has no trend.
 
 The trend is in the JSON output only:
 
