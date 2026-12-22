@@ -31,7 +31,7 @@ module SkillBench
 
         success_data = data.slice(:current_llm_provider, :max_execution_time, :allowed_commands, :allow_host_execution, :command_argument_constraints, :skill_sources).compact
         success_data[:current_llm_provider] ||= data[:provider] if data.key?(:provider)
-        success(success_data.merge(providers: normalized_providers(data[:providers])))
+        success(success_data.merge(providers: with_config_model(normalized_providers(data[:providers]), data)))
       rescue JSON::ParserError => e
         log_parse_error(e)
         failure('Failed to parse config file')
@@ -58,6 +58,16 @@ module SkillBench
             warn "Warning: provider '#{provider}' in config file at #{@path} is not a valid hash. Skipping."
           end
         end
+      end
+
+      # Adds the model under `config`, the shape `skill-bench init` writes, to its
+      # provider. A model in the `providers` section wins.
+      def with_config_model(providers, data)
+        name = data[:provider].to_s.strip.to_sym
+        config = data[:config]
+        return providers if name.empty? || !config.is_a?(Hash) || !config[:model]
+
+        providers.merge(name => { model: config[:model] }.merge(providers[name] || {}))
       end
 
       def warn_invalid_providers

@@ -129,7 +129,7 @@ This file defines the evaluation dimensions, weights, and thresholds:
 | `context` | string | Yes | Shown to the judge. Describes what the eval measures. |
 | `dimensions` | array | Yes | Array of `{ name, max_score }` objects. Must include all 5 core dimensions. `max_score` values must sum to exactly 100. |
 | `pass_threshold` | integer | No | Minimum context score to pass. Default: 70. |
-| `minimum_delta` | integer | No | Minimum improvement over baseline to pass. Default: 10. |
+| `minimum_delta` | integer | No | Minimum improvement over baseline to pass. Default: 10. May be negative, see [Should-not-trigger evals](#should-not-trigger-evals). |
 | `description` (per dimension) | string | No | Overrides the built-in default description for that dimension. |
 
 **Custom dimension descriptions** are especially useful when a skill has specific hard rules. For example, if your skill requires the `.call` pattern, you can tell the judge exactly what to look for:
@@ -234,6 +234,19 @@ Workflows are sequences of skills or complex orchestrations (e.g., the full TDD 
 ```
 
 Correctness is weighted higher because workflows are judged on end-to-end success. The `minimum_delta` is also higher (15 vs 10) because workflows are expected to show stronger skill impact.
+
+### Should-not-trigger evals
+
+Some evals check that a skill stays out of the way, for example answering a question without editing code. The right result is "no worse than the baseline", so do not require a gain. Set a negative `minimum_delta`:
+
+```json
+{
+  "pass_threshold": 70,
+  "minimum_delta": -10
+}
+```
+
+The context run must still reach `pass_threshold`, and may score at most 10 points below the baseline. For example, baseline=87 and context=82 (delta=-5) passes. With `0`, that small judge noise would fail the eval. Keep a positive value for evals where the skill is supposed to help: a negative one lets a skill that adds nothing pass.
 
 ---
 

@@ -103,13 +103,12 @@ module SkillBench
         ErrorResponseBuilder.enrich_error(result, evaluation, provider, skill_names)
       end
 
-      def run_baseline_agent(evaluation, provider, config)
-        baseline_prompt = PromptBuilderService.build_baseline
+      def run_baseline_agent(evaluation, baseline_prompt, provider, config)
         AgentSpawnerService.call(evaluation, baseline_prompt, provider, config)
       end
 
-      def run_context_agent(evaluation, skills, skill_context, provider, config)
-        context_prompt = PromptBuilderService.build_context(evaluation, skills, skill_context)
+      def run_context_agent(evaluation, skills, skill_context, baseline_prompt, provider, config)
+        context_prompt = PromptBuilderService.build_context(evaluation, skills, skill_context, baseline_prompt)
         AgentSpawnerService.call(evaluation, context_prompt, provider, config)
       end
 
@@ -121,6 +120,8 @@ module SkillBench
       # the GIL and the agent phase is bound by the slower run instead of the
       # sum of both. The skill context is built once by the caller and passed
       # in, so no skill-dependent work is duplicated or moved into the baseline.
+      # The baseline prompt is also built once, so both agents get the same text
+      # even if the eval's `source/` files change meanwhile.
       #
       # @param evaluation [SkillBench::Models::Eval] The eval being run
       # @param skills [Array<SkillBench::Models::Skill>] Resolved skills
@@ -129,9 +130,10 @@ module SkillBench
       # @param config [Hash, nil] Provider config
       # @return [Array(Hash, Hash)] Baseline and context outputs, in that order
       def run_agents_concurrently(evaluation, skills, skill_context, provider, config)
+        baseline_prompt = PromptBuilderService.build_baseline(evaluation)
         runs = [
-          -> { run_baseline_agent(evaluation, provider, config) },
-          -> { run_context_agent(evaluation, skills, skill_context, provider, config) }
+          -> { run_baseline_agent(evaluation, baseline_prompt, provider, config) },
+          -> { run_context_agent(evaluation, skills, skill_context, baseline_prompt, provider, config) }
         ]
         Parallel.map(runs, in_threads: runs.size, &:call)
       end
