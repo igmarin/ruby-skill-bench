@@ -81,10 +81,45 @@ module SkillBench
         write(git_dir, 'draft.md', 'draft')
         sandbox.instance_variable_set(:@container_id, 'abc')
         events = sequence('events')
-        sandbox.expects(:system).with('docker', 'stop', 'abc', out: File::NULL, err: File::NULL).once.in_sequence(events)
+        sandbox.expects(:system).with('docker', 'stop', 'abc', out: File::NULL, err: File::NULL).once.in_sequence(events).returns(true)
         Find.expects(:find).once.in_sequence(events).returns([])
 
         sandbox.agent_git_files
+      end
+    end
+
+    def test_kills_a_container_that_does_not_stop
+      in_sandbox do |sandbox, git_dir|
+        write(git_dir, 'draft.md', 'draft')
+        sandbox.instance_variable_set(:@container_id, 'abc')
+        sandbox.stubs(:system).with('docker', 'stop', 'abc', any_parameters).returns(false)
+        sandbox.expects(:system).with('docker', 'rm', '--force', 'abc', any_parameters).once.returns(true)
+
+        assert_equal 1, sandbox.agent_git_files[:files].size
+      end
+    end
+
+    def test_does_not_read_files_while_the_container_may_still_run
+      in_sandbox do |sandbox, _git_dir|
+        sandbox.instance_variable_set(:@container_id, 'abc')
+        sandbox.stubs(:system).returns(false)
+        Find.expects(:find).never
+
+        error = assert_raises(RuntimeError) { sandbox.agent_git_files }
+
+        assert_includes error.message, 'abc'
+      end
+    end
+
+    def test_reads_a_file_whose_name_is_not_valid_utf8
+      in_sandbox do |sandbox, git_dir|
+        begin
+          write(git_dir, "caf\xE9.md", 'draft')
+        rescue Errno::EILSEQ
+          skip 'This file system only takes UTF-8 names'
+        end
+
+        assert_equal [{ path: "caf\uFFFD.md", content: 'draft' }], sandbox.agent_git_files[:files]
       end
     end
 
