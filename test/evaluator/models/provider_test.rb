@@ -136,7 +136,8 @@ module SkillBench
         Agent::ReactAgent.expects(:call).with { |params| params[:client_params][:model] == 'claude-sonnet-5-5' }
                          .returns({ success: true, response: { content: 'done' } })
 
-        Services::AgentSpawnerService.call(stub(path: Dir.tmpdir, task: 'Task'), 'System', provider, merged)
+        evaluation = Eval.new(name: 'test-eval', path: Dir.tmpdir, task: 'Task')
+        Services::AgentSpawnerService.call(evaluation, 'System', provider, merged)
 
         assert_equal 'claude-sonnet-5-5', Services::JudgeParamsBuilder.call(provider, merged)[:model]
       end
