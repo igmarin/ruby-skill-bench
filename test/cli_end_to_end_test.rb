@@ -98,6 +98,15 @@ module SkillBench
       assert_equal 0, code, out
     end
 
+    def test_both_agents_get_the_step_limit_from_the_config_file
+      File.write('skill-bench.json', { provider: 'openai', config: { api_key: 'fake-key', max_iterations: 7 } }.to_json)
+      Execution::Sandbox.any_instance.stubs(:docker_available?).returns(false)
+      stopped = { success: false, response: { error: { message: 'stop' } } }
+      Agent::ReactAgent.expects(:call).twice.with { |params| params[:max_iterations] == 7 }.returns(stopped)
+
+      assert_equal 1, cli('run', 'a', '--skill', 'one').first
+    end
+
     def test_each_subcommand_reaches_its_handler
       HANDLERS.each do |name, handler|
         handler.expects(:call).with(['arg']).returns(7)

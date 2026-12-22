@@ -140,6 +140,14 @@ module SkillBench
         capture_io { RunCommand.call(['test-eval', '--skill=test-skill', '--pack=rails', '--registry-manifest=reg.json']) }
       end
 
+      def test_pack_and_manifest_flags_reach_a_batch_run
+        Services::BatchRunnerService.expects(:call)
+                                    .with { |kwargs| kwargs[:pack] == 'rails' && kwargs[:registry_manifest] == 'reg.json' }
+                                    .returns(batch_aggregate(failed: 0))
+
+        capture_io { RunCommand.call(['--all', '--skill=test-skill', '--pack=rails', '--registry-manifest=reg.json']) }
+      end
+
       def test_cache_flag_turns_the_response_cache_on
         original = ENV.fetch('SKILL_BENCH_CACHE', nil)
         ENV.delete('SKILL_BENCH_CACHE')
