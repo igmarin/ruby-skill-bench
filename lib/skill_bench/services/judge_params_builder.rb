@@ -26,8 +26,9 @@ module SkillBench
 
       # Builds judge parameters from provider configuration.
       #
-      # Unset transport settings are passed as nil, as for the agents. Without the
-      # key, the client would look for another value in the `Config` store.
+      # Transport settings are passed exactly as the agents pass them, nil included.
+      # Leaving out a nil would make the client look for another value in the
+      # `Config` store, and the judge could then use a different host.
       #
       # @return [Hash] Judge parameters with api_key, model, provider and any transport settings
       def call
