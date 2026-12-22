@@ -9,9 +9,10 @@ module SkillBench
     # so treat the result as a rough estimate and extend {PRICES} as needed.
     class CostCalculator
       # Approximate per-model prices in USD per 1,000 tokens.
-      # Keyed by a canonical model name, which also covers the name followed by
-      # `-`; longer names win on lookup so that dated variants (e.g.
-      # "claude-sonnet-4-20250514") resolve correctly.
+      # Keyed by a canonical model name, which also covers the name followed by a
+      # {VERSION_SUFFIX}; longer names win on lookup so that dated variants (e.g.
+      # "claude-sonnet-4-20250514") resolve correctly. Another variant, such as
+      # `-nano` or `-pro`, has its own price and needs its own entry.
       #
       # Some models charge more for a long prompt (over 100K tokens for Claude
       # Haiku 5.5, over 272K for most GPT models from 5.4 on). Usage is a sum over many
@@ -43,6 +44,7 @@ module SkillBench
         'gpt-5.1' => { input: 0.00125, output: 0.010 },
         'gpt-4.1' => { input: 0.002, output: 0.008 },
         'gpt-4.1-mini' => { input: 0.0004, output: 0.0016 },
+        'gpt-4.1-nano' => { input: 0.0001, output: 0.0004 },
         'gpt-4o-mini' => { input: 0.00015, output: 0.0006 },
         'gpt-4o' => { input: 0.0025, output: 0.010 },
         'gpt-4-turbo' => { input: 0.01, output: 0.03 },
@@ -72,6 +74,9 @@ module SkillBench
         'claude-3-sonnet' => { input: 0.003, output: 0.015 },
         'claude-3-haiku' => { input: 0.00025, output: 0.00125 }
       }.freeze
+
+      # What may follow a name in {PRICES}: version numbers, a date or `-latest`.
+      VERSION_SUFFIX = /\A(-\d+)+\z|\A-latest\z/
 
       # Token count that one priced unit of {PRICES} covers.
       TOKENS_PER_UNIT = 1000.0
@@ -106,7 +111,7 @@ module SkillBench
 
       private
 
-      # Finds the price entry for a model by its name, or by the longest name followed by `-`.
+      # Finds the price entry for a model by its name, or by the longest name followed by a {VERSION_SUFFIX}.
       #
       # @param model [String, nil] The model name.
       # @return [Hash, nil] Price entry with :input and :output, or nil when unknown.
@@ -114,7 +119,7 @@ module SkillBench
         key = model.to_s.downcase
         return PRICES[key] if PRICES.key?(key)
 
-        PRICES.select { |name, _| key.start_with?("#{name}-") }.max_by { |name, _| name.length }&.last
+        PRICES.select { |name, _| key.start_with?(name) && key.delete_prefix(name).match?(VERSION_SUFFIX) }.max_by { |name, _| name.length }&.last
       end
 
       # Converts a usage token count into priced 1K-token units.

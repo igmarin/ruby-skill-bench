@@ -87,10 +87,24 @@ module SkillBench
         assert_in_delta 0.09, CostCalculator.call(usage: usage, model: 'gpt-4-0613'), 1e-6
       end
 
+      def test_other_variants_of_a_model_have_no_price
+        usage = { prompt_tokens: 1000, completion_tokens: 1000, total_tokens: 2000 }
+
+        %w[gpt-5.1-codex-mini gpt-4o-audio-preview gpt-4-32k gpt-6-luna-pro gpt-4.1-nano-x].each do |model|
+          assert_nil CostCalculator.call(usage: usage, model: model), model
+        end
+      end
+
+      def test_latest_alias_has_the_price_of_its_model
+        usage = { prompt_tokens: 1000, completion_tokens: 0, total_tokens: 1000 }
+
+        assert_in_delta 0.003, CostCalculator.call(usage: usage, model: 'claude-3-5-sonnet-latest'), 1e-6
+      end
+
       def test_prices_current_models
         usage = { prompt_tokens: 1_000_000, completion_tokens: 1_000_000, total_tokens: 2_000_000 }
 
-        { 'gpt-4.1' => 10, 'gpt-4.1-mini-2025-04-14' => 2, 'gpt-5.4-mini' => 5.25, 'gpt-5.5-pro' => 210, 'gpt-6-luna' => 0.6,
+        { 'gpt-4.1' => 10, 'gpt-4.1-mini-2025-04-14' => 2, 'gpt-4.1-nano-2025-04-14' => 0.5, 'gpt-5.4-mini' => 5.25, 'gpt-5.5-pro' => 210, 'gpt-6-luna' => 0.6,
           'gpt-6.2-sol' => 12, 'gpt-6.3-astra' => 48, 'claude-haiku-4-5-20251001' => 6, 'claude-haiku-5-5' => 0.6,
           'claude-sonnet-4-6' => 18, 'claude-sonnet-5' => 12, 'claude-opus-5' => 30, 'claude-fable-5-1' => 60,
           'claude-fable-5-2' => 48 }.each do |model, cost|
