@@ -490,9 +490,10 @@ jobs:
 | `skill` | empty | Skill for every eval. Required in practice, also with a pack. |
 | `format` | `junit` | `human`, `json` or `junit`. |
 | `ruby-version` | `3.3` | Ruby to install. |
+| `version` | empty | Gem version to install, for example `2.2.1`. Empty installs the latest one. Needs action v2.2.1 or newer. |
 | `args` | empty | Extra options, for example `--runs 3`. |
 
-- Pin a [release tag](https://github.com/igmarin/ruby-skill-bench/tags) or a commit. The tag fixes the action only: it always installs the newest published gem.
+- Pin a [release tag](https://github.com/igmarin/ruby-skill-bench/tags) or a commit. The tag fixes the action only. To fix the gem too, set `version`; otherwise a new release can change your results.
 - Commit `skill-bench.json` with the provider and model, but no key. The action has no input for the key, so set it in `env`.
 - The report goes to the job log. The action writes no file. To save a JUnit file, use your own workflow, as in the [CI example](https://github.com/igmarin/ruby-skill-bench/blob/main/examples/ci/README.md).
 - `--summary` in `args` replaces JUnit output with JSON.

@@ -41,6 +41,10 @@ inputs:
     description: "Ruby version for ruby/setup-ruby."
     required: false
     default: "3.3"
+  version:
+    description: "Version of the ruby-skill-bench gem to install, e.g. 2.2.1. Empty installs the latest version."
+    required: false
+    default: ""
   args:
     description: "Extra arguments appended verbatim to the `skill-bench run` command (e.g. --summary, --pack NAME)."
     required: false
@@ -56,7 +60,14 @@ runs:
 
     - name: Install ruby-skill-bench
       shell: bash
-      run: gem install ruby-skill-bench
+      env:
+        GEM_VERSION: ${{ inputs.version }}
+      run: |
+        if [ -n "$GEM_VERSION" ]; then
+          gem install ruby-skill-bench --version "$GEM_VERSION"
+        else
+          gem install ruby-skill-bench
+        fi
 
     - name: Run skill-bench
       shell: bash
