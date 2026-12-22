@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
-require 'fileutils'
 require 'json'
+require_relative '../project_file'
 
 module SkillBench
   module Commands
@@ -15,16 +15,17 @@ module SkillBench
       # @param runtime [String] "ruby" or "rails" (default: ruby)
       # @param force [Boolean] Whether to overwrite existing files
       # @return [void]
-      # @raise [ArgumentError] if runtime is not in ALLOWED_RUNTIMES, or a file exists and force is false
+      # @raise [ArgumentError] if runtime is not in ALLOWED_RUNTIMES, a file exists and force is false,
+      #   or a symlink leads out of the project
       def self.run(name:, runtime: 'ruby', force: false)
         raise ArgumentError, "Unsupported runtime '#{runtime}'. Allowed: #{ALLOWED_RUNTIMES.join(', ')}" unless ALLOWED_RUNTIMES.include?(runtime)
 
         eval_path = File.join('evals', name)
-        files = ['task.md', 'criteria.json', *('rails_helper.rb' if runtime == 'rails')]
-        existing = files.map { |file| File.join(eval_path, file) }.select { |path| File.exist?(path) }
+        targets = ['task.md', 'criteria.json', *('rails_helper.rb' if runtime == 'rails')].map { |file| File.join(eval_path, file) }
+        existing = targets.select { |path| File.exist?(path) }
         raise ArgumentError, "#{existing.join(', ')} already exists. Use --force to overwrite." if existing.any? && !force
 
-        FileUtils.mkdir_p(eval_path)
+        ProjectFile.check!(*targets)
 
         create_task_md(eval_path, name)
         create_criteria_json(eval_path, runtime)
@@ -36,7 +37,7 @@ module SkillBench
       # @param name [String] Eval name
       # @return [void]
       def self.create_task_md(path, name)
-        File.write(File.join(path, 'task.md'), task_template(name))
+        ProjectFile.write(File.join(path, 'task.md'), task_template(name))
       end
 
       # Create criteria.json for the eval
@@ -45,7 +46,7 @@ module SkillBench
       # @return [void]
       def self.create_criteria_json(path, runtime)
         criteria = default_criteria(runtime)
-        File.write(File.join(path, 'criteria.json'), JSON.pretty_generate(criteria))
+        ProjectFile.write(File.join(path, 'criteria.json'), JSON.pretty_generate(criteria))
       end
 
       # Generate task.md template
@@ -87,7 +88,7 @@ module SkillBench
       # @param _name [String] Eval name
       # @return [void]
       def self.create_rails_files(path, _name)
-        File.write(File.join(path, 'rails_helper.rb'), "require 'rails_helper'\n")
+        ProjectFile.write(File.join(path, 'rails_helper.rb'), "require 'rails_helper'\n")
       end
     end
   end

@@ -2,6 +2,7 @@
 
 require 'json'
 require_relative '../clients/provider_schemas'
+require_relative '../project_file'
 
 module SkillBench
   module Commands
@@ -14,12 +15,12 @@ module SkillBench
       # @param force [Boolean] Whether to overwrite an existing config file.
       # @return [void]
       # @raise [RuntimeError] if config file exists and force is false
-      # @raise [ArgumentError] if provider is not registered
+      # @raise [ArgumentError] if provider is not registered, or the config file is a symlink
       def self.run(provider:, force: false)
         raise "Config file '#{SkillBench::Config::CONFIG_FILENAME}' already exists. Use --force to overwrite." if File.exist?(SkillBench::Config::CONFIG_FILENAME) && !force
 
         config = config_for_provider(provider)
-        File.write(SkillBench::Config::CONFIG_FILENAME, JSON.pretty_generate(config))
+        ProjectFile.write(SkillBench::Config::CONFIG_FILENAME, JSON.pretty_generate(config))
       end
 
       # Generates configuration hash for a specific provider.
