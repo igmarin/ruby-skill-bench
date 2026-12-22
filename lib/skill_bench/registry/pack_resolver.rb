@@ -35,7 +35,7 @@ module SkillBench
         source_path = resolve_source(pack['source'])
         return nil unless source_path
 
-        tile_path = skill_list_path(source_path, pack['tile'])
+        tile_path = skill_list_path(source_path, pack.fetch('tile', 'tile.json'))
         return nil unless tile_path
 
         tile = JSON.parse(File.read(tile_path))
@@ -62,7 +62,7 @@ module SkillBench
       private
 
       def skill_list_path(source_path, registered)
-        [registered, DEFAULT_SKILL_LIST].compact.map { |name| File.join(source_path, name) }.find { |path| File.exist?(path) }
+        [registered, DEFAULT_SKILL_LIST].map { |name| File.join(source_path, name) }.find { |path| File.exist?(path) }
       end
 
       def resolve_direct(tile, source_path, skill_name)

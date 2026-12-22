@@ -109,6 +109,15 @@ module SkillBench
       assert_equal @code_review_dir, resolver.resolve_skill('rails', 'code-review')
     end
 
+    def test_reads_tile_json_when_the_registry_names_no_file
+      manifest = { 'packs' => { 'rails' => { 'source' => 'igmarin/rails-agent-skills' } } }
+      File.write(@registry_path, JSON.generate(manifest))
+      resolver = Registry::PackResolver.new(@registry_path)
+      stub_resolve_source(resolver, @rails_repo)
+
+      assert_equal @code_review_dir, resolver.resolve_skill('rails', 'code-review')
+    end
+
     def test_resolves_deprecated_skill_via_redirect
       core_repo = File.join(@tmpdir, 'ruby-core-skills')
       core_skills_dir = File.join(core_repo, 'skills')

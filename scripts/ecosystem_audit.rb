@@ -25,7 +25,7 @@ packs.each do |pack_name, pack_config|
   repos[pack_name] = {
     name: pack_config['source'],
     path: repo_path,
-    tile_path: [pack_config['tile'], 'directory.json'].compact.map { |name| File.join(repo_path, name) }.find { |path| File.exist?(path) }
+    tile_path: [pack_config['tile'] || 'tile.json', 'directory.json'].map { |name| File.join(repo_path, name) }.find { |path| File.exist?(path) }
   }
 end
 
