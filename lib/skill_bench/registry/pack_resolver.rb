@@ -6,8 +6,11 @@ module SkillBench
   module Registry
     # Resolves skill paths from the ecosystem registry manifest.
     # Reads a registry.json (from agent-mcp-runtime) and resolves
-    # pack → tile.json → skill path.
+    # pack → skill list (the file the manifest names, or directory.json) → skill path.
     class PackResolver
+      # Lists the skills of a pack that lacks the file named in the manifest.
+      DEFAULT_SKILL_LIST = 'directory.json'
+
       # @param registry_path [String] Path to registry.json manifest
       def initialize(registry_path)
         @manifest = JSON.parse(File.read(registry_path))
@@ -32,8 +35,8 @@ module SkillBench
         source_path = resolve_source(pack['source'])
         return nil unless source_path
 
-        tile_path = File.join(source_path, pack['tile'])
-        return nil unless File.exist?(tile_path)
+        tile_path = skill_list_path(source_path, pack['tile'])
+        return nil unless tile_path
 
         tile = JSON.parse(File.read(tile_path))
 
@@ -57,6 +60,10 @@ module SkillBench
       end
 
       private
+
+      def skill_list_path(source_path, registered)
+        [registered, DEFAULT_SKILL_LIST].compact.map { |name| File.join(source_path, name) }.find { |path| File.exist?(path) }
+      end
 
       def resolve_direct(tile, source_path, skill_name)
         skill_entry = tile.dig('skills', skill_name)

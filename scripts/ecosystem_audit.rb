@@ -25,14 +25,14 @@ packs.each do |pack_name, pack_config|
   repos[pack_name] = {
     name: pack_config['source'],
     path: repo_path,
-    tile_path: File.join(repo_path, pack_config['tile'] || 'tile.json')
+    tile_path: [pack_config['tile'], 'directory.json'].compact.map { |name| File.join(repo_path, name) }.find { |path| File.exist?(path) }
   }
 end
 
-# Load tile.json for each repository
+# Load the skill list of each repository: the file named in the registry, or directory.json
 repos.each do |pack_name, repo_info|
-  unless File.exist?(repo_info[:tile_path])
-    puts "FAIL: tile.json not found for #{pack_name} at #{repo_info[:tile_path]}"
+  unless repo_info[:tile_path]
+    puts "FAIL: no skill list found for #{pack_name} in #{repo_info[:path]}"
     exit 1
   end
   repo_info[:tile] = JSON.parse(File.read(repo_info[:tile_path]))
