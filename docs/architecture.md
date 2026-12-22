@@ -65,7 +65,7 @@ With `--runs N`, steps 3 to 11 repeat one after the other without the response c
 - If an agent ends with a provider, network or Docker error, the run stops before judging.
 - An agent that reaches `max_iterations` is marked `cut_off`. It is still judged, the result names it, and the run is not added to the trend history.
 - A judge reply that cannot be parsed fails the run.
-- Errors use `{ success: false, response: { error: { message: } } }`.
+- Errors use `{ success: false, response: { error: { message: } } }`. A failed run also carries the `tokens` and `cost` used so far.
 
 ## Main classes
 

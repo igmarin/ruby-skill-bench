@@ -56,8 +56,8 @@ module SkillBench
         @usage = { tokens: empty_usage, cost: nil }
       end
 
-      # Usage of the agents started by {#call}. Set even when the run then fails,
-      # because a failed result carries no usage of its own.
+      # Usage of the agents started by {#call}. Failed results carry it too; read it
+      # here when {#call} raises.
       #
       # @return [Hash] :tokens (prompt/completion/total counts) and :cost (USD, or nil when the model is unknown)
       attr_reader :usage
@@ -103,19 +103,27 @@ module SkillBench
       attr_reader :eval_name, :skill_names, :pack, :registry_manifest, :trend_recorder
 
       def config_error_result(error, evaluation, provider)
-        ErrorResponseBuilder.config_error(error, evaluation, provider, skill_names)
+        with_run_details(ErrorResponseBuilder.config_error(error, evaluation, provider, skill_names))
       end
 
       def agent_error_result(result, phase, evaluation, provider)
-        ErrorResponseBuilder.agent_error(result, phase, evaluation, provider, skill_names)
+        with_run_details(ErrorResponseBuilder.agent_error(result, phase, evaluation, provider, skill_names))
       end
 
       def empty_context_error_result(evaluation, provider)
-        ErrorResponseBuilder.empty_context_error(evaluation, provider, skill_names)
+        with_run_details(ErrorResponseBuilder.empty_context_error(evaluation, provider, skill_names))
       end
 
       def enrich_error_result(result, evaluation, provider)
-        ErrorResponseBuilder.enrich_error(result, evaluation, provider, skill_names)
+        with_run_details(ErrorResponseBuilder.enrich_error(result, evaluation, provider, skill_names))
+      end
+
+      # Gives an error result the eval name and usage fields of a scored result.
+      #
+      # @param error_result [Hash] The error result
+      # @return [Hash] The result with :eval_name as typed, :tokens and :cost
+      def with_run_details(error_result)
+        error_result.merge(eval_name: eval_name, **usage)
       end
 
       def run_baseline_agent(evaluation, baseline_prompt, provider, config)

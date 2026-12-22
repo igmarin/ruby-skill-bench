@@ -483,6 +483,33 @@ module SkillBench
         assert_includes err, 'Permission denied'
       end
 
+      def test_every_failed_run_keeps_its_usage_and_the_eval_name_as_typed
+        write_openai_config(model: 'gpt-4o')
+        paid = { usage: { prompt_tokens: 1000, completion_tokens: 500, total_tokens: 1500 } }
+        judge_error = { success: false, response: { error: { message: 'judge boom' } } }
+        SkillBench::Evaluation::Runner.stubs(:call).returns(judge_error)
+        run = -> { RunnerService.call(eval_name: 'evals/test-eval', skill_names: ['test-skill']) }
+
+        stub_client { final_reply('Done').merge(paid) }
+        judge_failure = run.call
+        stub_client { network_error.merge(paid) }
+        agent_failure = run.call
+        File.write(File.join(@skill_dir, 'SKILL.md'), '')
+        empty_skill = run.call
+        write_openai_config_without_key
+        config_failure = run.call
+
+        [judge_failure, agent_failure, empty_skill, config_failure].each do |result|
+          refute result[:success]
+          assert_equal 'evals/test-eval', result[:eval_name]
+        end
+        [judge_failure, agent_failure].each do |result|
+          assert_equal 3000, result[:tokens][:total_tokens]
+          assert_in_delta 0.025, result[:cost]
+        end
+        [empty_skill, config_failure].each { |result| assert_equal 0, result[:tokens][:total_tokens] }
+      end
+
       def test_finished_runs_are_not_flagged_as_cut_off
         write_openai_config
         stub_trend_tracker
@@ -663,12 +690,12 @@ module SkillBench
                                                                       }))
       end
 
-      def write_openai_config
+      def write_openai_config(**settings)
         Models::Config.instance_variable_set(:@loaded, nil)
         File.write(SkillBench::Config::CONFIG_FILENAME, JSON.generate({
                                                                         provider: 'openai',
                                                                         max_execution_time: 30,
-                                                                        config: { api_key: 'fake-key' }
+                                                                        config: { api_key: 'fake-key', **settings }
                                                                       }))
       end
 
