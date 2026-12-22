@@ -116,7 +116,7 @@ Write `base_url`, `request_path`, `endpoint`, `api_version`, `location`, `projec
 
 Except for `request_path` and `allow_insecure_base_url`, you can also set them with `SKILL_BENCH_<PROVIDER>_<SETTING>`, for example `SKILL_BENCH_OPENAI_BASE_URL`. Environment variables win over the file. Ollama is different, see [below](#ollama).
 
-A setting that is only under `providers.<name>` reaches the judge, but not always the agents. `AWS_REGION`, `SKILL_BENCH_BEDROCK_REGION`, `AZURE_OPENAI_ENDPOINT` and `AZURE_OPENAI_API_VERSION` also reach only the judge, and only when `config` does not set the same thing.
+Do not put them under `providers.<name>`. Only `request_path`, `allow_insecure_base_url` and Ollama's `base_url` are read there.
 
 Rules for a base URL:
 
@@ -229,7 +229,7 @@ The region defaults to `us-east-1`. For another one, set `location`:
 }
 ```
 
-Do not rely on `AWS_BEARER_TOKEN_BEDROCK` for the key; a run does not read it. Without `location`, `AWS_REGION` changes the region for the judge only.
+Do not rely on `AWS_BEARER_TOKEN_BEDROCK` for the key; a run does not read it. `AWS_REGION` is not read either.
 
 ## Commands the agent may run
 

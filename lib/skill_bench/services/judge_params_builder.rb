@@ -26,8 +26,8 @@ module SkillBench
 
       # Builds judge parameters from provider configuration.
       #
-      # Transport settings without a value are left out, so the client can still
-      # find them in the `Config` store.
+      # Unset transport settings are passed as nil, as for the agents. Without the
+      # key, the client would look for another value in the `Config` store.
       #
       # @return [Hash] Judge parameters with api_key, model, provider and any transport settings
       def call
@@ -40,7 +40,7 @@ module SkillBench
           api_key: config[:api_key],
           model: config[:model] || @provider.llm,
           provider: @provider.runtime.to_sym,
-          **config.slice(*TRANSPORT_SETTINGS).reject { |_name, value| value.to_s.strip.empty? }
+          **config.slice(*TRANSPORT_SETTINGS)
         }
       rescue KeyError, NoMethodError
         # Expected errors from missing config keys or nil config

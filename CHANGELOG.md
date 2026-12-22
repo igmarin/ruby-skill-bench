@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The sandbox and the trend history handle files from untrusted evals, agents and repositories more safely. Upgrading is recommended.
 
 ### Changed
+- The judge no longer reads `base_url`, `endpoint`, `api_version`, `location` or `project_id` from `providers.<name>`. Put them under `config`. Ollama's `base_url` is still read there.
 - The diff the judge reads compares the final files with the source, so work that an agent commits now appears in it. Gitignored files do not.
 - `Execution::Sandbox.capture_diff(path)` is now the instance method `#capture_diff`. `Sandbox.git_command` and `GIT_HARDENING` moved to `Execution::SandboxRepository`.
 - A symlinked `.skill-bench-trends.json` counts as an empty history and is replaced by a regular file.

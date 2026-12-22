@@ -33,15 +33,23 @@ module SkillBench
       end
 
       def test_the_judge_uses_the_gateway_of_the_agents
-        config = { api_key: 'test-key', model: 'gpt-4', base_url: 'https://gateway.example', endpoint: nil, location: '' }
+        config = { api_key: 'test-key', model: 'gpt-4', base_url: 'https://gateway.example' }
         params = JudgeParamsBuilder.call(@provider, config)
         gateway = stub_request(:post, %r{\Ahttps://gateway\.example/}).to_return(status: 200, body: '{}')
 
         Judge::Judge.call(prompt: 'Score this', client_params: params)
 
         assert_requested gateway
-        refute_includes params.keys, :endpoint
-        refute_includes params.keys, :location
+      end
+
+      def test_the_judge_does_not_find_another_host_when_the_agents_have_none
+        SkillBench::Config.stubs(:for_provider).returns({ base_url: 'https://other.example' })
+        default = stub_request(:post, %r{\Ahttps://api\.openai\.com/}).to_return(status: 200, body: '{}')
+
+        params = JudgeParamsBuilder.call(@provider, { api_key: 'test-key', model: 'gpt-4', base_url: nil })
+        Judge::Judge.call(prompt: 'Score this', client_params: params)
+
+        assert_requested default
       end
 
       def test_the_judge_applies_the_cleartext_check_to_the_gateway
