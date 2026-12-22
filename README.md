@@ -1037,7 +1037,7 @@ Containers launch with hardened security settings:
 - **File Size Limits:** Individual files in context hydration are limited to 50KB
 - **Total Context Size:** Total context size is limited to 1MB to prevent memory exhaustion
 - **Execution Timeout:** Commands are limited to a configurable timeout (default: 30 seconds)
-- **Max Iterations:** Agent loops are limited to prevent infinite loops. The limit covers the whole run, across all follow-up turns. A run that hits the limit is still scored, on its diff and last message, and is flagged as cut off in every output format (`cut_off` in JSON)
+- **Max Iterations:** Agent loops are limited to prevent infinite loops. The limit covers the whole run, across all follow-up turns. A run that hits the limit is still scored, on its diff and last message, and is flagged as cut off in every output format (`cut_off` in JSON). It is not added to the trend history
 
 ### API Key Security
 
