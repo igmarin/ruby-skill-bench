@@ -92,8 +92,20 @@ module SkillBench
       in_sandbox do |sandbox, git_dir|
         write(git_dir, 'draft.md', 'draft')
         sandbox.instance_variable_set(:@container_id, 'abc')
-        sandbox.stubs(:system).with('docker', 'stop', 'abc', any_parameters).returns(false)
-        sandbox.expects(:system).with('docker', 'rm', '--force', 'abc', any_parameters).once.returns(true)
+        sandbox.stubs(:system).returns(false)
+        Open3.expects(:capture2e).with('docker', 'rm', '--force', 'abc').once.returns(['abc', stub(success?: true)])
+
+        assert_equal 1, sandbox.agent_git_files[:files].size
+      end
+    end
+
+    # Containers run with --rm, so one that crashed is already removed.
+    def test_reads_files_when_the_container_is_already_gone
+      in_sandbox do |sandbox, git_dir|
+        write(git_dir, 'draft.md', 'draft')
+        sandbox.instance_variable_set(:@container_id, 'abc')
+        sandbox.stubs(:system).returns(false)
+        Open3.stubs(:capture2e).returns(['Error response from daemon: No such container: abc', stub(success?: false)])
 
         assert_equal 1, sandbox.agent_git_files[:files].size
       end
@@ -103,6 +115,7 @@ module SkillBench
       in_sandbox do |sandbox, _git_dir|
         sandbox.instance_variable_set(:@container_id, 'abc')
         sandbox.stubs(:system).returns(false)
+        Open3.stubs(:capture2e).returns(['Cannot connect to the Docker daemon', stub(success?: false)])
         Find.expects(:find).never
 
         error = assert_raises(RuntimeError) { sandbox.agent_git_files }
