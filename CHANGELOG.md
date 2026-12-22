@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Security
+- The judge uses the same `base_url` and other URL settings under `config` as the agents. It ignored them, and sent its requests to the provider's public host.
 - The sandbox and the trend history handle files from untrusted evals, agents and repositories more safely. Upgrading is recommended.
 
 ### Changed

@@ -68,7 +68,7 @@ Where each part runs:
 
 1. Keep API keys in environment variables. If you put one in `skill-bench.json`, add that file to `.gitignore`. A syntax error in the file can print part of the key.
 2. Use a separate key with a spending limit.
-3. With a gateway, set its URL for the judge as well. Otherwise the judge sends your key to the provider's public host. See [URLs, endpoints and regions](docs/configuration.md#urls-endpoints-and-regions).
+3. With a gateway, set its URL under `config`, so that the agents and the judge both use it. See [URLs, endpoints and regions](docs/configuration.md#urls-endpoints-and-regions).
 4. Leave `allowed_commands` out unless an eval needs a command. Never add commands for skills you do not trust.
 5. In a repository you did not write, read the skill, the eval and `skill-bench.json` before you run anything. Look for hidden files and symlinks too: `find . -type l` and `find . -iname .git`.
 6. Check reports and logs before you share them. They can contain file contents, command output and provider error messages, and a badly formed key can appear in an error.

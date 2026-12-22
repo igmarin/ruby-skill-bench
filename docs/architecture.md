@@ -98,7 +98,7 @@ Loops over thought, tool call and observation, up to `config.max_iterations` ste
 The agent and the judge do not read their settings from the same place.
 
 - The agent uses `Models::Provider#merged_config`: `SKILL_BENCH_<PROVIDER>_<SETTING>`, then `<PROVIDER>_<SETTING>`, then the `config` block of `./skill-bench.json`. If none of these names a model, it uses the model in the `Config` store, which can come from `~/skill-bench.json`, then the provider's default in `ProviderSchemas`.
-- The judge gets the API key, model and provider name from there. It reads transport settings such as `base_url`, `endpoint` and `location` from the `Config` store.
+- The judge gets the same key, model, provider name and transport settings, such as `base_url`. It reads a transport setting from the `Config` store only when the agent has none.
 
 The `Config` store is layered: defaults, `~/skill-bench.json`, `./skill-bench.json`, then the variables listed in `Config::EnvOverrides`. It also supplies shared settings such as `allowed_commands`. The home file cannot set the provider or the API key of a run.
 
