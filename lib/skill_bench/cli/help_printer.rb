@@ -45,7 +45,7 @@ module SkillBench
 
             eval new <name> [--runtime TYPE] [--force]
               Create a new eval
-              --runtime  rails, ruby, etc. (default: ruby)
+              --runtime  ruby or rails (default: ruby)
               --force    Overwrite existing files
 
             eval generate <skill-name> [--name <eval-name>] [--force]

@@ -15,6 +15,12 @@ module SkillBench
         assert_equal 0, HelpPrinter.call
       end
 
+      def test_call_lists_only_supported_runtimes
+        assert_output(/--runtime  ruby or rails \(default: ruby\)/) do
+          HelpPrinter.call
+        end
+      end
+
       def test_call_lists_all_subcommands
         assert_output(/init.*run.*skill.*eval/m) do
           HelpPrinter.call
