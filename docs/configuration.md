@@ -92,7 +92,7 @@ The home file is named `~/skill-bench.json`, with no leading dot. Use it for sha
 | `anthropic` | `SKILL_BENCH_ANTHROPIC_API_KEY` | `claude-sonnet-5-6` | |
 | `gemini` | `SKILL_BENCH_GEMINI_API_KEY` | `gemini-1.5-flash-latest` | [project and location](#gemini) |
 | `azure` | `SKILL_BENCH_AZURE_API_KEY` | `gpt-4` | [endpoint and deployment name](#azure) |
-| `ollama` | `SKILL_BENCH_OLLAMA_API_KEY` | `qwen:7b` | [any non-empty key](#ollama) |
+| `ollama` | none needed | `qwen:7b` | [a server address, if not localhost](#ollama) |
 | `groq` | `SKILL_BENCH_GROQ_API_KEY` | `llama-3.3-70b-versatile` | |
 | `deepseek` | `SKILL_BENCH_DEEPSEEK_API_KEY` | `deepseek-chat` | |
 | `mistral` | `SKILL_BENCH_MISTRAL_API_KEY` | `mistral-large-latest` | |
@@ -118,14 +118,14 @@ Write `base_url`, `request_path`, `endpoint`, `api_version`, `location`, `projec
 }
 ```
 
-Except for `request_path` and `allow_insecure_base_url`, you can also set them with `SKILL_BENCH_<PROVIDER>_<SETTING>`, for example `SKILL_BENCH_OPENAI_BASE_URL`. These variables win over the file, see [Precedence](#precedence). Ollama is different, see [below](#ollama).
+Except for `request_path` and `allow_insecure_base_url`, you can also set them with `SKILL_BENCH_<PROVIDER>_<SETTING>`, for example `SKILL_BENCH_OPENAI_BASE_URL`. These variables win over the file, see [Precedence](#precedence).
 
 Do not put them under `providers.<name>`. Only `request_path`, `allow_insecure_base_url` and Ollama's `base_url` are read there.
 
 Rules for a base URL:
 
 - It must be an absolute `http` or `https` URL.
-- `http` is allowed only for localhost, unless you set `allow_insecure_base_url` to `true`. The check does not cover a full URL in `request_path` or an address under `providers.ollama`, and can miss one in `OLLAMA_BASE_URL`, so use `https` there.
+- With a key, `http` is allowed only for localhost, unless you set `allow_insecure_base_url` to `true`. The check does not cover a full URL in `request_path` or an address under `providers.ollama`, so use `https` there.
 - Give the host only. A path such as `/v1` in `base_url` is dropped. To use another path, set `request_path`.
 
 ### Azure
@@ -160,35 +160,21 @@ Set the location even if you use the default, unless `init --gemini` wrote it to
 
 ### Ollama
 
-Ollama has no key, but a run stops if the setting is empty. Use any text:
+Ollama needs no key. The server defaults to `http://localhost:11434`; for another one, set `base_url`:
 
 ```json
 {
   "provider": "ollama",
   "config": {
-    "api_key": "ollama",
-    "model": "qwen:7b"
+    "model": "qwen:7b",
+    "base_url": "http://192.168.1.5:11434"
   }
 }
 ```
 
-The server defaults to `http://localhost:11434`. `config.base_url` is ignored. For another port, set `SKILL_BENCH_OLLAMA_BASE_URL`. For another machine over `http`, use the file:
+`SKILL_BENCH_OLLAMA_BASE_URL` wins over the file. An address under `providers.ollama` still works, and is used when neither is set.
 
-```json
-{
-  "provider": "ollama",
-  "config": {
-    "api_key": "ollama",
-    "model": "qwen:7b"
-  },
-  "providers": {
-    "ollama": {
-      "base_url": "http://192.168.1.5:11434",
-      "allow_insecure_base_url": true
-    }
-  }
-}
-```
+If your server is behind a proxy that wants a key, set `SKILL_BENCH_OLLAMA_API_KEY`. The [rules for a base URL](#urls-endpoints-and-regions) then apply, so `http` to another machine also needs `"allow_insecure_base_url": true`.
 
 ### Groq
 
@@ -348,7 +334,6 @@ Without `--criteria` it looks for `./criteria.json`, and skips that check if the
 A pass means the settings are present, not that a run will work. `validate` does not notice:
 
 - a wrong key, model or URL
-- an Ollama setup without the placeholder key
 - criteria without the [five core dimensions](testing-guide.md#2-the-criteria-criteriajson)
 
 It can also report a missing model for `azure`, `gemini` or `ollama` when the file has `"model": null`. Set the model, or remove the key.
@@ -365,7 +350,7 @@ Often a missing or extra comma. The warning before the report names the line.
 Add one of the names in [Providers](#providers).
 
 **`Configuration error: API key not found for provider '...'`**
-Set the variable named in the message, or `config.api_key`. A key under `providers` or in the home file is not used. Ollama needs a [placeholder key](#ollama).
+Set the variable named in the message, or `config.api_key`. A key under `providers` or in the home file is not used.
 
 **`Configuration error: Invalid provider name: ...`**
 `provider` is misspelled or not supported. See [Providers](#providers).

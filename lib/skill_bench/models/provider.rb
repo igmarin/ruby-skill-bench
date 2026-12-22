@@ -14,6 +14,9 @@ module SkillBench
       # Settings that can be overridden via environment variables.
       ENV_OVERRIDABLE_SETTINGS = %i[api_key model base_url endpoint location project_id api_version].freeze
 
+      # Providers that run without an API key.
+      KEYLESS_PROVIDERS = %w[ollama].freeze
+
       # Initialize a new Provider
       # @param name [String] Provider name (e.g., "openai")
       # @param runtime [String] Agent runtime (e.g., "opencode")
@@ -42,8 +45,9 @@ module SkillBench
 
         merged[:model] = default_model if merged[:model].to_s.strip.empty?
 
-        api_key = merged[:api_key]
-        raise ArgumentError, "API key not found for provider '#{name}'. Set SKILL_BENCH_#{name.upcase}_API_KEY environment variable or provide in config." if api_key.nil? || api_key.to_s.empty?
+        if merged[:api_key].to_s.empty? && !KEYLESS_PROVIDERS.include?(name)
+          raise ArgumentError, "API key not found for provider '#{name}'. Set SKILL_BENCH_#{name.upcase}_API_KEY environment variable or provide in config."
+        end
 
         merged
       end
