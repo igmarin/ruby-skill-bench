@@ -510,6 +510,29 @@ module SkillBench
         [empty_skill, config_failure].each { |result| assert_equal 0, result[:tokens][:total_tokens] }
       end
 
+      def test_tokens_and_cost_include_every_judge_request
+        write_openai_config(model: 'gpt-4o')
+        stub_trend_tracker
+        usage = { prompt_tokens: 1000, completion_tokens: 500, total_tokens: 1500 }
+        scores = { dimensions: { correctness: { score: 8, max_score: 30 } } }.to_json
+        judge_replies = Queue.new.push('not json').push(scores).push(scores)
+        stub_client do |system_prompt|
+          final_reply(system_prompt.include?('objective judge') ? judge_replies.pop(true) : 'Done').merge(usage: usage)
+        end
+
+        scored = RunnerService.call(eval_name: 'test-eval', skill_names: ['test-skill'])
+        4.times { judge_replies << 'not json' }
+        failed = RunnerService.call(eval_name: 'test-eval', skill_names: ['test-skill'])
+
+        assert scored[:success]
+        assert_equal 7500, scored[:tokens][:total_tokens]
+        assert_in_delta 0.0625, scored[:cost]
+        refute failed[:success]
+        assert_includes failed[:response][:error][:message], 'Invalid JSON'
+        assert_equal 9000, failed[:tokens][:total_tokens]
+        refute failed.key?(:judge_usage)
+      end
+
       def test_finished_runs_are_not_flagged_as_cut_off
         write_openai_config
         stub_trend_tracker

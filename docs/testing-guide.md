@@ -353,7 +353,7 @@ Example with invented scores:
 ```
 
 - `BASELINE` is the run without the skill, `CONTEXT` the run with it.
-- Tokens and cost cover the two agents. Judge requests are not included. Cost is an estimate, and shows `—` for a model with no known price.
+- Tokens and cost cover the two agents and the judge requests. Cost is an estimate, and shows `—` for a model with no known price.
 - `Cut off` appears only when a run hit `max_iterations`. The unfinished work was still scored, so do not trust the numbers.
 - A dimension goes under `WHAT WENT WELL` when the context run earned 80% or more of its points. The text below it is the judge's reasoning. `ADVICE` repeats your dimension's description.
 
@@ -367,7 +367,7 @@ skill-bench run my-eval --skill my-skill --format json
 |-----|---------|
 | `success` | The eval ran and was scored. It does not mean PASS. |
 | `eval_name`, `skill_name`, `provider_name` | What was run. |
-| `tokens`, `cost` | Agent usage, added up over all runs with `--runs`. `cost` is `null` when the price is unknown. |
+| `tokens`, `cost` | Agent and judge usage, added up over all runs with `--runs`. `cost` is `null` when the price is unknown. |
 | `cut_off` | `"baseline"` and/or `"context"` if that run hit the step limit. |
 | `response.report.verdict` | `true` for PASS, `false` for FAIL. |
 | `response.report.baseline_total`, `context_total`, `total_delta` | Totals. |

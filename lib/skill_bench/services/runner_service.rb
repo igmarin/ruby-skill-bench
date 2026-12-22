@@ -56,7 +56,7 @@ module SkillBench
         @usage = { tokens: empty_usage, cost: nil }
       end
 
-      # Usage of the agents started by {#call}. Failed results carry it too; read it
+      # Usage of the agents and judges started by {#call}. Failed results carry it too; read it
       # here when {#call} raises.
       #
       # @return [Hash] :tokens (prompt/completion/total counts) and :cost (USD, or nil when the model is unknown)
@@ -81,8 +81,7 @@ module SkillBench
         return empty_context_error_result(evaluation, provider) if skill_context.strip.empty?
 
         baseline_output, context_output = run_agents_concurrently(evaluation, skills, skill_context, provider, config)
-        tokens = aggregate_usage(baseline_output, context_output)
-        @usage = { tokens: tokens, cost: CostCalculator.call(usage: tokens, model: agent_model(config, provider)) }
+        count_usage([baseline_output[:usage], context_output[:usage]], config, provider)
         return agent_error_result(baseline_output, 'baseline', evaluation, provider) if baseline_output[:status] == :error
         return agent_error_result(context_output, 'context', evaluation, provider) if context_output[:status] == :error
 
@@ -179,7 +178,8 @@ module SkillBench
           judge_params: judge_params
         )
 
-        return enrich_error_result(result, evaluation, provider) unless result[:success]
+        count_usage(result[:judge_usage] || [], config, provider)
+        return enrich_error_result(result.except(:judge_usage), evaluation, provider) unless result[:success]
 
         cut_off = cut_off_runs(context)
         # A failed trend write is logged by the recorder and does not discard a paid run.
@@ -209,19 +209,16 @@ module SkillBench
         runs.select { |_name, output| output[:status] == :cut_off }.keys
       end
 
-      # Sums the token usage of the baseline and context agent runs.
+      # Adds token usage to {#usage} and updates the cost of the run.
+      # The judge uses the agents' model, so one price covers both.
       #
-      # Judge-side usage is not yet threaded through (the judge lives under the
-      # untouched `clients/` boundary), so this is scoped to agent usage.
-      #
-      # @param baseline_output [Hash] The baseline agent output (carries :usage).
-      # @param context_output [Hash] The context agent output (carries :usage).
-      # @return [Hash] Combined prompt/completion/total token counts.
-      def aggregate_usage(baseline_output, context_output)
-        add_usage(
-          add_usage(empty_usage, baseline_output[:usage]),
-          context_output[:usage]
-        )
+      # @param usages [Array<Hash, nil>] Usage of agent runs or judge requests.
+      # @param config [Hash, nil] Provider config.
+      # @param provider [Object] The resolved provider.
+      # @return [void]
+      def count_usage(usages, config, provider)
+        tokens = usages.reduce(usage[:tokens]) { |total, used| add_usage(total, used) }
+        @usage = { tokens: tokens, cost: CostCalculator.call(usage: tokens, model: agent_model(config, provider)) }
       end
 
       # A zeroed token-usage accumulator.
