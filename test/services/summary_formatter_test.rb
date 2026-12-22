@@ -26,6 +26,14 @@ module SkillBench
         assert_in_delta(0.06, parsed['cost'])
       end
 
+      def test_cost_and_worst_delta_have_no_float_noise
+        results = [0.1, 0.2].map { |cost| result('evals/noisy', cost: cost, tokens: 1, report: report(22.8, 32.699999999999996)) }
+        parsed = JSON.parse(SummaryFormatter.format(envelope(results, passed: 2, failed: 0)))
+
+        assert_equal '0.3', parsed['cost'].to_s
+        assert_equal '9.9', parsed['worst_delta']['delta'].to_s
+      end
+
       def test_worst_delta_picks_smallest_skill_vs_baseline_delta
         parsed = JSON.parse(SummaryFormatter.format(sample_aggregate))
 

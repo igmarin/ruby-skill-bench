@@ -1,7 +1,5 @@
 # frozen_string_literal: true
 
-require_relative '../mean_delta_report'
-
 module SkillBench
   module Services
     # Shared string-formatting utilities used across output formatters.
@@ -21,18 +19,18 @@ module SkillBench
       # @param delta [Numeric] The delta value.
       # @return [String] Formatted delta string.
       def delta_str(delta)
-        delta >= 0 ? "+#{delta}" : delta.to_s
+        delta >= 0 ? "+#{delta.abs}" : delta.to_s
       end
 
       # Returns the total delta shown in a report.
       #
-      # The deltas of a mean report are rounded one by one, so their sum can
-      # drift from the mean total delta.
+      # The deltas are rounded one by one, so their sum can drift from the
+      # total delta that decides the verdict.
       #
       # @param report [SkillBench::DeltaReport] The delta report.
       # @return [Numeric] The total delta.
       def total_delta(report)
-        report.is_a?(SkillBench::MeanDeltaReport) ? report.total_delta : report.deltas.values.sum
+        report.total_delta
       end
 
       # Truncates a string to a maximum length with ellipsis.

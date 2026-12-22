@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'json'
+require_relative '../delta_report'
 
 module SkillBench
   module Services
@@ -72,7 +73,7 @@ module SkillBench
       # @return [Float, nil] Total cost, or nil when no result reports a cost.
       def total_cost
         costs = results.filter_map { |result| result[:cost] }
-        costs.empty? ? nil : costs.sum
+        costs.empty? ? nil : costs.sum.round(6)
       end
 
       # Finds the eval with the smallest skill-vs-baseline delta.
@@ -93,7 +94,7 @@ module SkillBench
         return nil unless report.respond_to?(:context_total) && report.respond_to?(:baseline_total)
 
         mean_delta = result.dig(:response, :runs, :delta, :mean)
-        { eval_name: result[:eval_name], delta: mean_delta || (report.context_total - report.baseline_total) }
+        { eval_name: result[:eval_name], delta: mean_delta || (report.context_total - report.baseline_total).round(DeltaReport::PRECISION) }
       end
 
       # Lists the spread and failures of every repeated eval.

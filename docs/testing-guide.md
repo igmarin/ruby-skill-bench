@@ -289,6 +289,8 @@ The skill name, both variants and `--eval` are required. A variant is a skill na
 PASS when context_total >= pass_threshold AND total_delta >= minimum_delta
 ```
 
+Totals and deltas are rounded to six decimals first, so a gain of exactly `minimum_delta` passes.
+
 With `--runs`, the check uses the exact means, while the report rounds them to two decimals. A context mean of 69.999 is shown as 70.0 but fails a threshold of 70.
 
 | Baseline | Context | Delta | Verdict with 70 and 10 | Why |
