@@ -47,7 +47,7 @@ Where each part runs:
 - **Commands are off by default.** `run_command` accepts only what you list in `allowed_commands`. Commands start without a shell, so `;`, `|` and `$(...)` are plain text.
 - **No silent fallback to your machine.** Without Docker, `run_command` refuses to run until you set `allow_host_execution`.
 - **Container settings.** No network, no extra privileges, your own user ID. See [docs/docker.md](docs/docker.md#container-settings).
-- **HTTPS for keys.** SkillBench does not send a key over plain `http` to a host other than localhost, unless you set `allow_insecure_base_url`.
+- **HTTPS for keys.** SkillBench does not send a key over plain `http` to a host other than localhost, unless you set `allow_insecure_base_url`. One exception: for Ollama, the agents do not check a URL set under `providers.ollama`. If that URL is remote, use `https`, or do not set a real key.
 - **Limits.** Each command has a time limit (30 seconds by default) and each agent a step limit (25 by default).
 
 ### What it does not protect against

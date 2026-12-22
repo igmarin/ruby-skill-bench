@@ -27,16 +27,17 @@ jobs:
       - name: Check that every eval loads
         run: |
           skill-bench init --mock --force
-          tasks=$(find evals -name task.md)
-          test -n "$tasks"
-          for task in $tasks; do
+          count=0
+          while IFS= read -r -d '' task; do
+            count=$((count + 1))
             dir=$(dirname "$task")
             echo "Checking $dir"
             test -f "$dir/criteria.json"
             skill-bench validate --criteria "$dir/criteria.json"
             skill-bench run "$dir" --skill my-service --format json > result.json || true
             jq -e .success result.json
-          done
+          done < <(find evals -name task.md -print0)
+          test "$count" -gt 0
 ```
 
 The job fails when there are no evals, or when an eval or the skill cannot be loaded. It ignores the mock verdict: `success` in the JSON means "ran and was scored", not PASS. Both commands are needed, because `validate` does not notice a missing core dimension or an empty `SKILL.md`.
@@ -48,7 +49,7 @@ The job fails when there are no evals, or when an eval or the skill cannot be lo
 Copy `github-action.yml` from this directory to `.github/workflows/skill-bench.yml`. It starts by hand, writes `junit.xml` and uploads it as an artifact. The job fails when the eval fails.
 
 1. Commit a `skill-bench.json` for your provider, with `api_key` set to `null`.
-2. Add the API key as a repository secret. The template uses `SKILL_BENCH_OPENAI_API_KEY`; change the name in both places for another provider.
+2. Add the API key as a repository secret. The template uses `SKILL_BENCH_OPENAI_API_KEY`; change the name in both steps for another provider.
 3. Replace `my-first-eval` and `my-service` with your eval and skill.
 
 The template was not tested on GitHub with a real key. Its comments explain why it validates the config and builds the sandbox image before the run.

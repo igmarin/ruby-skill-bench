@@ -44,7 +44,8 @@ The suite uses Minitest, Mocha and WebMock. It makes no real HTTP requests. Cove
 # One file
 bundle exec ruby -Itest test/dimension_test.rb
 
-# Live Docker tests, which build the sandbox image
+# Live Docker tests. Build first: they reuse an existing image of the same version.
+bundle exec rake docker:build
 SKILL_BENCH_DOCKER_TESTS=1 bundle exec ruby -Itest test/evaluator/sandbox_docker_live_test.rb
 ```
 
@@ -115,7 +116,7 @@ Maintainers release the gem:
 1. Update `lib/skill_bench/version.rb` and `CHANGELOG.md`.
 2. Run `bundle exec rake package:verify` to build the gem and check its files.
 3. Tag the release and publish the gem.
-4. Update the release tag in the GitHub Action example in [docs/testing-guide.md](docs/testing-guide.md#ci-and-the-github-action).
+4. Change `igmarin/ruby-skill-bench@v...` to the new tag in both GitHub Action examples: [docs/testing-guide.md](docs/testing-guide.md#ci-and-the-github-action) and the header of `action.yml`.
 
 ## Report a problem
 

@@ -173,7 +173,7 @@ The tool then does this:
 1. An agent does the task without the skill. This is the baseline.
 2. An agent does the same task with the skill. This is the context run.
 3. A judge scores each result in a separate request.
-4. The tool compares the scores, prints the verdict and adds the result to `.skill-bench-trends.json`.
+4. The tool compares the scores, prints the verdict and adds the result to `.skill-bench-trends.json`. A run that was cut off at the step limit is not added.
 
 ## 7. Read the result
 

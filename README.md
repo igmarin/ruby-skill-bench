@@ -167,7 +167,7 @@ See [SECURITY.md](SECURITY.md) for the threat model and for how to report a vuln
 
 ## Files to ignore in Git
 
-Each scored run adds an entry to `.skill-bench-trends.json` in the current directory. Add this line to your `.gitignore`, unless your team wants to share the history:
+Each scored run adds an entry to `.skill-bench-trends.json` in the current directory, unless an agent was cut off at the step limit. With `--runs`, one cut-off repeat is enough to skip the entry. Add this line to your `.gitignore`, unless your team wants to share the history:
 
 ```text
 .skill-bench-trends.json*

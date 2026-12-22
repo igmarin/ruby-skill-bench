@@ -136,7 +136,7 @@ Environment variables win over the file. Some reach only the judge, so unset the
 Rules for a base URL:
 
 - It must be an absolute `http` or `https` URL.
-- `http` is allowed only for localhost, unless you set `allow_insecure_base_url` to `true`.
+- `http` is allowed only for localhost, unless you set `allow_insecure_base_url` to `true`. The agents do not apply this check to a URL under `providers.ollama`, so never combine a remote `http` URL there with a real key.
 - Give the host only. A path such as `/v1` in `base_url` is dropped. To use another path, set `request_path`.
 
 ### Azure

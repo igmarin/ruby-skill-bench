@@ -1,6 +1,6 @@
 # Services
 
-Small classes with a `.call` method. The YARD comments in each file describe arguments and return values. Some services return `{ success:, response: }`, others a plain value, so check before you use one.
+Small classes, most with a `.call` method. Some have other entry points, such as `PromptBuilderService.build_baseline` and `.build_context`, or `.format` on `SummaryFormatter` and the other formatters. The YARD comments in each file describe the methods, arguments and return values. Some services return `{ success:, response: }`, others a plain value, so check before you use one.
 
 ## Running an eval
 
@@ -8,7 +8,7 @@ Small classes with a `.call` method. The YARD comments in each file describe arg
 | --- | --- |
 | `runner_service.rb` | Runs one eval from start to verdict |
 | `repeat_runner_service.rb` | Repeats it for `--runs N` and merges the results |
-| `batch_runner_service.rb` | Runs every eval in a directory, two at a time |
+| `batch_runner_service.rb` | Runs every eval in a directory, two at a time unless the caller passes `threads:` |
 | `eval_resolver.rb` | Loads an eval by name or path |
 | `skill_resolver_service.rb` | Finds skills by name, by path or in a pack |
 | `skill_resolver.rb` | Finds one local skill and checks path boundaries |

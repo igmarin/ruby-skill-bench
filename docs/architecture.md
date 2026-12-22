@@ -48,8 +48,8 @@ The order for `skill-bench run <eval> --skill <name>`:
 3. `EvalResolver` loads the eval. A name containing `/` is used as a path; otherwise `evals/` is prepended.
 4. `SkillResolverService` finds the skills: by path, by name, or through `Registry::PackResolver` with `--pack`.
 5. `ProviderResolver` reads `./skill-bench.json` and the provider's environment variables. A missing or malformed file falls back to the mock provider with a warning on stderr.
-6. `ContextLoaderService` reads each skill's `SKILL.md`. Other files in the skill directory are not sent. Empty content is an error.
-7. `PromptBuilderService` builds the baseline prompt, then the context prompt: the same text plus a skill section.
+6. `ContextLoaderService` reads each skill's `SKILL.md`. It reads no other file in the skill directory; step 7 has one exception. Empty content is an error.
+7. `PromptBuilderService` builds the baseline prompt, then the context prompt: the same text plus a skill section. For a `skill_bundle_xml` eval without a `source/` directory, that section also holds top-level files of the inferred skill directory, so they are sent to the provider. See [`Execution::ContextHydrator`](#executioncontexthydrator).
 8. Both agents run concurrently, each in its own `Execution::Sandbox`. The mock provider skips the agents and the sandbox.
 9. `CostCalculator` estimates USD from the tokens of the two agents. Judge calls are not counted.
 10. `Evaluation::Runner` judges both outputs concurrently, in separate requests. Neither judge gets the skill text or the other output.
@@ -96,7 +96,7 @@ Loops over thought, tool call and observation, up to `config.max_iterations` ste
 
 The agent and the judge do not read their settings from the same place.
 
-- The agent uses `Models::Provider#merged_config`: `SKILL_BENCH_<PROVIDER>_<SETTING>`, then `<PROVIDER>_<SETTING>`, then the `config` block of `./skill-bench.json`.
+- The agent uses `Models::Provider#merged_config`: `SKILL_BENCH_<PROVIDER>_<SETTING>`, then `<PROVIDER>_<SETTING>`, then the `config` block of `./skill-bench.json`. If none of these names a model, it uses the model in the `Config` store, which can come from `~/skill-bench.json`, then the provider's default in `ProviderSchemas`.
 - The judge gets the API key, model and provider name from there. It reads transport settings such as `base_url`, `endpoint` and `location` from the `Config` store.
 
 The `Config` store is layered: defaults, `~/skill-bench.json`, `./skill-bench.json`, then the variables listed in `Config::EnvOverrides`. It also supplies shared settings such as `allowed_commands`. The home file cannot set the provider or the API key of a run.

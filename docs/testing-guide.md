@@ -36,7 +36,7 @@ Each agent works in its own temporary copy of the directory. `criteria.json`, `f
 There are two ways to create one:
 
 - `skill-bench eval new my-eval` writes placeholder text for you to replace.
-- `skill-bench eval generate my-skill --name my-eval` sends `SKILL.md` to your provider and writes the reply as `task.md` and `criteria.json`. This is a paid request. Without `--name`, the eval is called `my-skill-eval`. Treat the result as a draft: check that the task does not give away the skill's rules, and write your own `skill_adherence` description.
+- `skill-bench eval generate my-skill --name my-eval` sends `SKILL.md` to your provider and writes the reply as `task.md` and `criteria.json`. This is a paid request. Without `--name`, the eval is called `my-skill-eval`. With `mock` as the provider, or no `skill-bench.json`, it makes no request: it writes the same generic task for every skill and does not use `SKILL.md`. Otherwise treat the result as a draft: check that the task does not give away the skill's rules, and write your own `skill_adherence` description.
 
 Both overwrite an existing eval, and `eval generate` deletes the directory when the generated criteria are invalid. Always use a new name.
 
@@ -157,7 +157,7 @@ Dimensions:
 [score each dimension independently and return JSON]
 ```
 
-- The tool log lists every call in order with its status, tool, and path or command. It never contains tool output. Logs over 60 calls keep the first 30 and the last 30. This lets you score process, for example "runs the spec before editing the class".
+- The tool log lists the calls in order with its status, tool, and path or command. It never contains tool output. Logs over 60 calls keep the first 30 and the last 30. This lets you score process, for example "runs the spec before editing the class". Failed attempts to read files that belong to the skill are left out, because they would show which run had it. Do not write criteria that depend on them.
 - If the agent commits its work, the diff no longer shows it. Do not ask for a commit in `task.md`.
 - With follow-ups, a `## Conversation` section replaces the final message. It shows each turn, and each tool log line starts with its turn, as in `[turn 2] [success] ...`.
 - The task and the agent's output sit inside fences that mark them as untrusted. A `Harness note:` line says when a section is empty or the run was cut off.
@@ -200,7 +200,7 @@ skill-bench run my-eval --skill my-skill
 | `--summary` | Batch only. Print one JSON summary. |
 | `--cache` | Reuse identical model replies within one command. See [response cache](configuration.md#response-cache). |
 
-The `mock` provider calls no model and always scores both runs 80. It checks that your files load and shows the output format. With the default `minimum_delta` it always reports `FAIL`.
+The `mock` provider calls no model and gives both runs the same score: 80% of each dimension, so 80 with the default weights. Rounding can change the total with other weights. It checks that your files load and shows the output format. With the default `minimum_delta` it always reports `FAIL`.
 
 ### Repeated runs
 
@@ -234,7 +234,7 @@ PASS  evals/stay-out
 Summary: 1 passed / 1 failed (2 total)
 ```
 
-- A batch finds every directory with a `task.md`, at any depth, and runs two evals at a time.
+- A batch finds every directory with a `task.md`, at any depth, and runs two evals at a time. If the scanned directory itself has a `task.md`, the evals below it are ignored. With `--all` the command then stops with an error, so do not put a `task.md` directly in `evals/`.
 - The same skill applies to every eval. Group evals in one directory per skill if you have several.
 - An eval that cannot be loaded stops the whole batch. `validate` does not catch every cause, so try the batch with the mock provider first.
 
@@ -288,6 +288,8 @@ The skill name, both variants and `--eval` are required. A variant is a skill na
 ```text
 PASS when context_total >= pass_threshold AND total_delta >= minimum_delta
 ```
+
+With `--runs`, the check uses the exact means, while the report rounds them to two decimals. A context mean of 69.999 is shown as 70.0 but fails a threshold of 70.
 
 | Baseline | Context | Delta | Verdict with 70 and 10 | Why |
 |----------|---------|-------|------------------------|-----|
@@ -407,7 +409,7 @@ A single self-contained page for one eval: scores, verdict and iteration timelin
 
 ## Trends file
 
-Every scored run, PASS or FAIL, adds an entry to `.skill-bench-trends.json` in the current directory. `--runs` adds one entry with the means. Runs that fail with an error or are cut off add nothing.
+Every scored run, PASS or FAIL, adds an entry to `.skill-bench-trends.json` in the current directory. `--runs` adds one entry with the means, or none if any scored repeat was cut off. Runs that fail with an error or are cut off add nothing.
 
 The trend is in the JSON output only:
 
