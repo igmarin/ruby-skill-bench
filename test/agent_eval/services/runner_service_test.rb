@@ -511,14 +511,16 @@ module SkillBench
         stub_judges
         file = File.join(@eval_dir, 'follow_ups.json')
         File.write(file, '["Are you sure?"]')
-        started = Queue.new
+        sent = Queue.new
         stub_client do |_, messages|
-          started << true if messages.size == 1
-          File.write(file, '["half-written') if started.size == 2
+          sent << messages.last[:content] if messages.size > 1
           final_reply('Done')
         end
+        # Each sandbox calls this before its agent starts.
+        Execution::Sandbox.any_instance.stubs(:docker_available?).with { File.write(file, '["half-written') }.returns(false)
 
         assert RunnerService.call(eval_name: 'test-eval', skill_names: ['test-skill'])[:success]
+        assert_equal ['Are you sure?'] * 2, Array.new(sent.size) { sent.pop }
       end
 
       def test_without_follow_ups_the_judge_sees_only_the_final_message

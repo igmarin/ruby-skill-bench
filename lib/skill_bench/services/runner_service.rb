@@ -21,7 +21,7 @@ module SkillBench
     # Coordinates multiple services to resolve entities, spawn agents, and evaluate results.
     class RunnerService
       # Context for evaluation and trend recording
-      EvaluationContext = Struct.new(:evaluation, :blinder, :skill_context, :baseline_output, :context_output, :provider, :config, keyword_init: true)
+      EvaluationContext = Struct.new(:evaluation, :skills, :skill_context, :baseline_output, :context_output, :provider, :config, keyword_init: true)
       # Runs an eval with the given parameters.
       #
       # @param eval_name [String] Name or path of the eval to run
@@ -67,15 +67,13 @@ module SkillBench
         skill_context = ContextLoaderService.call(skills)
         return empty_context_error_result(evaluation, provider) if skill_context.strip.empty?
 
-        # Built before the agents run, so editing follow_ups.json meanwhile cannot fail a paid run.
-        blinder = build_blinder(evaluation, skills)
         baseline_output, context_output = run_agents_concurrently(evaluation, skills, skill_context, provider, config)
         return agent_error_result(baseline_output, 'baseline', evaluation, provider) if baseline_output[:status] == :error
         return agent_error_result(context_output, 'context', evaluation, provider) if context_output[:status] == :error
 
         context = EvaluationContext.new(
           evaluation: evaluation,
-          blinder: blinder,
+          skills: skills,
           skill_context: skill_context,
           baseline_output: baseline_output,
           context_output: context_output,
@@ -103,11 +101,6 @@ module SkillBench
 
       def enrich_error_result(result, evaluation, provider)
         ErrorResponseBuilder.enrich_error(result, evaluation, provider, skill_names)
-      end
-
-      def build_blinder(evaluation, skills)
-        user_messages = [evaluation.task, *Models::FollowUps.load(evaluation.path)]
-        SkillBlinder.new(skills: skills, task: user_messages.join("\n"))
       end
 
       def run_baseline_agent(evaluation, provider, config)
@@ -150,7 +143,7 @@ module SkillBench
 
         criteria = evaluation.criteria
         judge_params = JudgeParamsBuilder.call(provider, config)
-        blinder = context.blinder
+        blinder = SkillBlinder.new(skills: context.skills, task: evaluation.user_messages.join("\n"))
 
         result = Evaluation::Runner.call(
           task: evaluation.task,
