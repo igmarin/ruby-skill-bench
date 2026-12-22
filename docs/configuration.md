@@ -90,19 +90,19 @@ The home file is named `~/skill-bench.json`, with no leading dot. Use it for sha
 |---|---|---|---|
 | `openai` | `SKILL_BENCH_OPENAI_API_KEY` | `gpt-4o` | |
 | `anthropic` | `SKILL_BENCH_ANTHROPIC_API_KEY` | `claude-sonnet-5-6` | |
-| `gemini` | `SKILL_BENCH_GEMINI_API_KEY` | `gemini-1.5-flash-latest` | [project and location](#gemini) |
+| `gemini` | `SKILL_BENCH_GEMINI_API_KEY` | `gemini-3.8-flash` | [project and location](#gemini) |
 | `azure` | `SKILL_BENCH_AZURE_API_KEY` | `gpt-4` | [endpoint and deployment name](#azure) |
 | `ollama` | none needed | `qwen:7b` | [a server address, if not localhost](#ollama) |
-| `groq` | `SKILL_BENCH_GROQ_API_KEY` | `llama-3.3-70b-versatile` | |
-| `deepseek` | `SKILL_BENCH_DEEPSEEK_API_KEY` | `deepseek-chat` | |
+| `groq` | `SKILL_BENCH_GROQ_API_KEY` | `openai/gpt-oss-120b` | |
+| `deepseek` | `SKILL_BENCH_DEEPSEEK_API_KEY` | `deepseek-flash` | |
 | `mistral` | `SKILL_BENCH_MISTRAL_API_KEY` | `mistral-large-latest` | |
 | `opencode` | `SKILL_BENCH_OPENCODE_API_KEY` | none usable | [your own endpoint and model](#opencode) |
-| `openrouter` | `SKILL_BENCH_OPENROUTER_API_KEY` | `anthropic/claude-3.5-sonnet` | |
+| `openrouter` | `SKILL_BENCH_OPENROUTER_API_KEY` | `anthropic/claude-sonnet-5.6` | |
 | `xai` | `SKILL_BENCH_XAI_API_KEY` | `grok-4` | |
 | `bedrock` | `SKILL_BENCH_BEDROCK_API_KEY` | `amazon.nova-lite-v1:0` | [a region, if not `us-east-1`](#bedrock) |
 | `mock` | none | | Offline. Runs no agent and gives fixed scores. |
 
-Set `config.model` yourself instead of relying on a default. It keeps your scores tied to one model, and providers retire old model names.
+Set `config.model` yourself instead of relying on a default. It keeps your scores tied to one model, and providers retire old model names. `init` writes the default into your file, so a file from an older version can still name a retired model.
 
 ## URLs, endpoints and regions
 
@@ -148,15 +148,15 @@ The Azure names `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_A
 
 ### Gemini
 
-Requests go to the Vertex AI endpoint, with the key as a Bearer token. The location defaults to `us-central1`.
+Requests go to the Vertex AI endpoint, with the key as a Bearer token. `init --gemini` writes the location `global`, which the default model needs. Current Gemini models are not served from `us-central1`, so change both `model` and `location` in an older file.
 
 ```bash
 export SKILL_BENCH_GEMINI_API_KEY="your-token"
 export SKILL_BENCH_GEMINI_PROJECT_ID="my-project"
-export SKILL_BENCH_GEMINI_LOCATION="us-central1"
+export SKILL_BENCH_GEMINI_LOCATION="global"
 ```
 
-Set the location even if you use the default, unless `init --gemini` wrote it to your file.
+Set the location, unless `init --gemini` wrote it to your file.
 
 ### Ollama
 

@@ -34,8 +34,22 @@ module SkillBench
         assert config[:llm_providers_config].key?(:gemini)
         gemini = config[:llm_providers_config][:gemini]
 
-        assert_equal 'gemini-1.5-flash-latest', gemini[:model]
-        assert_equal 'us-central1', gemini[:location]
+        assert_equal 'gemini-3.8-flash', gemini[:model]
+        assert_equal 'global', gemini[:location]
+      end
+
+      def test_defaults_match_the_provider_schemas
+        Defaults.config[:llm_providers_config].each do |provider, settings|
+          assert_equal Clients::ProviderSchemas.for(provider), settings, provider
+        end
+      end
+
+      # Each of these was shut down by its provider.
+      def test_no_default_model_is_retired
+        retired = %w[gemini-1.5-flash-latest llama-3.3-70b-versatile deepseek-chat anthropic/claude-3.5-sonnet]
+        defaults = Clients::ProviderSchemas.names.map { |name| Clients::ProviderSchemas.for(name)[:model] }
+
+        assert_empty defaults & retired
       end
 
       def test_default_provider_is_openai

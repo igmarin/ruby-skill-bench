@@ -27,7 +27,7 @@ module SkillBench
           $stderr = StringIO.new
           result = DeepSeek.call(
             api_key: 'test_deepseek_key',
-            model: 'deepseek-chat',
+            model: 'deepseek-flash',
             system_prompt: 'System',
             messages: [{ role: 'user', content: 'Hi' }]
           )
@@ -50,7 +50,7 @@ module SkillBench
           $stderr = StringIO.new
           result = DeepSeek.call(
             api_key: 'test_deepseek_key',
-            model: 'deepseek-chat',
+            model: 'deepseek-flash',
             system_prompt: 'System',
             messages: [{ role: 'user', content: 'Hi' }]
           )
