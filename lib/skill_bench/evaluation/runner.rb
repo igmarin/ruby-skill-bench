@@ -40,13 +40,12 @@ module SkillBench
 
       # Orchestrates judging and delta computation.
       #
-      # @return [Hash] Service response with report or error.
+      # @return [Hash] Service response with report or error, plus :judge_usage,
+      #   the token usage of every judge request.
       def call
-        baseline_judge, context_judge = run_judges_concurrently
-        return baseline_judge unless baseline_judge[:success]
-        return context_judge unless context_judge[:success]
-
-        compute_deltas(baseline_judge, context_judge)
+        judges = run_judges_concurrently
+        result = judges.find { |judge| !judge[:success] } || compute_deltas(*judges)
+        result.merge(judge_usage: judges.flat_map { |judge| judge[:judge_usage] || [] })
       rescue StandardError => e
         SkillBench::ErrorLogger.log_error(e, 'Evaluation::Runner Error')
         { success: false, response: { error: { message: e.message } } }

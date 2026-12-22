@@ -127,6 +127,20 @@ module SkillBench
       assert_match(/Context judge failed/, result[:response][:error][:message])
     end
 
+    def test_reports_the_usage_of_both_judges_when_one_fails
+      criteria = build_criteria
+      stub_prompt_paths
+      Judge::Judge.stubs(:call).with { |args| args[:prompt] == 'Baseline prompt' }
+                  .returns({ success: false, response: { error: { message: 'bad reply' } }, judge_usage: [{ total_tokens: 1 }, { total_tokens: 2 }] })
+      Judge::Judge.stubs(:call).with { |args| args[:prompt] == 'Context prompt' }
+                  .returns({ success: true, response: { judge_response: build_judge_response(10, 8, 6, 4, 2) }, judge_usage: [{ total_tokens: 4 }] })
+
+      result = run_with_distinct_outputs(criteria)
+
+      refute result[:success]
+      assert_equal([1, 2, 4], result[:judge_usage].map { |usage| usage[:total_tokens] })
+    end
+
     def test_handles_non_hash_judge_params
       criteria = build_criteria
       Judge::Prompt.stubs(:call).returns({ success: true, response: { prompt: 'Prompt' } })

@@ -54,7 +54,7 @@ module SkillBench
       def run_single(options)
         eval_name = @argv.shift
         return error_missing_eval unless eval_name
-        return error_missing_skill if options[:skill_names].empty? && !options[:pack]
+        return error_missing_skill if options[:skill_names].empty?
 
         options[:eval_name] = eval_name
         exec_options = options.reject { |key| %i[format summary all evals_dir].include?(key) }
@@ -67,7 +67,7 @@ module SkillBench
       # @param options [Hash] Parsed options
       # @return [Integer] Exit code
       def run_batch(options)
-        return error_missing_skill if options[:skill_names].empty? && !options[:pack]
+        return error_missing_skill if options[:skill_names].empty?
 
         aggregate = Services::BatchRunnerService.call(
           evals_dir: options[:evals_dir] || Services::BatchRunnerService::DEFAULT_EVALS_DIR,
@@ -104,12 +104,12 @@ module SkillBench
 
       def error_missing_eval
         warn 'Error: eval name is required'
-        warn 'Usage: skill-bench run <eval> [--skill <name>] [--pack <name>]'
+        warn 'Usage: skill-bench run <eval> --skill <name> [--pack <name>]'
         1
       end
 
       def error_missing_skill
-        warn 'Error: skill name or pack is required'
+        warn 'Error: skill name is required, also with --pack'
         warn 'Usage: skill-bench run <eval> --skill <name> [--pack <name>]'
         1
       end

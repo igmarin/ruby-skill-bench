@@ -36,6 +36,7 @@ module SkillBench
               --variant-a  First variant (e.g., "pack:rails" or "/path/to/skill")
               --variant-b  Second variant (e.g., "pack:hanami")
               --eval       Path to the eval directory
+              --cache      Enable content-addressed response caching
 
             skill new <name> [--mode MODE] [--template TYPE] [--force]
               Create a new skill

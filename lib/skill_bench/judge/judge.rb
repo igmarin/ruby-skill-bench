@@ -2,6 +2,7 @@
 
 require 'securerandom'
 require_relative '../client'
+require_relative '../services/response_cache'
 
 module SkillBench
   module Judge
@@ -35,32 +36,49 @@ module SkillBench
       def initialize(prompt:, client_params:)
         @prompt = prompt
         @client_params = client_params
+        @judge_usage = []
+        @unscorable = false
       end
 
       # Executes the evaluation process via the LLM client.
       #
-      # @return [Hash] Service response with Judge::Response or error.
+      # A reply that cannot be scored is asked for once more, without the response
+      # cache, which would return the same reply.
+      #
+      # @return [Hash] Service response with Judge::Response or error, plus :judge_usage,
+      #   the token usage of each request.
       def call
+        result = evaluate
+        result = Services::ResponseCache.bypass { evaluate } if unscorable
+        result.merge(judge_usage: judge_usage)
+      end
+
+      private
+
+      attr_reader :prompt, :client_params, :judge_usage, :unscorable
+
+      # Sends one request and scores the reply.
+      #
+      # @return [Hash] Service response with Judge::Response or error.
+      def evaluate
         judge_result = Client.call(
           system_prompt: SYSTEM_PROMPT,
           messages: [{ role: 'user', content: prompt }],
           **client_params
         )
-
+        judge_usage << (judge_result[:usage] || {})
         return judge_result unless judge_result[:success]
 
         content = extract_content(judge_result)
         return empty_response_result unless content
 
-        Response.call(json: content)
+        scored = Response.call(json: content)
+        @unscorable = !scored[:success]
+        scored
       rescue StandardError => e
         SkillBench::ErrorLogger.log_error(e, 'Judge Evaluation Error')
         { success: false, response: { error: { message: e.message } } }
       end
-
-      private
-
-      attr_reader :prompt, :client_params
 
       def extract_content(judge_result)
         response = judge_result[:response]

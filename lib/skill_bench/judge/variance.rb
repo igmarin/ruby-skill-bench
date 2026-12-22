@@ -30,9 +30,9 @@ module SkillBench
           success: true,
           response: {
             n: count,
-            mean: mean,
-            stddev: Math.sqrt(sample_variance),
-            spread: nums.max - nums.min
+            mean: mean.round(6),
+            stddev: Math.sqrt(sample_variance).round(6),
+            spread: (nums.max - nums.min).round(6)
           }
         }
       rescue StandardError => e

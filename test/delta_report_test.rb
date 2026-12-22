@@ -49,6 +49,17 @@ module SkillBench
       refute report.verdict
     end
 
+    def test_float_noise_does_not_fail_a_gain_of_exactly_the_minimum
+      baseline = build_response(7.6, 7.1, 0.6, 2.5, 5.0)
+      context = build_response(8.7, 9.3, 3.9, 3.9, 7.0)
+
+      report = DeltaReport.call(baseline: baseline, context: context, criteria: build_criteria(0, 10)).dig(:response, :delta_report)
+
+      assert report.verdict
+      assert_equal '[22.8, 32.8, 10.0]', [report.baseline_total, report.context_total, report.total_delta].to_s
+      assert_equal '[1.1, 2.2, 3.3, 1.4, 2.0]', report.deltas.values.to_s
+    end
+
     def test_negative_minimum_delta_tolerates_a_bounded_drop
       baseline = build_response(27, 22, 17, 13, 8) # 87
 

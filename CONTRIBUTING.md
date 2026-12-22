@@ -113,7 +113,7 @@ Make private class methods with `private_class_method`. A plain `private` has no
 
 Maintainers release the gem:
 
-1. Update `lib/skill_bench/version.rb` and `CHANGELOG.md`.
+1. Update `lib/skill_bench/version.rb` and `CHANGELOG.md`, then run `bundle install` to update `Gemfile.lock`.
 2. Run `bundle exec rake package:verify` to build the gem and check its files.
 3. Tag the release and publish the gem.
 4. Change `igmarin/ruby-skill-bench@v...` to the new tag in both GitHub Action examples: [docs/testing-guide.md](docs/testing-guide.md#ci-and-the-github-action) and the header of `action.yml`.
