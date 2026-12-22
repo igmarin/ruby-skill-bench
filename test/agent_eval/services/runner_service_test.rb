@@ -260,7 +260,7 @@ module SkillBench
         FileUtils.mkdir_p(source_dir)
         File.write(File.join(source_dir, 'app.rb'), '# frozen_string_literal: true')
 
-        SkillBench::Execution::ContextHydrator.expects(:call).with do |args|
+        SkillBench::Execution::ContextHydrator.expects(:call).once.with do |args|
           args[:source_path] == 'evals/test-eval/source' && args[:base_path].is_a?(Pathname)
         end.returns({
                       success: true,
@@ -283,6 +283,44 @@ module SkillBench
         )
 
         assert result[:success]
+      end
+
+      def test_agents_get_the_same_prompt_apart_from_the_skill_section
+        write_mock_config
+        File.write(File.join(@eval_dir, 'metadata.json'), { 'context_mode' => 'skill_bundle_xml' }.to_json)
+        FileUtils.mkdir_p(File.join(@eval_dir, 'source'))
+        File.write(File.join(@eval_dir, 'source', 'app.rb'), 'SOURCE_SENTINEL')
+
+        prompts = Queue.new
+        AgentSpawnerService.stubs(:call).with { |_evaluation, prompt, *| prompts << prompt }
+                           .returns({ result: 'mock result', status: :error })
+
+        RunnerService.call(eval_name: 'test-eval', skill_names: ['test-skill'])
+        baseline, context = Array.new(prompts.size) { prompts.pop }.sort_by(&:length)
+
+        assert_includes baseline, 'SOURCE_SENTINEL'
+        assert_equal "#{baseline}\n## Skill Instructions\nTest skill\n", context
+      end
+
+      def test_agents_share_one_read_of_the_source_files
+        write_mock_config
+        File.write(File.join(@eval_dir, 'metadata.json'), { 'context_mode' => 'skill_bundle_xml' }.to_json)
+        FileUtils.mkdir_p(File.join(@eval_dir, 'source'))
+
+        # A second read would see different files.
+        SkillBench::Execution::ContextHydrator.stubs(:call).returns(
+          { success: true, response: { context: 'FIRST_READ' } },
+          { success: true, response: { context: 'SECOND_READ' } }
+        )
+        prompts = Queue.new
+        AgentSpawnerService.stubs(:call).with { |_evaluation, prompt, *| prompts << prompt }
+                           .returns({ result: 'mock result', status: :error })
+
+        RunnerService.call(eval_name: 'test-eval', skill_names: ['test-skill'])
+        baseline, context = Array.new(prompts.size) { prompts.pop }.sort_by(&:length)
+
+        assert_includes baseline, 'FIRST_READ'
+        assert_equal "#{baseline}\n## Skill Instructions\nTest skill\n", context
       end
 
       def test_falls_back_to_skill_md_when_source_dir_missing
@@ -584,7 +622,7 @@ module SkillBench
 
         # The baseline and context runs execute concurrently, so invocation
         # order is non-deterministic. Key each stub on the system prompt
-        # (only the baseline prompt mentions reading the task) instead of
+        # (only the context prompt has a skill section) instead of
         # relying on call order.
         Agent::ReactAgent.stubs(:call).with { |params| baseline_prompt?(params[:system_prompt]) }.returns(
           { success: true, response: { content: 'Agent result', iterations: baseline_iterations } }
@@ -597,7 +635,7 @@ module SkillBench
       end
 
       def baseline_prompt?(system_prompt)
-        system_prompt.to_s.include?('Your job is to read the task')
+        !system_prompt.to_s.include?('## Skill Instructions')
       end
 
       def stub_trend_tracker

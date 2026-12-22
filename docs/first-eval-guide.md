@@ -183,7 +183,7 @@ This tells the judge how to score. The 5 core dimensions are mandatory.
 - `max_score` values must sum to exactly 100
 - All 5 core dimensions (`correctness`, `skill_adherence`, `code_quality`, `test_coverage`, `documentation`) are required
 - `pass_threshold` = minimum context score to pass (0-100)
-- `minimum_delta` = minimum improvement over baseline to pass
+- `minimum_delta` = minimum improvement over baseline to pass. Use a negative value such as `-10` only when the skill should stay out of the way (see [Should-not-trigger evals](testing-guide.md#should-not-trigger-evals))
 
 ---
 

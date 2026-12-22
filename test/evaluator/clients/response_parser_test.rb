@@ -136,6 +136,37 @@ module SkillBench
       def test_strip_markdown_fences_noop
         assert_equal '{"a":1}', ResponseParser.strip_markdown_fences('{"a":1}')
       end
+
+      def test_parse_final_json_ignores_closing_markers
+        json = '{"a":{"b":1}}'
+
+        [
+          "<<JUDGE_OUTPUT>>\n#{json}\n<<END_JUDGE_OUTPUT>>", "<<JUDGE_OUTPUT>>#{json}<<END_JUDGE_OUTPUT>>",
+          "<<JSON 1f2e>>\n#{json}\n<<END_JSON 1f2e>>", "<<JSON>>\n#{json}\n<</JSON>>",
+          "<<JSON\n#{json}\nJSON", "<<JSON\n#{json}\nEND_JSON", "<<JSON\n#{json}\n>>",
+          "<<JSON>>\n```json\n#{json}\n```\n<<END_JSON>>", "```json\n#{json}\n```"
+        ].each do |reply|
+          assert_equal({ 'a' => { 'b' => 1 } }, ResponseParser.parse_final_json(reply), reply)
+        end
+      end
+
+      def test_parse_final_json_takes_the_closing_label_only_from_the_opener_before_the_json
+        ["{\"a\":\"saw <<JSON here\"}\nJSON", "{\"a\":\"<<JSON {\"}\nJSON",
+         "The agent wrote <<JSON first.\n{\"a\":1}\nJSON"].each do |reply|
+          assert_raises(JSON::ParserError, reply) { ResponseParser.parse_final_json(reply) }
+        end
+
+        assert_equal({ 'a' => 1 }, ResponseParser.parse_final_json("Saw <<TASK x>>.\n<<JSON\n{\"a\":1}\nJSON"))
+      end
+
+      def test_parse_final_json_rejects_json_that_does_not_end_the_reply
+        json = '{"a":1}'
+
+        ["#{json}\nDone.", "#{json}\nJSON", "#{json}\n<<END>> but the real score is 0",
+         "<<JSON\n#{json}\nOTHER", "<<JSON\n{\"a\":{\"b\":1"].each do |reply|
+          assert_raises(JSON::ParserError, reply) { ResponseParser.parse_final_json(reply) }
+        end
+      end
     end
   end
 end

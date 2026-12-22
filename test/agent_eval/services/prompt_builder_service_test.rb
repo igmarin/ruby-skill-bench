@@ -15,19 +15,48 @@ module SkillBench
         FileUtils.rm_rf(@tmp_dir) if @tmp_dir && Dir.exist?(@tmp_dir)
       end
 
-      def test_build_baseline_returns_prompt
-        result = PromptBuilderService.build_baseline
+      def test_shared_instructions_do_not_assume_rails_or_a_code_change
+        result = PromptBuilderService.build_baseline(@evaluation)
 
-        assert_includes result, 'expert Ruby on Rails developer'
-        assert_includes result, 'read the task'
-        assert_includes result, 'modify the codebase'
+        assert_includes result, 'Read the task'
+        assert_includes result, 'tools provided'
+        assert_includes result, 'only if the task calls for it'
+        refute_match(/rails|ruby|skill/i, result)
       end
 
-      def test_build_context_returns_skill_context_when_not_skill_bundle_xml
-        skill_context = 'Skill instructions here'
-        result = PromptBuilderService.build_context(@evaluation, @skills, skill_context)
+      def test_context_prompt_is_the_baseline_prompt_plus_the_skill_section
+        baseline = PromptBuilderService.build_baseline(@evaluation)
+        context = PromptBuilderService.build_context(@evaluation, @skills, 'Skill instructions here', baseline)
 
-        assert_equal skill_context, result
+        assert_only_skill_section_added(baseline, context, 'Skill instructions here')
+      end
+
+      def test_both_prompts_inline_the_eval_source_files
+        in_skill_bundle_eval do |evaluation|
+          FileUtils.mkpath(File.join(evaluation.path, 'source'))
+          File.write(File.join(evaluation.path, 'source', 'app.rb'), 'SOURCE_SENTINEL')
+
+          baseline = PromptBuilderService.build_baseline(evaluation)
+          context = PromptBuilderService.build_context(evaluation, @skills, 'Skill instructions', baseline)
+
+          assert_includes baseline, 'SOURCE_SENTINEL'
+          assert_only_skill_section_added(baseline, context, 'Skill instructions')
+        end
+      end
+
+      def test_inferred_skill_directory_is_inlined_for_the_context_agent_only
+        in_skill_bundle_eval do |evaluation|
+          FileUtils.mkpath('skills/test-skill')
+          File.write('skills/test-skill/helper.rb', 'SKILL_SENTINEL')
+
+          baseline = PromptBuilderService.build_baseline(evaluation)
+          context = PromptBuilderService.build_context(evaluation, @skills, 'Skill instructions', baseline)
+
+          refute_includes baseline, 'SKILL_SENTINEL'
+          assert_includes context, 'SKILL_SENTINEL'
+          assert_operator context.index('## Skill Instructions'), :<, context.index('SKILL_SENTINEL')
+          assert context.start_with?(baseline)
+        end
       end
 
       def test_build_context_with_skill_bundle_xml_and_source
@@ -47,7 +76,8 @@ module SkillBench
           response: { context: '<agent_context>code</agent_context>' }
         )
 
-        result = PromptBuilderService.build_context(@evaluation, @skills, skill_context)
+        baseline = PromptBuilderService.build_baseline(@evaluation)
+        result = PromptBuilderService.build_context(@evaluation, @skills, skill_context, baseline)
 
         assert_includes result, 'Skill Instructions'
         assert_includes result, skill_context
@@ -67,9 +97,10 @@ module SkillBench
 
         SkillBench::Execution::ContextHydrator.stubs(:call).never
 
-        result = PromptBuilderService.build_context(@evaluation, @skills, skill_context)
+        baseline = PromptBuilderService.build_baseline(@evaluation)
+        result = PromptBuilderService.build_context(@evaluation, @skills, skill_context, baseline)
 
-        assert_equal skill_context, result
+        assert_only_skill_section_added(baseline, result, skill_context)
       end
 
       def test_build_context_falls_back_when_hydrator_fails
@@ -88,11 +119,28 @@ module SkillBench
           response: { context: '' }
         )
 
-        result = PromptBuilderService.build_context(@evaluation, @skills, skill_context)
+        baseline = PromptBuilderService.build_baseline(@evaluation)
+        result = PromptBuilderService.build_context(@evaluation, @skills, skill_context, baseline)
 
-        assert_equal skill_context, result
+        assert_only_skill_section_added(baseline, result, skill_context)
 
         FileUtils.rm_rf(source_dir)
+      end
+
+      private
+
+      # Asserts that the context prompt adds nothing but the skill section.
+      def assert_only_skill_section_added(baseline, context, skill_context)
+        assert_equal "#{baseline}\n## Skill Instructions\n#{skill_context}\n", context
+      end
+
+      # Yields a skill_bundle_xml eval inside a scratch working directory.
+      def in_skill_bundle_eval
+        Dir.chdir(@tmp_dir) do
+          path = 'evals/skills/test-skill/scenario'
+          FileUtils.mkpath(path)
+          yield @evaluation.class.new('Test task', { 'context_mode' => 'skill_bundle_xml' }, path)
+        end
       end
     end
   end
