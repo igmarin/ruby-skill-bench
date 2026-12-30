@@ -22,11 +22,13 @@ module SkillBench
       include Config::FacadeWriters
 
       # Returns the mutable configuration store behind the facade.
-      # Lazily initializes configuration on first access.
+      # The first read loads defaults, the home file, the local file and the
+      # environment, as {reset} does. In the gem's own directory under Minitest
+      # it also skips the home file, so tests do not depend on the machine.
       #
       # @return [Config::Store] configuration state store
       def store
-        @store ||= Config::Store.new
+        @store ||= load_sources(gem_test_run? ? [] : [home_config_path, local_config_path])
       end
 
       # Returns the default configuration.
@@ -72,13 +74,7 @@ module SkillBench
       #
       # @return [void]
       def reset
-        @store = Config::Store.new
-        apply_defaults
-        apply_json_config(home_config_path)
-        local_path = Pathname.new(Dir.pwd).join(CONFIG_FILENAME)
-        is_workspace_file = File.exist?(File.join(Dir.pwd, 'ruby-skill-bench.gemspec'))
-        apply_json_config(local_path) unless defined?(Minitest) && is_workspace_file
-        apply_env_overrides
+        @store = load_sources([home_config_path, local_config_path])
       end
 
       # Sets up configuration with a block.
@@ -174,34 +170,52 @@ module SkillBench
 
       private
 
+      # The helpers get the new store as an argument: reading {store} here would recurse.
+      def load_sources(paths)
+        Config::Store.new.tap do |new_store|
+          apply_defaults(new_store)
+          paths.each { |path| apply_json_config(new_store, path) }
+          apply_env_overrides(new_store)
+        end
+      end
+
+      # The gem's own local file is never loaded in its tests.
+      def local_config_path
+        Pathname.new(Dir.pwd).join(CONFIG_FILENAME) unless gem_test_run?
+      end
+
+      def gem_test_run?
+        defined?(Minitest) && File.exist?(File.join(Dir.pwd, 'ruby-skill-bench.gemspec'))
+      end
+
       def home_config_path
         Pathname.new(Dir.home).join(CONFIG_FILENAME)
       rescue ArgumentError
         nil
       end
 
-      def apply_defaults
+      def apply_defaults(new_store)
         result = Config::Defaults.call
         return unless result[:success]
 
-        Config::Applier.call(store: store, data: result[:response][:config])
+        Config::Applier.call(store: new_store, data: result[:response][:config])
       end
 
-      def apply_json_config(path)
+      def apply_json_config(new_store, path)
         return unless path
         return unless File.exist?(path)
 
         result = Config::JsonLoader.call(path)
         return unless result[:success]
 
-        Config::Applier.call(store: store, data: result[:response][:config])
+        Config::Applier.call(store: new_store, data: result[:response][:config])
       end
 
-      def apply_env_overrides
+      def apply_env_overrides(new_store)
         result = Config::EnvOverrides.call
         return unless result[:success]
 
-        store.apply_provider_config(result[:response][:overrides])
+        new_store.apply_provider_config(result[:response][:overrides])
       end
     end
   end

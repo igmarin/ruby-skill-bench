@@ -1,0 +1,91 @@
+# frozen_string_literal: true
+
+require 'test_helper'
+require 'json'
+require 'open3'
+require 'rbconfig'
+require 'tmpdir'
+
+module SkillBench
+  # The first read of the store loads the configuration, without Config.reset.
+  class ConfigLazyLoadTest < Minitest::Test
+    ROOT = File.expand_path('../..', __dir__)
+    HOME_CONFIG = {
+      provider: 'anthropic',
+      max_execution_time: 50,
+      providers: { openai: { model: 'home-model' } }
+    }.freeze
+    CLIENT_CALL = <<~RUBY
+      require 'skill_bench'
+      puts JSON.generate(SkillBench::Client.call(system_prompt: 's', messages: []))
+    RUBY
+
+    def setup
+      @original_store = Config.instance_variable_get(:@store)
+      @original_home = Dir.home
+      @home = Dir.mktmpdir
+      Config.instance_variable_set(:@store, nil)
+      ENV['HOME'] = @home
+    end
+
+    def teardown
+      ENV['HOME'] = @original_home
+      Config.instance_variable_set(:@store, @original_store)
+      FileUtils.remove_entry(@home)
+    end
+
+    # Runs in a subprocess: inside Minitest, another test may have called Config.reset.
+    def test_client_call_without_reset_names_the_configured_provider
+      write_config(@home, { provider: 'anthropic' })
+
+      result = Dir.mktmpdir { |project| client_call(project) }
+
+      refute result[:success]
+      assert_equal 'API Key not set for Anthropic', result.dig(:response, :error, :message)
+    end
+
+    def test_first_read_in_the_gem_directory_skips_the_home_file
+      write_config(@home, HOME_CONFIG)
+
+      store = Dir.chdir(ROOT) { Config.store }
+
+      assert_equal :openai, store.current_llm_provider
+      assert_equal 30, store.max_execution_time
+      assert_equal 'gpt-6-luna', store.model
+    end
+
+    def test_two_reads_load_each_file_once
+      write_config(@home, {})
+
+      in_project do
+        write_config(Dir.pwd, {})
+        expect_one_load(Pathname.new(@home).join('skill-bench.json'))
+        expect_one_load(Pathname.new(Dir.pwd).join('skill-bench.json'))
+
+        assert_same Config.store, Config.store
+      end
+    end
+
+    private
+
+    def write_config(directory, config)
+      File.write(File.join(directory, 'skill-bench.json'), JSON.generate(config))
+    end
+
+    def in_project(&)
+      Dir.mktmpdir { |project| Dir.chdir(project, &) }
+    end
+
+    def expect_one_load(path)
+      Config::JsonLoader.expects(:call).with(path).once.returns({ success: true, response: { config: {} } })
+    end
+
+    def client_call(project)
+      output, error, status = Open3.capture3({ 'HOME' => @home }, RbConfig.ruby, '-I', File.join(ROOT, 'lib'),
+                                             '-e', CLIENT_CALL, chdir: project)
+
+      assert_predicate status, :success?, error
+      JSON.parse(output, symbolize_names: true)
+    end
+  end
+end
