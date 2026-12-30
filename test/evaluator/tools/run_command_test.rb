@@ -255,46 +255,15 @@ module SkillBench
         end
       end
 
-      def test_stdout_and_stderr_each_keep_their_first_50000_bytes
+      def test_long_stdout_and_stderr_are_returned_whole
         Dir.mktmpdir do |dir|
           File.write(File.join(dir, 'out'), 'x' * 60_000)
           File.write(File.join(dir, 'err'), 'y' * 70_000)
 
           result = run_script(dir, "cat out\ncat err >&2\nexit 3\n")
 
-          assert_equal <<~RESULT, result
-            Exit Status: 3
-            STDOUT:
-            #{'x' * 50_000}
-            [truncated: first 50000 of 60000 bytes shown]
-            STDERR:
-            #{'y' * 50_000}
-            [truncated: first 50000 of 70000 bytes shown]
-          RESULT
-        end
-      end
-
-      def test_output_up_to_the_limit_is_unchanged
-        ["h\u00e9llo \u2713\n", 'x' * 50_000].each do |text|
-          Dir.mktmpdir do |dir|
-            File.write(File.join(dir, 'out'), text)
-
-            result = run_script(dir, "cat out\n")
-
-            assert_equal "Exit Status: 0\nSTDOUT:\n#{text}\nSTDERR:\n\n", result
-            assert_equal Encoding.default_external, result.encoding
-          end
-        end
-      end
-
-      def test_a_cut_inside_a_character_leaves_valid_utf8
-        Dir.mktmpdir do |dir|
-          File.write(File.join(dir, 'out'), "#{'x' * 49_999}\u00e9\u00e9")
-
-          result = run_script(dir, "cat out\n")
-
-          assert_predicate result, :valid_encoding?
-          assert_includes result, "STDOUT:\n#{'x' * 49_999}\n[truncated: first 50000 of 50003 bytes shown]\n"
+          assert_equal "Exit Status: 3\nSTDOUT:\n#{'x' * 60_000}\nSTDERR:\n#{'y' * 70_000}\n", result
+          assert_equal Encoding.default_external, result.encoding
         end
       end
 

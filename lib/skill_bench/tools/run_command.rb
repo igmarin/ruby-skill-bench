@@ -5,7 +5,6 @@ require 'shellwords'
 require_relative '../config'
 require_relative '../constants'
 require_relative '../error_logger'
-require_relative 'output_limit'
 
 module SkillBench
   module Tools
@@ -198,14 +197,13 @@ module SkillBench
       # @param command [Array] The command array from {.resolve_invocation} (no shell).
       # @param spawn_opts [Hash] Options passed to the spawner (includes `pgroup`).
       # @param max_time [Numeric] Maximum execution time in seconds.
-      # @return [Array(String, String, Process::Status), Symbol] STDOUT, STDERR (each
-      #   cut to the size limit), and status on completion, or `:timed_out` when the
-      #   deadline is exceeded.
+      # @return [Array(String, String, Process::Status), Symbol] STDOUT, STDERR, and
+      #   status on completion, or `:timed_out` when the deadline is exceeded.
       def self.capture(command, spawn_opts, max_time)
         deadline = monotonic_now + max_time
         Open3.popen3(*command, **spawn_opts) do |stdin, stdout, stderr, wait_thr|
           stdin.close
-          readers = [stdout, stderr].map { |io| Thread.new { read_limited(io) } }
+          readers = [stdout, stderr].map { |io| Thread.new { io.read } }
           completed = [wait_thr, *readers].all? { |thread| thread.join([deadline - monotonic_now, 0].max) }
           next [*readers.map(&:value), wait_thr.value] if completed
 
@@ -218,18 +216,6 @@ module SkillBench
         end
       end
       private_class_method :capture
-
-      # Reads a stream to its end but keeps only the start, so that the command
-      # never blocks on a full pipe and its output does not fill the memory.
-      #
-      # @param io [IO] The stream to read.
-      # @return [String] The output, cut to the size limit.
-      def self.read_limited(io)
-        head = io.read(Constants::Tools::MAX_OUTPUT_BYTES)
-        discarded = IO.copy_stream(io, File::NULL)
-        OutputLimit.cut(head, head.to_s.bytesize + discarded)
-      end
-      private_class_method :read_limited
 
       # Terminates the command's entire process group: SIGTERM first, then SIGKILL
       # if any process of the group is left after a short grace period. The command

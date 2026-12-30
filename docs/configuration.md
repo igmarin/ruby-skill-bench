@@ -243,8 +243,6 @@ A command runs only if it passes these checks, in this order:
 
 There is no shell, so pipes, `&&` and `$VARS` do not work.
 
-The agent gets the first 50,000 bytes of a command's stdout and the first 50,000 bytes of its stderr. The same limit applies to each file it reads. When something is cut, a line such as `[truncated: first 50000 of 60000 bytes shown]` gives the original size. There is no setting for this limit.
-
 `max_execution_time` covers the command and its output, so a background process that holds the output open causes a timeout. On your machine, a timeout stops the command and every process in its process group. In a container, the command has the same time limit inside the container. The limit does not stop:
 
 - on your machine, a process started by the command that moves to its own process group or session, or a background process that does not hold the output open when its command ends in time;

@@ -50,7 +50,7 @@ Where each part runs:
 - **No silent fallback to your machine.** Without Docker, `run_command` refuses to run until you set `allow_host_execution`.
 - **Container settings.** No network, most privileges removed, and your own user ID, which is root if you run SkillBench as root. See [docs/docker.md](docs/docker.md#container-settings).
 - **HTTPS for keys.** SkillBench refuses a `base_url` or `endpoint` that uses plain `http` to a host other than localhost, unless you set `allow_insecure_base_url`. See the limits below.
-- **Limits.** Each command has a time limit (30 seconds by default), which covers the command and the wait for its output. Each agent has a step limit (25 by default). The model gets at most the first 50,000 bytes of a command's stdout, of its stderr, and of a file it reads.
+- **Limits.** Each command has a time limit (30 seconds by default), which covers the command and the wait for its output. Each agent has a step limit (25 by default).
 
 ### What it does not protect against
 
