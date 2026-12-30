@@ -99,6 +99,40 @@ module SkillBench
         end
       end
 
+      # The refusal tests below allow host execution, so that only the check under
+      # test can stop the command.
+      def test_call_refuses_a_blocked_command_even_when_allowlisted
+        SkillBench::Config.allow_host_execution = true
+        SkillBench::Config.allowed_commands = %w[ruby]
+        Open3.expects(:popen3).never
+
+        result = Dir.mktmpdir { |dir| RunCommand.call('ruby -v', Pathname.new(dir)) }
+
+        assert_equal "Error: Command 'ruby' is blocked for security reasons.", result
+      end
+
+      def test_call_refuses_a_command_that_is_not_in_the_allowlist
+        SkillBench::Config.allow_host_execution = true
+        Open3.expects(:popen3).never
+
+        result = Dir.mktmpdir { |dir| RunCommand.call('ls', Pathname.new(dir)) }
+
+        assert_equal "Error: Command 'ls' is not permitted.", result
+      end
+
+      def test_call_refuses_every_command_without_an_allowlist
+        SkillBench::Config.allow_host_execution = true
+        SkillBench::Config.allowed_commands = nil
+        Open3.expects(:popen3).never
+
+        result = Dir.mktmpdir { |dir| RunCommand.call('echo test', Pathname.new(dir)) }
+
+        assert_equal(
+          'Error: No allowed commands configured. Set allowed_commands in skill-bench.json or use --mode mock.',
+          result
+        )
+      end
+
       def test_call_refuses_command_whose_args_hit_configured_constraint
         SkillBench::Config.allow_host_execution = true
         SkillBench::Config.command_argument_constraints = { 'echo' => ['-n'] }

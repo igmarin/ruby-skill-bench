@@ -199,6 +199,9 @@ module SkillBench
           }
         end
 
+        reason = ResponseParser.cut_off_reason(parsed)
+        return cut_off_response(reason, parsed) if reason
+
         message = extract_message(parsed)
         return missing_message_response(response, parsed) unless ResponseParser.valid_message?(message)
 
@@ -214,6 +217,11 @@ module SkillBench
 
       def failure_response(response, parsed)
         ResponseErrorHandler.failure_response(response, parsed) { |body| extract_usage(body) }
+      end
+
+      # Reports a cut-off reply as a failure. The judge reads :finish_reason to ask once more.
+      def cut_off_response(reason, parsed)
+        ResponseBuilder.error(message: "Model stopped: #{reason}").merge(usage: extract_usage(parsed), finish_reason: reason)
       end
 
       def missing_message_response(response, parsed)

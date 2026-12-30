@@ -111,6 +111,7 @@ module SkillBench
         runs = result[:response][:runs]
 
         assert result[:success]
+        assert_equal 'gpt-4o', result[:model]
         assert_equal({ mean: 55.0, min: 50, max: 60 }, runs[:baseline])
         assert_equal({ mean: 75.0, min: 60, max: 85 }, runs[:context])
         assert_equal({ mean: 20.0, min: 5, max: 35 }, runs[:delta])
@@ -144,6 +145,7 @@ module SkillBench
         result = run_eval(:judge_error, :judge_error)
 
         refute result[:success]
+        assert_equal 'gpt-4o', result[:model]
         assert_equal 'All 2 runs failed: judge boom', result[:response][:error][:message]
         assert_equal 6000, result[:tokens][:total_tokens]
         refute_path_exists '.skill-bench-trends.json'
@@ -187,7 +189,7 @@ module SkillBench
         history = JSON.parse(File.read('.skill-bench-trends.json'))
 
         assert_equal 1, history.size
-        assert_equal 'test-eval', history.first['eval_name']
+        assert_equal ['evals/test-eval', ['skills/test-skill'], 'openai', 'gpt-4o'], history.first.values_at('eval_name', 'skill_names', 'provider', 'model')
         assert_in_delta 75.0, history.first['context_total']
       end
 
