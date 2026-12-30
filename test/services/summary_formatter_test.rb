@@ -180,6 +180,20 @@ module SkillBench
         assert_equal(['evals/good', "evals/bad\uFFFD"], evals_of(results).map { |entry| entry['eval_name'] })
       end
 
+      def test_every_list_replaces_invalid_bytes_in_an_eval_name
+        results = [
+          scored("evals/cut\xFF", delta_report(baseline: 80, context: 80), cut_off: ['context']),
+          { success: false, eval_name: "evals/bad\xFF", response: { error: { message: 'boom' } } },
+          repeated("evals/rep\xFF")
+        ]
+        parsed = JSON.parse(SummaryFormatter.format(envelope(results, passed: 1, failed: 2)))
+
+        assert_equal "evals/cut\uFFFD", parsed['worst_delta']['eval_name']
+        assert_equal ["evals/cut\uFFFD"], parsed['cut_off']
+        assert_equal(["evals/bad\uFFFD"], parsed['errors'].map { |entry| entry['eval_name'] })
+        assert_equal(["evals/rep\uFFFD"], parsed['runs'].map { |entry| entry['eval_name'] })
+      end
+
       def test_output_is_pretty_printed
         output = SummaryFormatter.format(sample_aggregate)
 
