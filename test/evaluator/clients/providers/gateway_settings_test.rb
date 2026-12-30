@@ -32,6 +32,7 @@ module SkillBench
 
       def teardown
         Config.reset
+        super # webmock/minitest resets the recorded requests here
       end
 
       def test_every_provider_is_in_the_table
