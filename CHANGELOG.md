@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - Warn on stderr about unknown top-level and config keys in skill-bench.json, including the home file; suggest similar known keys and never print their values. Unknown keys remain ignored and exit codes are unchanged.
+- `ruby` can run inside the Docker container when it is in `allowed_commands`, so the bundled evals with starting code can run their tests. Without Docker it is still refused, even with `allow_host_execution`, and every other command on the blocklist stays blocked. If your config already lists `ruby` in `allowed_commands`, it starts running inside the container after you upgrade; remove it from the list if you do not want that. (#208)
 - Trends start again after the upgrade: the first run of each eval prints no `TREND` line. Entries from 2.2.2 and older do not record the provider, the model or the eval's contents, so a comparison with them could mix two models. They stay in the file, unchanged, and are not used. (#210)
 - The README Quickstart is one numbered path from the install to a first real result. It links to a complete skill, task and criteria to paste before the first run, and no longer says that `run` ends with the verdict line: the judge's feedback follows it. (#227)
 
