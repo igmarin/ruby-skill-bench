@@ -207,13 +207,256 @@ module SkillBench
       assert_equal ['history.json'], Dir.children(@tmp_dir)
     end
 
+    def test_a_directory_inside_the_project_is_stored_relative_to_it
+      in_project do
+        FileUtils.mkdir_p('..x/e1')
+
+        [%w[evals/e1 skills/s1], %w[./evals/e1/ skills//s1/], [File.expand_path('evals/e1'), File.expand_path('skills/s1')]].each do |eval_path, skill_path|
+          entry = record_run(eval_path: eval_path, skill_path: skill_path)
+
+          assert_equal ['evals/e1', ['skills/s1']], entry.values_at(:eval_name, :skill_names)
+        end
+        assert_equal '..x/e1', identity(eval_path: '..x/e1')[:eval_name]
+        assert_equal '.', identity(eval_path: '.')[:eval_name]
+      end
+    end
+
+    def test_a_directory_outside_the_project_is_stored_as_an_absolute_path
+      in_project do
+        root = File.realpath(@tmp_dir)
+        # The second name starts with the project's own name.
+        FileUtils.mkdir_p(['../other/e1', '../project-2/s1'])
+
+        entry = record_run(eval_path: '../other/e1', skill_path: "#{root}/project-2/s1")
+
+        assert_equal ["#{root}/other/e1", ["#{root}/project-2/s1"]], entry.values_at(:eval_name, :skill_names)
+      end
+    end
+
+    def test_a_new_entry_records_what_was_run
+      in_project do
+        entry = record_run(provider: 'openai', model: 'gpt-6-luna')
+
+        assert_equal ['openai', 'gpt-6-luna', VERSION, TrendTracker::SCHEMA_VERSION],
+                     entry.values_at(:provider, :model, :gem_version, :schema_version)
+        assert_match(/\A\h{64}\z/, entry[:skill_fingerprint])
+        assert_match(/\A\h{64}\z/, entry[:eval_fingerprint])
+        assert_equal entry.slice(:skill_fingerprint, :eval_fingerprint), identity.slice(:skill_fingerprint, :eval_fingerprint)
+      end
+    end
+
+    def test_the_skill_fingerprint_covers_every_file_of_the_skill
+      in_project do
+        seen = [identity]
+        File.write('skills/s1/SKILL.md', 'Edited')
+        seen << identity
+        FileUtils.mkdir_p('skills/s1/references')
+        File.write('skills/s1/references/a.md', 'one')
+        seen << identity
+        File.write('skills/s1/references/a.md', 'two')
+        seen << identity
+        File.rename('skills/s1/references/a.md', 'skills/s1/references/b.md')
+        seen << identity
+
+        assert_equal 5, seen.map { |run| run[:skill_fingerprint] }.uniq.size
+        assert_equal 1, seen.map { |run| run[:eval_fingerprint] }.uniq.size
+      end
+    end
+
+    def test_a_dangling_link_in_the_skill_does_not_stop_the_run
+      in_project do
+        before = identity[:skill_fingerprint]
+        File.symlink('missing', 'skills/s1/link')
+
+        assert_equal before, identity[:skill_fingerprint]
+      end
+    end
+
+    # A pack may list a skill whose directory is not there. The run still scores the others.
+    def test_a_skill_directory_that_does_not_exist_does_not_stop_the_run
+      in_project do
+        assert_match(/\A\h{64}\z/, identity(skill_path: 'skills/gone')[:skill_fingerprint])
+      end
+    end
+
+    def test_a_skill_that_contains_the_project_is_fingerprinted_by_its_skill_file
+      in_project do
+        File.write('SKILL.md', 'Root skill')
+        before = identity(skill_path: './')[:skill_fingerprint]
+        File.write('evals/e1/task.md', 'Edited')
+
+        assert_equal before, identity(skill_path: './')[:skill_fingerprint]
+
+        File.write('SKILL.md', 'Edited')
+
+        refute_equal before, identity(skill_path: './')[:skill_fingerprint]
+      end
+    end
+
+    # The agent gets these files or is judged by them, so each one changes the question.
+    def test_the_eval_fingerprint_covers_every_file_of_the_eval
+      in_project do
+        FileUtils.mkdir_p('evals/e1/source')
+        seen = [identity]
+        %w[task.md criteria.json follow_ups.json metadata.json source/app.rb].each do |file|
+          File.write("evals/e1/#{file}", 'Edited')
+          seen << identity
+        end
+        File.delete('evals/e1/criteria.json')
+        seen << identity
+
+        assert_equal 7, seen.map { |run| run[:eval_fingerprint] }.uniq.size
+        assert_equal 1, seen.map { |run| run[:skill_fingerprint] }.uniq.size
+      end
+    end
+
+    # The sandbox copies hidden files, so the agent gets them too.
+    def test_the_eval_fingerprint_covers_the_hidden_files_the_agent_gets
+      in_project do
+        FileUtils.mkdir_p('evals/e1/source/.github')
+        seen = [identity]
+        %w[source/.rubocop.yml source/.github/ci.yml].each do |file|
+          File.write("evals/e1/#{file}", 'Edited')
+          seen << identity
+        end
+
+        assert_equal 3, seen.map { |run| run[:eval_fingerprint] }.uniq.size
+      end
+    end
+
+    def test_git_data_and_finder_files_in_the_eval_do_not_start_a_new_trend
+      in_project do
+        FileUtils.mkdir_p('evals/e1/source/.git')
+        before = identity[:eval_fingerprint]
+        %w[.DS_Store source/.DS_Store source/.git/index].each { |file| File.write("evals/e1/#{file}", 'junk') }
+
+        assert_equal before, identity[:eval_fingerprint]
+      end
+    end
+
+    def test_an_eval_that_contains_the_project_is_fingerprinted_by_its_own_files
+      in_project do
+        File.write('task.md', 'Root task')
+        before = identity(eval_path: '.')[:eval_fingerprint]
+        File.write('report.html', 'A saved report')
+
+        assert_equal before, identity(eval_path: '.')[:eval_fingerprint]
+
+        File.write('follow_ups.json', '["More"]')
+
+        refute_equal before, identity(eval_path: '.')[:eval_fingerprint]
+      end
+    end
+
+    def test_only_compares_runs_of_the_same_provider_and_model
+      in_project do
+        record_run(context_total: 80)
+
+        assert_nil trend_of(provider: 'openai', model: 'gpt-a')
+        record_run(provider: 'openai', model: 'gpt-a', context_total: 50)
+
+        assert_nil trend_of(provider: 'openai', model: 'gpt-b')
+        assert_nil trend_of(provider: 'openrouter', model: 'gpt-a')
+        assert_equal 10, trend_of(context_total: 90)[:context_delta]
+        assert_equal 40, trend_of(provider: 'openai', model: 'gpt-a', context_total: 90)[:context_delta]
+      end
+    end
+
+    def test_an_entry_of_2_2_2_is_kept_unchanged_and_not_compared
+      fixture = File.expand_path('fixtures/trends/2.2.2.json', __dir__)
+      FileUtils.cp(fixture, @history_file)
+
+      in_project do
+        trend = :not_run
+        _out, err = capture_io do
+          trend = trend_of
+          record_run
+        end
+        entries = JSON.parse(File.read(@history_file))
+
+        assert_nil trend
+        assert_empty err
+        assert_equal 2, entries.size
+        assert_equal JSON.parse(File.read(fixture)).first, entries.first
+      end
+    end
+
+    def test_an_old_entry_without_skill_names_is_ignored
+      File.write(@history_file, '[{"eval_name":"test-eval"}]')
+
+      assert_nil TrendTracker.new(history_file: @history_file).trend_for(build_result)
+    end
+
+    def test_editing_the_skill_keeps_the_trend_but_restarts_the_judge_variance
+      in_project do
+        [80, 60].each { |total| record_run(context_total: total) }
+        File.write('skills/s1/SKILL.md', 'Edited')
+
+        trend = trend_of(context_total: 90)
+
+        assert_equal 30, trend[:context_delta]
+        assert_equal({ n: 1, mean: nil, stddev: nil, spread: nil }, trend[:judge_variance])
+
+        record_run(context_total: 90)
+        variance = trend_of(context_total: 94)[:judge_variance]
+
+        assert_equal 2, variance[:n]
+        assert_in_delta 4.0, variance[:spread]
+      end
+    end
+
+    %w[task.md criteria.json].each do |file|
+      define_method("test_changing_#{file.tr('.', '_')}_starts_a_new_trend") do
+        in_project do
+          original = File.read("evals/e1/#{file}")
+          record_run(context_total: 80)
+          File.write("evals/e1/#{file}", "#{original} ")
+
+          assert_nil trend_of(context_total: 90)
+
+          File.write("evals/e1/#{file}", original)
+
+          assert_equal 10, trend_of(context_total: 90)[:context_delta]
+        end
+      end
+    end
+
     private
 
-    def build_result(baseline_total: 30, context_total: 80, eval_name: 'test-eval', skill_names: ['test-skill'])
+    # Runs the block in a project directory with one eval and one skill.
+    def in_project(&)
+      project = File.join(@tmp_dir, 'project')
+      FileUtils.mkdir_p(["#{project}/evals/e1", "#{project}/skills/s1"])
+      File.write("#{project}/evals/e1/task.md", 'Task')
+      File.write("#{project}/evals/e1/criteria.json", '{}')
+      File.write("#{project}/skills/s1/SKILL.md", 'Skill')
+      Dir.chdir(project, &)
+    end
+
+    def identity(eval_path: 'evals/e1', skill_path: 'skills/s1', provider: 'mock', model: 'mock')
+      TrendTracker::RunIdentity.call(
+        evaluation: Models::Eval.new(name: 'e1', path: eval_path), skills: [Models::Skill.new(name: 's1', path: skill_path)],
+        provider: provider, model: model
+      )
+    end
+
+    # Records a run and returns its entry as written to the file.
+    def record_run(context_total: 80, **)
+      assert TrendTracker.new(history_file: @history_file).record(build_result(context_total: context_total, **identity(**)))[:success]
+      JSON.parse(File.read(@history_file), symbolize_names: true).last
+    end
+
+    def trend_of(context_total: 80, **)
+      TrendTracker.new(history_file: @history_file).trend_for(build_result(context_total: context_total, **identity(**)))
+    end
+
+    def build_result(baseline_total: 30, context_total: 80, **identity)
       {
         success: true,
-        eval_name: eval_name,
-        skill_names: skill_names,
+        identity: {
+          eval_name: 'test-eval', skill_names: ['test-skill'], provider: 'mock', model: 'mock', gem_version: VERSION,
+          schema_version: TrendTracker::SCHEMA_VERSION, skill_fingerprint: 'skill-1', eval_fingerprint: 'eval-1', **identity
+        },
         response: {
           report: Struct.new(:verdict, :baseline_total, :context_total, :deltas, keyword_init: true).new(
             verdict: true,

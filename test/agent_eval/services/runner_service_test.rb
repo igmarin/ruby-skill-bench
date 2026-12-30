@@ -6,6 +6,9 @@ require 'json'
 module SkillBench
   module Services
     class RunnerServiceTest < Minitest::Test
+      REPLY_USAGE = { prompt_tokens: 1000, completion_tokens: 500, total_tokens: 1500 }.freeze
+      private_constant :REPLY_USAGE
+
       def setup
         @original_dir = Dir.pwd
         @original_env = ENV.to_h
@@ -81,7 +84,7 @@ module SkillBench
         assert result[:success]
         assert_equal 'test-eval', result[:eval_name]
         assert_equal 'test-skill', result[:skill_name]
-        assert_equal 'mock', result[:provider_name]
+        assert_equal %w[mock mock], result.values_at(:provider_name, :model)
       end
 
       def test_success_result_includes_tokens_and_cost_for_mock
@@ -472,6 +475,22 @@ module SkillBench
         assert_equal ['baseline'], JSON.parse(SkillBench::OutputFormatter.format(result, format: :json))['cut_off']
       end
 
+      def test_an_edit_during_a_run_is_not_credited_to_that_run
+        write_openai_config
+        stub_judges
+        fingerprint = -> { JSON.parse(File.read('.skill-bench-trends.json')).last['skill_fingerprint'] }
+        stub_client { final_reply('Done') }
+        RunnerService.call(eval_name: 'test-eval', skill_names: ['test-skill'])
+        before = fingerprint.call
+        stub_client do
+          File.write(File.join(@skill_dir, 'SKILL.md'), 'Edited')
+          final_reply('Done')
+        end
+        RunnerService.call(eval_name: 'test-eval', skill_names: ['test-skill'])
+
+        assert_equal before, fingerprint.call
+      end
+
       # A partial score in the history would skew the next run's comparison.
       def test_cut_off_run_stays_out_of_the_trend_history
         write_openai_config
@@ -524,6 +543,7 @@ module SkillBench
           assert_equal 3000, result[:tokens][:total_tokens]
           assert_in_delta 2 * CostCalculator.call(**paid, model: 'gpt-4o'), result[:cost], 1e-9
         end
+        assert_equal(['gpt-4o', 'gpt-4o', 'gpt-4o', nil], [judge_failure, agent_failure, empty_skill, config_failure].map { |result| result.fetch(:model) })
         [empty_skill, config_failure].each { |result| assert_equal 0, result[:tokens][:total_tokens] }
       end
 
@@ -662,7 +682,50 @@ module SkillBench
         refute_match(/## Conversation|Turn 1|\[turn/, prompts.first)
       end
 
+      def test_a_cut_off_agent_reply_fails_the_run_and_is_not_recorded
+        write_openai_config(model: 'gpt-4o')
+        requests = stub_openai_replies(agent: 'length', judge: 'stop')
+
+        result = RunnerService.call(eval_name: 'test-eval', skill_names: ['test-skill'])
+
+        assert_cut_off_failure result, 'Baseline agent failed: Model stopped: length', replies: 2
+        assert_equal({ agent: 2 }, requests.tally)
+      end
+
+      def test_a_judge_reply_cut_off_twice_fails_the_run_and_is_not_recorded
+        write_openai_config(model: 'gpt-4o')
+        requests = stub_openai_replies(agent: 'stop', judge: 'length')
+
+        result = RunnerService.call(eval_name: 'test-eval', skill_names: ['test-skill'])
+
+        assert_cut_off_failure result, 'Model stopped: length', replies: 6
+        assert_equal({ agent: 2, judge: 4 }, requests.tally)
+      end
+
       private
+
+      # Answers agent and judge requests over HTTP with the given finish reasons.
+      # Returns the list of who sent each request.
+      def stub_openai_replies(finish_reasons)
+        Execution::Sandbox.any_instance.stubs(:docker_available?).returns(false)
+        requests = []
+        stub_request(:post, 'https://api.openai.com/v1/chat/completions').to_return do |request|
+          sender = JSON.parse(request.body)['messages'].first['content'].include?('objective judge') ? :judge : :agent
+          requests << sender
+          choice = { finish_reason: finish_reasons.fetch(sender), message: { role: 'assistant', content: 'Done' } }
+          { status: 200, body: { choices: [choice], usage: REPLY_USAGE }.to_json, headers: { 'Content-Type' => 'application/json' } }
+        end
+        requests
+      end
+
+      def assert_cut_off_failure(result, message, replies:)
+        refute result[:success]
+        assert_equal message, result[:response][:error][:message]
+        assert_equal replies * 1500, result[:tokens][:total_tokens]
+        assert_in_delta replies * CostCalculator.call(usage: REPLY_USAGE, model: 'gpt-4o'), result[:cost], 1e-9
+        refute result.key?(:finish_reason)
+        refute_path_exists '.skill-bench-trends.json'
+      end
 
       # Answers every agent request with the block's reply for its system prompt.
       # Tool calls have no side effects, so a tool_reply loops to the step limit.

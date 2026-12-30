@@ -118,7 +118,10 @@ module SkillBench
               'context' => { 'mean' => 82.5, 'min' => 80, 'max' => 85 },
               'delta' => { 'mean' => 37.5, 'min' => 35, 'max' => 40 },
               'failures' => []
-            }]
+            }],
+            'model' => 'mock',
+            'gem_version' => VERSION,
+            'schema_version' => JsonFormatter::SCHEMA_VERSION
           },
           parsed.except('evals')
         )
@@ -184,6 +187,36 @@ module SkillBench
         assert_includes output, '  "passed":'
       end
 
+      def test_adds_the_model_and_the_versions
+        aggregate = sample_aggregate
+        # The first eval raised, so its result has no model.
+        aggregate[:results][1][:model] = 'gpt-6-luna'
+        parsed = JSON.parse(SummaryFormatter.format(aggregate))
+
+        assert_equal ['gpt-6-luna', VERSION, JsonFormatter::SCHEMA_VERSION], parsed.values_at('model', 'gem_version', 'schema_version')
+      end
+
+      def test_model_is_null_when_no_result_has_one
+        parsed = JSON.parse(SummaryFormatter.format(sample_aggregate))
+
+        assert parsed.key?('model')
+        assert_nil parsed['model']
+      end
+
+      def test_every_key_of_2_2_2_keeps_its_name_and_type
+        aggregate = sample_aggregate
+        aggregate[:results][0][:response][:runs] = { requested: 2, completed: 2, failures: [] }
+        aggregate[:results] << { success: false, eval_name: 'evals/bad', response: { error: { message: 'boom' } } }
+        parsed = JSON.parse(SummaryFormatter.format(aggregate))
+        types = {
+          'passed' => Integer, 'failed' => Integer, 'total' => Integer, 'tokens' => Integer, 'cost' => Float,
+          'worst_delta' => Hash, 'cut_off' => Array, 'errors' => Array, 'runs' => Array
+        }
+
+        assert_equal types, parsed.slice(*types.keys).transform_values(&:class)
+        assert_equal %w[evals gem_version model schema_version], (parsed.keys - types.keys).sort
+      end
+
       private
 
       def evals_of(results)
@@ -193,7 +226,7 @@ module SkillBench
       # A passing, a cut-off, an errored and a repeated eval, which fill every key.
       def mixed_results
         [
-          scored('evals/good', delta_report(baseline: 30, context: 80), cost: 0.02, tokens: 100),
+          scored('evals/good', delta_report(baseline: 30, context: 80), cost: 0.02, tokens: 100).merge(model: 'mock'),
           scored('evals/cut', delta_report(baseline: 35, context: 40), cost: 0.04, tokens: 200, cut_off: ['context']),
           { success: false, eval_name: 'evals/bad', response: { error: { message: 'boom' } } },
           repeated('evals/repeated')
