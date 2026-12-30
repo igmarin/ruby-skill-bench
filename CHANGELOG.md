@@ -21,7 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A JUnit failure without an error names the context score, threshold, delta, minimum delta and provider. Before, it named only the score, so a missed minimum delta was not visible. Update any tool that matches on the old message, such as `Score: 80`. (#214)
 
 ### Fixed
-- A batch run no longer loses its report when an eval path is not UTF-8, for example with a non-ASCII `--evals-dir` under `LC_ALL=C`. Before, the JSON report, and the text lines with `--runs`, ended in an encoding error. The JUnit test case names are now valid XML for such paths and for paths with control characters. (#214)
+- A batch run no longer loses its report when an eval path is not UTF-8, for example with a non-ASCII `--evals-dir` under `LC_ALL=C`. Before, the JSON report, and the text lines with `--runs`, ended in an encoding error. JUnit test case names no longer contain control characters or invalid bytes. (#214)
 - `TREND` compares a run only with runs of the same eval and skill directories, provider, model and eval files. Before, it compared mock runs with real ones and one model with another. (#210)
 - `run e1`, `run evals/e1` and `run --all` share one trend history, and so do `--skill s1` and `--skill skills/s1`. Before, each spelling had its own. (#210)
 - `judge_variance` and the `JUDGE` line cover only runs of the current version of the skill. Before, runs from before an edit were counted too. On the first run after an edit, `n` is 1 and `mean`, `stddev` and `spread` are `null`. (#210)
