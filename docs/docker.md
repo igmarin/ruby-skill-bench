@@ -25,7 +25,7 @@ A container starts for each agent, even if you allow no commands.
 
 The image has no RSpec and none of your project's gems. Containers start with `--network none`, so `bundle install` cannot download anything during a run. To run tests in the container, include everything they need in the eval directory, built for Linux.
 
-SkillBench also [blocks some commands](configuration.md#commands-the-agent-may-run), `ruby` and `bash` among them, even though the image has them.
+`ruby` runs only in this container, and only when it is in [`allowed_commands`](configuration.md#commands-the-agent-may-run). Without Docker it is refused, even with `allow_host_execution`. Other commands on the blocklist, such as `bash`, are refused here too, even though the image has them.
 
 ## Building the image
 

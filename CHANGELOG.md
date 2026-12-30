@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - Warn on stderr about unknown top-level and config keys in skill-bench.json, including the home file; suggest similar known keys and never print their values. Unknown keys remain ignored and exit codes are unchanged.
+- `ruby` can run inside the Docker container when it is in `allowed_commands`, so the bundled evals with starting code can run their tests. Without Docker it is still refused, even with `allow_host_execution`, and every other command on the blocklist stays blocked. If your config already lists `ruby` in `allowed_commands`, it starts running inside the container after you upgrade; remove it from the list if you do not want that. (#208)
 
 ### Fixed
 - Gemini now uses `base_url` and `request_path`, and Ollama uses `request_path`. Before, they were ignored without a warning, so a Gemini request meant for a gateway went straight to Google, with the key. `GEMINI_BASE_URL`, `SKILL_BENCH_GEMINI_BASE_URL` and `providers.<name>.request_path`, also in the home file, take effect now too. Before you upgrade, remove gateway settings left over from another provider or tool. (#219)
