@@ -167,6 +167,24 @@ This report was printed by the real formatter from example scores:
 
 To use it in CI, see the [CI example](https://github.com/igmarin/ruby-skill-bench/blob/main/examples/ci/README.md).
 
+## What a major version protects
+
+This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). A change that breaks one of these needs a new major version:
+
+- The commands and their options
+- The [exit codes](docs/testing-guide.md#verdict-and-exit-codes)
+- The keys of the [JSON output](docs/testing-guide.md#json) and of [`skill-bench.json`](docs/configuration.md#keys-in-skill-benchjson)
+- The [eval file formats](docs/testing-guide.md#eval-files): `task.md` and `criteria.json`
+- The environment variables documented in [configuration](docs/configuration.md)
+- The inputs and outputs of the [GitHub Action](docs/testing-guide.md#ci-and-the-github-action)
+- These Ruby constants, available after `require 'skill_bench'`:
+  - `SkillBench::OutputFormatter`
+  - `SkillBench::Services::RunnerService`
+  - `SkillBench::Services::TemplateRegistry`
+  - `SkillBench::Services::TemplateRegistry::CATEGORIES`
+
+Everything else is internal and can change in any release, including every other Ruby class.
+
 ## Security in brief
 
 - The agent works on a temporary copy of the eval directory. The scoring files are left out of that copy.
