@@ -101,6 +101,25 @@ class SandboxTest < Minitest::Test
     end
   end
 
+  # The target exists, so only the containment check can refuse the link.
+  def test_run_refuses_a_symlink_that_leads_outside_the_source
+    stub_docker
+    outside_dir = Dir.mktmpdir('sandbox_outside_')
+    outside_file = File.join(outside_dir, 'secret.txt')
+    File.write(outside_file, 'secret')
+    File.symlink(outside_file, File.join(@source_dir, 'escape'))
+    ran = false
+
+    error = assert_raises(RuntimeError) do
+      SkillBench::Execution::Sandbox.run(@source_dir) { ran = true }
+    end
+
+    assert_equal 'Symlink escape points outside source directory', error.message
+    refute ran, 'the block must not run when the source is refused'
+  ensure
+    FileUtils.rm_rf(outside_dir) if outside_dir
+  end
+
   # Fix (b): every git invocation carries the hardening flags that disable
   # in-repo/user attribute, hook, and fsmonitor drivers (DRY: one constant).
   def test_git_command_centralizes_hardening_flags

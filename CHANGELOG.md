@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Warn on stderr about unknown top-level and config keys in skill-bench.json, including the home file; suggest similar known keys and never print their values. Unknown keys remain ignored and exit codes are unchanged.
 - Trends start again after the upgrade: the first run of each eval prints no `TREND` line. Entries from 2.2.2 and older do not record the provider, the model or the eval's contents, so a comparison with them could mix two models. They stay in the file, unchanged, and are not used. (#210)
+- The README Quickstart is one numbered path from the install to a first real result. It links to a complete skill, task and criteria to paste before the first run, and no longer says that `run` ends with the verdict line: the judge's feedback follows it. (#227)
 
 ### Fixed
 - `TREND` compares a run only with runs of the same eval and skill directories, provider, model and eval files. Before, it compared mock runs with real ones and one model with another. (#210)
@@ -22,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `judge_variance` and the `JUDGE` line cover only runs of the current version of the skill. Before, runs from before an edit were counted too. On the first run after an edit, `n` is 1 and `mean`, `stddev` and `spread` are `null`. (#210)
 - Gemini now uses `base_url` and `request_path`, and Ollama uses `request_path`. Before, they were ignored without a warning, so a Gemini request meant for a gateway went straight to Google, with the key. `GEMINI_BASE_URL`, `SKILL_BENCH_GEMINI_BASE_URL` and `providers.<name>.request_path`, also in the home file, take effect now too. Before you upgrade, remove gateway settings left over from another provider or tool. (#219)
 - An empty or blank `base_url` or `request_path` counts as unset, so the provider's default address is used. Before, OpenAI and other providers failed on an empty value. (#219)
+- A reply that the provider cut off or filtered now fails the run with `Model stopped: <reason>`, for example `length` or `content_filter`, with every provider. Before, only Anthropic did this; with the others the partial reply was scored and added to the trend history. Its tokens still count, and a cut-off judge reply is asked for once more, except with Anthropic. (#209)
 
 ## [2.2.2] - 2026-12-28
 
