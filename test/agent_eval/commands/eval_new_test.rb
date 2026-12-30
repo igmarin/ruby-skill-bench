@@ -76,6 +76,12 @@ module SkillBench
         assert_path_exists 'evals/group/my-eval/criteria.json'
       end
 
+      def test_run_accepts_a_name_with_two_dots_inside_it
+        EvalNew.run(name: 'v1..2')
+
+        assert_path_exists 'evals/v1..2/task.md'
+      end
+
       def test_run_refuses_to_overwrite_and_writes_nothing
         FileUtils.mkdir_p('evals/my-eval')
         File.write('evals/my-eval/criteria.json', 'mine')

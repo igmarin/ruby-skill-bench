@@ -162,6 +162,12 @@ module SkillBench
 
         assert_path_exists 'skills/group/my-skill/SKILL.md'
       end
+
+      def test_run_accepts_a_name_with_two_dots_inside_it
+        SkillNew.run(name: 'v1..2')
+
+        assert_path_exists 'skills/v1..2/SKILL.md'
+      end
     end
   end
 end
