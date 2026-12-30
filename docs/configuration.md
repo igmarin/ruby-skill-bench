@@ -60,7 +60,7 @@ Inside `config`:
 | `api_key` | Provider key. An environment variable wins over it. |
 | `model` | Model for both the agents and the judge. |
 | `max_iterations` | Most steps one agent may take, across all its turns. Default 25. |
-| `base_url`, `request_path` | Address of an OpenAI-compatible gateway. |
+| `base_url`, `request_path` | Address of an OpenAI-compatible gateway. Azure sends nothing there, but [still checks `base_url`](#urls-endpoints-and-regions). |
 | `endpoint`, `api_version` | Azure only. |
 | `location`, `project_id` | Gemini. Bedrock uses `location` as its region. |
 | `allow_insecure_base_url` | Permits `http://` to a host other than localhost. |
@@ -127,8 +127,10 @@ Do not put them under `providers.<name>`. Only `request_path`, `allow_insecure_b
 Rules for a base URL:
 
 - It must be an absolute `http` or `https` URL.
+- An empty or blank `base_url` or `request_path` counts as unset.
 - With a key, `http` is allowed only for localhost, unless you set `allow_insecure_base_url` to `true`. The check does not cover a full URL in `request_path`, so use `https` there.
 - Give the host only. A path such as `/v1` in `base_url` is dropped. To use another path, set `request_path`.
+- Azure does not use `base_url` or `request_path` for requests. It builds its address from `endpoint`, and its path from the model and `api_version`. A `base_url` is still checked against these rules, so one that breaks them stops the run; remove it.
 
 ### OpenAI
 

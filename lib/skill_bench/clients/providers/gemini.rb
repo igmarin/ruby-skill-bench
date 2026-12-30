@@ -25,20 +25,23 @@ module SkillBench
 
         protected
 
-        # Returns the base URL for Gemini's Vertex AI endpoint.
+        # Returns the configured base URL, or Gemini's Vertex AI endpoint.
         # The `global` location has no region in its host name.
         #
         # @return [String]
         def base_url
+          return @base_url_config if @base_url_config
           return 'https://aiplatform.googleapis.com' if @location.to_s == 'global'
 
           "https://#{CGI.escape(@location.to_s)}-aiplatform.googleapis.com"
         end
 
-        # Returns the request path for the Vertex AI OpenAI-compatible endpoint.
+        # Returns the configured request path, or that of the Vertex AI OpenAI-compatible endpoint.
         #
         # @return [String]
         def request_path
+          return @request_path_config if @request_path_config
+
           "/v1/projects/#{CGI.escape(@project_id.to_s)}/locations/#{CGI.escape(@location.to_s)}/endpoints/openapi/chat/completions"
         end
 

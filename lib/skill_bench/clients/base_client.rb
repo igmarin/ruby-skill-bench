@@ -34,8 +34,8 @@ module SkillBench
 
         @api_key = config[:api_key]
         @model = config[:model]
-        @base_url_config = config[:base_url]
-        @request_path_config = config[:request_path]
+        @base_url_config = presence(config[:base_url])
+        @request_path_config = presence(config[:request_path])
         @provider_display_name = config[:provider_name]
 
         @location = config[:location]
@@ -72,6 +72,14 @@ module SkillBench
       end
 
       protected
+
+      # An empty or blank setting counts as unset, so the provider's default applies.
+      #
+      # @param value [String, nil] a configured value
+      # @return [String, nil] the value, or nil when it is blank
+      def presence(value)
+        value unless value.to_s.strip.empty?
+      end
 
       # Returns the base URL for the LLM API.
       #

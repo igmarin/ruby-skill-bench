@@ -39,7 +39,7 @@ module SkillBench
         #
         # @return [String]
         def request_path
-          '/v1/chat/completions'
+          @request_path_config || '/v1/chat/completions'
         end
 
         # Returns headers for the request. Authorization is included only when an API key is present.
