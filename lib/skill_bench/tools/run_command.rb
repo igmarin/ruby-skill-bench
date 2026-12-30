@@ -67,6 +67,9 @@ module SkillBench
       # runs. When host execution is explicitly allowed, a warning is emitted once
       # per command before running un-isolated on the host.
       #
+      # Blocklisted commands are refused first. The exception is `ruby`, which may
+      # run inside the container when it is in `allowed_commands`.
+      #
       # A command setting with a wrong type refuses every command, in a container
       # too, so that a typo never loosens a check.
       #
@@ -80,7 +83,7 @@ module SkillBench
         return 'Error: Empty command.' if argv.empty?
 
         base_cmd = argv.first
-        return "Error: Command '#{base_cmd}' is blocked for security reasons." if Constants::Tools::DANGEROUS_COMMANDS.include?(base_cmd)
+        return "Error: Command '#{base_cmd}' is blocked for security reasons." if blocked?(base_cmd, container_id)
 
         setting_errors = SkillBench::Config.command_setting_errors
         return "Error: #{setting_errors.join('; ')}. Commands are refused until skill-bench.json is fixed." if setting_errors.any?
@@ -96,6 +99,19 @@ module SkillBench
         warn_unisolated_host_execution unless container_id
         execute(argv, working_dir_path, container_id)
       end
+
+      # Checks the command against the blocklist. A container-only command is
+      # blocked only when no container is active.
+      #
+      # @param base_cmd [String] The base command (first token of the command).
+      # @param container_id [String, nil] The Docker container ID, nil on the host.
+      # @return [Boolean] true when the command must be refused.
+      def self.blocked?(base_cmd, container_id)
+        return false unless Constants::Tools::DANGEROUS_COMMANDS.include?(base_cmd)
+
+        !(Constants::Tools::CONTAINER_ONLY_COMMANDS.include?(base_cmd) && container_id)
+      end
+      private_class_method :blocked?
 
       # Checks the command's arguments against the optional, per-command
       # argument constraints from configuration.

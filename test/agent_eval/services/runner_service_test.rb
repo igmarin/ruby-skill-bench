@@ -33,6 +33,7 @@ module SkillBench
         FileUtils.rm_rf(@tmp_dir)
         ENV.clear
         ENV.update(@original_env)
+        super # webmock/minitest resets the recorded requests here
       end
 
       def test_call_returns_result_for_mock_provider

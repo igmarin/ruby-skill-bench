@@ -3,9 +3,10 @@
 require 'json'
 require 'tmpdir'
 require_relative '../clients/response_parser'
+require_relative '../config'
+require_relative '../services/provider_resolver'
 require_relative '../services/skill_resolver'
 require_relative '../error_logger'
-require_relative '../models/config'
 require_relative '../models/criteria_validator'
 require_relative '../dimension'
 require_relative '../criteria'
@@ -15,6 +16,10 @@ module SkillBench
   module Evaluation
     # Generates an eval (task.md + criteria.json) from a skill's documentation.
     class Generator
+      # A skill-bench.json that `run` refuses.
+      class ConfigError < ArgumentError; end
+      private_constant :ConfigError
+
       # Prompt template used to generate evals from skill documentation via LLM.
       GENERATION_PROMPT = <<~PROMPT
         You are an evaluation designer for a skill-benchmarking tool.
@@ -85,6 +90,9 @@ module SkillBench
         write_eval_files(eval_dir, data['task'], criteria_json)
 
         { success: true, response: { eval_path: eval_dir } }
+      rescue ConfigError => e
+        # The message is the whole report, as in `run`: no log line or backtrace.
+        { success: false, response: { error: { message: e.message } } }
       rescue StandardError => e
         SkillBench::ErrorLogger.log_error(e, 'Evaluation::Generator Error')
         { success: false, response: { error: { message: e.message } } }
@@ -141,11 +149,17 @@ module SkillBench
         parse_generated_json(response[:result])
       end
 
+      # Without a skill-bench.json the generic template is written, as docs/testing-guide.md says.
       def load_provider
-        config = SkillBench::Models::Config.load
-        config.to_provider
-      rescue Errno::ENOENT
-        nil
+        # A broken link is not a missing file: `run` refuses it, so ask the resolver.
+        config_file = SkillBench::Config::CONFIG_FILENAME
+        return unless File.exist?(config_file) || File.symlink?(config_file)
+
+        result = Services::ProviderResolver.call
+        return result[:provider] if result[:success]
+
+        # The same message as `run`, which adds the prefix in ErrorResponseBuilder.
+        raise ConfigError, "Configuration error: #{result[:error].message}"
       end
 
       def mock_generate
