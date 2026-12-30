@@ -108,7 +108,7 @@ module SkillBench
       # @param value [Object] The value to clean
       # @return [String] The text without forbidden control characters
       def self.xml_text(value)
-        FormattingHelpers.utf8(value).gsub(/[\x00-\x08\x0B\x0C\x0E-\x1F]/, '')
+        FormattingHelpers.valid_text(value).gsub(/[\x00-\x08\x0B\x0C\x0E-\x1F]/, '')
       end
       private_class_method :xml_text
 

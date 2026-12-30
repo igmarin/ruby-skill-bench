@@ -80,7 +80,7 @@ module SkillBench
     def self.batch_result_line(result)
       line = "#{verdict(result)}  #{result[:eval_name]}"
       parts = [line, batch_detail(result), Services::FormattingHelpers.cut_off_note(result)].compact
-      parts.map { |part| Services::FormattingHelpers.utf8(part) }.join(' — ')
+      parts.map { |part| Services::FormattingHelpers.valid_text(part) }.join(' — ')
     end
     private_class_method :batch_result_line
 

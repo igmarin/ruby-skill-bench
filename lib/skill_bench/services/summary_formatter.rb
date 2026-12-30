@@ -91,7 +91,7 @@ module SkillBench
       def failed_with_error
         entries = results.filter_map do |result|
           message = result.dig(:response, :error, :message)
-          { eval_name: eval_name(result), message: FormattingHelpers.utf8(message) } if message
+          { eval_name: eval_name(result), message: FormattingHelpers.valid_text(message) } if message
         end
         entries.empty? ? {} : { errors: entries }
       end
@@ -150,7 +150,7 @@ module SkillBench
           runs = result.dig(:response, :runs)
           next unless runs
 
-          failures = Array(runs[:failures]).map { |failure| failure.merge(message: FormattingHelpers.utf8(failure[:message])) }
+          failures = Array(runs[:failures]).map { |failure| failure.merge(message: FormattingHelpers.valid_text(failure[:message])) }
           { eval_name: eval_name(result), **runs.except(:results), failures: failures }
         end
         entries.empty? ? {} : { runs: entries }
@@ -162,7 +162,7 @@ module SkillBench
       # @return [String, nil] The name, or nil when the result has none.
       def eval_name(result)
         name = result[:eval_name]
-        name && FormattingHelpers.utf8(name)
+        name && FormattingHelpers.valid_text(name)
       end
     end
   end

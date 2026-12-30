@@ -49,7 +49,7 @@ module SkillBench
       #
       # @param value [Object] The value to read.
       # @return [String] The value as valid UTF-8.
-      def utf8(value)
+      def valid_text(value)
         value.to_s.dup.force_encoding(Encoding::UTF_8).scrub
       end
 
