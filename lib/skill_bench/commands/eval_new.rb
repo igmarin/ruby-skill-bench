@@ -15,9 +15,10 @@ module SkillBench
       # @param runtime [String] "ruby" or "rails" (default: ruby)
       # @param force [Boolean] Whether to overwrite existing files
       # @return [void]
-      # @raise [ArgumentError] if runtime is not in ALLOWED_RUNTIMES, a file exists and force is false,
-      #   or a symlink leads out of the project
+      # @raise [ArgumentError] if the name has a `..` segment, runtime is not in ALLOWED_RUNTIMES,
+      #   a file exists and force is false, or a symlink leads out of the project
       def self.run(name:, runtime: 'ruby', force: false)
+        validate_name!(name)
         raise ArgumentError, "Unsupported runtime '#{runtime}'. Allowed: #{ALLOWED_RUNTIMES.join(', ')}" unless ALLOWED_RUNTIMES.include?(runtime)
 
         eval_path = File.join('evals', name)
@@ -31,6 +32,16 @@ module SkillBench
         create_criteria_json(eval_path, runtime)
         create_rails_files(eval_path, name) if runtime == 'rails'
       end
+
+      # Refuses a name with a `..` segment, which would write outside evals.
+      # @param name [String] The eval name
+      # @raise [ArgumentError] when a path segment of the name is `..`
+      def self.validate_name!(name)
+        return unless name.split('/').include?('..')
+
+        raise ArgumentError, "Invalid name: #{name.inspect}. A name may not contain a '..' segment."
+      end
+      private_class_method :validate_name!
 
       # Create task.md for the eval
       # @param path [String] Eval directory path

@@ -47,6 +47,21 @@ module SkillBench
         refute_path_exists 'evals/my-eval'
       end
 
+      def test_run_refuses_a_name_with_a_dot_dot_segment
+        FileUtils.mkdir_p(File.join(@tmp_dir, 'project', 'evals'))
+        Dir.chdir(File.join(@tmp_dir, 'project'))
+
+        ['../x', '../../x', 'a/../../x'].each do |name|
+          error = assert_raises(ArgumentError) { EvalNew.run(name: name) }
+
+          assert_match(/Invalid name/, error.message)
+          assert_match(/\.\./, error.message)
+        end
+
+        refute_path_exists File.join(@tmp_dir, 'x')
+        refute_path_exists File.join(@tmp_dir, 'project', 'x')
+      end
+
       def test_run_refuses_to_overwrite_and_writes_nothing
         FileUtils.mkdir_p('evals/my-eval')
         File.write('evals/my-eval/criteria.json', 'mine')

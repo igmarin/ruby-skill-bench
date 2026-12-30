@@ -12,9 +12,10 @@ module SkillBench
       # @param template [String] Rails template type (service_object, concern, active_record_model)
       # @param force [Boolean] Whether to overwrite existing files
       # @return [void]
-      # @raise [ArgumentError] if mode or template is invalid, a file exists and force is false,
-      #   or a symlink leads out of the project
+      # @raise [ArgumentError] if the name has a `..` segment, mode or template is invalid,
+      #   a file exists and force is false, or a symlink leads out of the project
       def self.run(name:, mode: 'simple', template: 'service_object', force: false)
+        validate_name!(name)
         skill_path = File.join('skills', name)
         targets = ['SKILL.md', *ruby_file(mode, template)].map { |file| File.join(skill_path, file) }
         existing = targets.select { |path| File.exist?(path) }
@@ -28,6 +29,16 @@ module SkillBench
         when 'rails' then create_rails_skill(skill_path, name, template)
         end
       end
+
+      # Refuses a name with a `..` segment, which would write outside skills.
+      # @param name [String] The skill name
+      # @raise [ArgumentError] when a path segment of the name is `..`
+      def self.validate_name!(name)
+        return unless name.split('/').include?('..')
+
+        raise ArgumentError, "Invalid name: #{name.inspect}. A name may not contain a '..' segment."
+      end
+      private_class_method :validate_name!
 
       # Names the Ruby file a mode writes next to SKILL.md.
       # @param mode [String] "simple", "advanced", or "rails"
