@@ -156,6 +156,12 @@ module SkillBench
         assert_match(/Invalid name/, error.message)
         refute_path_exists 'skills/tmp'
       end
+
+      def test_run_creates_a_nested_skill
+        SkillNew.run(name: 'group/my-skill')
+
+        assert_path_exists 'skills/group/my-skill/SKILL.md'
+      end
     end
   end
 end

@@ -69,6 +69,13 @@ module SkillBench
         refute_path_exists 'evals/tmp'
       end
 
+      def test_run_creates_a_nested_eval
+        EvalNew.run(name: 'group/my-eval')
+
+        assert_path_exists 'evals/group/my-eval/task.md'
+        assert_path_exists 'evals/group/my-eval/criteria.json'
+      end
+
       def test_run_refuses_to_overwrite_and_writes_nothing
         FileUtils.mkdir_p('evals/my-eval')
         File.write('evals/my-eval/criteria.json', 'mine')
