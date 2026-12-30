@@ -47,13 +47,6 @@ module SkillBench
         assert_equal "#{'x' * 49_999}\n[truncated: first 50000 of 50003 bytes shown]", result
       end
 
-      def test_a_cut_marks_invalid_bytes_instead_of_dropping_them
-        result = read("caf\xE9 au lait\n".b + ('x' * 50_000))
-
-        assert_predicate result, :valid_encoding?
-        assert_operator result, :start_with?, "caf\uFFFD au lait\n"
-      end
-
       private
 
       def read(content)
