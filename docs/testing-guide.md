@@ -439,8 +439,8 @@ skill-bench run my-eval --skill my-skill --format json | jq '.response.trend'
 
 - The trend values are `improved`, `regressed` or `unchanged`. The two deltas are the point changes since the previous run.
 - `judge_variance` is the `JUDGE` line in the human report. It covers the context totals of the comparable runs of the current version of the skill. On the first run after you edit a skill file, `n` is 1, `mean`, `stddev` and `spread` are `null`, and the line is not printed.
-- A run is compared with earlier runs of the same eval directory, skill directories, provider, model, `task.md` and `criteria.json`. If one of them changes, even by a space in `task.md`, the next run has no trend. If you change it back, the earlier runs count again.
-- Changes to `follow_ups.json`, `metadata.json` or `source/` do not start a new trend, and neither does a new SkillBench version.
+- A run is compared with earlier runs of the same eval directory, skill directories, provider, model and eval files. If one of them changes, even by a space in `task.md`, the next run has no trend. If you change it back, the earlier runs count again.
+- Every file in the eval directory counts, such as `follow_ups.json`, `metadata.json` and `source/`. Hidden files, files that an eval takes from outside its directory and a new SkillBench version do not start a new trend.
 - It does not matter how you type the names: `my-eval`, `evals/my-eval` and `--all` share one history.
 - Entries written by 2.2.2 or older stay in the file but are not compared, because they do not say which provider and model they used.
 - Each entry holds:
@@ -452,7 +452,7 @@ skill-bench run my-eval --skill my-skill --format json | jq '.response.trend'
   | `provider`, `model` | What ran the agents and the judge. |
   | `gem_version`, `schema_version` | The SkillBench version, and the version of the entry format. |
   | `skill_fingerprint` | SHA-256 over the skill's files, without hidden ones. If the skill directory contains the project, only `SKILL.md` counts. |
-  | `eval_fingerprint` | SHA-256 over `task.md` and `criteria.json`. |
+  | `eval_fingerprint` | SHA-256 over the eval's files, without hidden ones. If the eval directory contains the project, only `task.md`, `criteria.json`, `follow_ups.json` and `metadata.json` count. |
   | `verdict`, `baseline_total`, `context_total`, `deltas` | The scores. |
 
 - `.skill-bench-trends.json.bak` is a copy of the previous version, read automatically if the main file is damaged.

@@ -167,7 +167,7 @@ A score means something only next to another score made the same way. Start a ne
 - **the task, the criteria or the weights;**
 - **the SkillBench version.** Version 2.2.0 changed the baseline prompt and what the judge sees, so run your evals again after upgrading instead of comparing with older scores.
 
-The [trends file](testing-guide.md#trends-file) starts a new series by itself when the provider, the model, `task.md` or `criteria.json` changes, so mock runs are never compared with real ones. It does not notice a new SkillBench version, a model updated behind the same name, or a change to the eval's other files. Delete or move `.skill-bench-trends.json` in those cases.
+The [trends file](testing-guide.md#trends-file) starts a new series by itself when the provider, the model or a file in the eval directory changes, so mock runs are never compared with real ones. It does not notice a new SkillBench version or a model updated behind the same name. Delete or move `.skill-bench-trends.json` in those cases.
 
 ## Common mistakes
 

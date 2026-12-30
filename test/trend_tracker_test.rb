@@ -293,20 +293,43 @@ module SkillBench
       end
     end
 
-    def test_the_eval_fingerprint_covers_the_task_and_the_criteria_only
+    # The agent gets these files or is judged by them, so each one changes the question.
+    def test_the_eval_fingerprint_covers_every_file_of_the_eval
       in_project do
+        FileUtils.mkdir_p('evals/e1/source')
         seen = [identity]
-        %w[task.md criteria.json].each do |file|
+        %w[task.md criteria.json follow_ups.json metadata.json source/app.rb].each do |file|
           File.write("evals/e1/#{file}", 'Edited')
           seen << identity
         end
-        File.write('evals/e1/metadata.json', '{}')
-        same = identity
         File.delete('evals/e1/criteria.json')
         seen << identity
 
-        assert_equal 4, seen.map { |run| run[:eval_fingerprint] }.uniq.size
-        assert_equal seen[2], same
+        assert_equal 7, seen.map { |run| run[:eval_fingerprint] }.uniq.size
+        assert_equal 1, seen.map { |run| run[:skill_fingerprint] }.uniq.size
+      end
+    end
+
+    def test_a_hidden_file_in_the_eval_does_not_start_a_new_trend
+      in_project do
+        before = identity[:eval_fingerprint]
+        File.write('evals/e1/.DS_Store', 'junk')
+
+        assert_equal before, identity[:eval_fingerprint]
+      end
+    end
+
+    def test_an_eval_that_contains_the_project_is_fingerprinted_by_its_own_files
+      in_project do
+        File.write('task.md', 'Root task')
+        before = identity(eval_path: '.')[:eval_fingerprint]
+        File.write('report.html', 'A saved report')
+
+        assert_equal before, identity(eval_path: '.')[:eval_fingerprint]
+
+        File.write('follow_ups.json', '["More"]')
+
+        refute_equal before, identity(eval_path: '.')[:eval_fingerprint]
       end
     end
 

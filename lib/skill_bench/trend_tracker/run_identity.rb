@@ -9,8 +9,8 @@ module SkillBench
     #
     # Build it before the agents start: an edit made during a run belongs to the next one.
     class RunIdentity
-      # The eval files that decide which question the eval asks.
-      EVAL_FILES = %w[task.md criteria.json].freeze
+      # The eval files SkillBench reads itself. They decide what is asked and how it is scored.
+      EVAL_FILES = %w[task.md criteria.json follow_ups.json metadata.json].freeze
 
       # The file every skill has.
       SKILL_FILE = 'SKILL.md'
@@ -50,7 +50,7 @@ module SkillBench
           gem_version: VERSION,
           schema_version: SCHEMA_VERSION,
           skill_fingerprint: skill_fingerprint,
-          eval_fingerprint: fingerprint(@eval_path, EVAL_FILES)
+          eval_fingerprint: fingerprint(@eval_path, files_of(@eval_path, EVAL_FILES))
         }
       end
 
@@ -75,19 +75,20 @@ module SkillBench
 
       # @return [String] One digest over the files of every skill, whatever their order.
       def skill_fingerprint
-        digests = @skill_paths.map { |path| [stored_path(path), fingerprint(path, skill_files(path))] }
+        digests = @skill_paths.map { |path| [stored_path(path), fingerprint(path, files_of(path, [SKILL_FILE]))] }
         digest_of(digests.uniq.sort)
       end
 
-      # Lists the files of a skill. Hidden files are left out. In a directory that holds the
-      # whole project only SKILL.md counts, or every saved report would look like an edit.
+      # Lists the files of a skill or an eval. Hidden files are left out. In a directory that
+      # holds the whole project only +own+ counts, or every saved report would look like an edit.
       # A directory that does not exist has none: a pack may list a skill that is not there.
       #
-      # @param path [String] The skill directory.
-      # @return [Array<String>] Paths relative to the skill directory.
-      def skill_files(path)
+      # @param path [String] The skill or eval directory.
+      # @param own [Array<String>] The files that belong to every skill or eval.
+      # @return [Array<String>] Paths relative to the directory.
+      def files_of(path, own)
         return [] unless File.directory?(path)
-        return [SKILL_FILE] if project_prefix.start_with?(File.join(File.realpath(path), '').b)
+        return own if project_prefix.start_with?(File.join(File.realpath(path), '').b)
 
         Dir.glob('**/*', base: path).sort
       end
