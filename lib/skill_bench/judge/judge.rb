@@ -42,8 +42,9 @@ module SkillBench
 
       # Executes the evaluation process via the LLM client.
       #
-      # A reply that cannot be scored is asked for once more, without the response
-      # cache, which would return the same reply.
+      # A reply that cannot be scored, or that an OpenAI-compatible provider cut off,
+      # is asked for once more, without the response cache, which could return the
+      # same reply.
       #
       # @return [Hash] Service response with Judge::Response or error, plus :judge_usage,
       #   the token usage of each request.
@@ -67,7 +68,11 @@ module SkillBench
           **client_params
         )
         judge_usage << (judge_result[:usage] || {})
-        return judge_result unless judge_result[:success]
+        unless judge_result[:success]
+          # Only a cut-off reply has this key; other failures are not asked again.
+          @unscorable = judge_result.key?(:finish_reason)
+          return judge_result.except(:finish_reason)
+        end
 
         content = extract_content(judge_result)
         return empty_response_result unless content

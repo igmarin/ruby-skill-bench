@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - Gemini now uses `base_url` and `request_path`, and Ollama uses `request_path`. Before, they were ignored without a warning, so a Gemini request meant for a gateway went straight to Google, with the key. `GEMINI_BASE_URL`, `SKILL_BENCH_GEMINI_BASE_URL` and `providers.<name>.request_path`, also in the home file, take effect now too. Before you upgrade, remove gateway settings left over from another provider or tool. (#219)
 - An empty or blank `base_url` or `request_path` counts as unset, so the provider's default address is used. Before, OpenAI and other providers failed on an empty value. (#219)
+- A reply that the provider cut off or filtered now fails the run with `Model stopped: <reason>`, for example `length` or `content_filter`, with every provider. Before, only Anthropic did this; with the others the partial reply was scored and added to the trend history. Its tokens still count, and a cut-off judge reply is asked for once more, except with Anthropic. (#209)
 
 ## [2.2.2] - 2026-12-28
 
