@@ -51,7 +51,7 @@ module SkillBench
         result = read("caf\xE9 au lait\n".b + ('x' * 50_000))
 
         assert_predicate result, :valid_encoding?
-        assert result.start_with?("caf\uFFFD au lait\n"), result[0, 20].inspect
+        assert_operator result, :start_with?, "caf\uFFFD au lait\n"
       end
 
       private
