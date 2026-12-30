@@ -188,6 +188,8 @@ module SkillBench
       # The gem's own local file is never loaded in its tests.
       def local_config_path
         Pathname.new(Dir.pwd).join(CONFIG_FILENAME) unless gem_test_run?
+      rescue Errno::ENOENT
+        nil # the working directory was removed
       end
 
       def gem_test_run?

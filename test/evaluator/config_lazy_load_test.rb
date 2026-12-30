@@ -66,6 +66,21 @@ module SkillBench
       end
     end
 
+    # A release directory can be removed under a process that is still running.
+    def test_client_call_in_a_removed_working_directory_still_returns_a_result
+      script = <<~RUBY
+        require 'tmpdir'
+        gone = Dir.mktmpdir
+        Dir.chdir(gone)
+        Dir.rmdir(gone)
+        #{CLIENT_CALL}
+      RUBY
+
+      result = Dir.mktmpdir { |project| client_call(project, script) }
+
+      assert_equal 'API Key not set for Openai', result.dig(:response, :error, :message)
+    end
+
     # The loader sleeps so that every thread arrives before the first load ends.
     def test_concurrent_first_reads_share_one_load
       write_config(@home, {})
@@ -115,9 +130,9 @@ module SkillBench
       Config::JsonLoader.expects(:call).with(path).once.returns({ success: true, response: { config: {} } })
     end
 
-    def client_call(project)
+    def client_call(project, script = CLIENT_CALL)
       output, error, status = Open3.capture3({ 'HOME' => @home }, RbConfig.ruby, '-I', File.join(ROOT, 'lib'),
-                                             '-e', CLIENT_CALL, chdir: project)
+                                             '-e', script, chdir: project)
 
       assert_predicate status, :success?, error
       JSON.parse(output, symbolize_names: true)
