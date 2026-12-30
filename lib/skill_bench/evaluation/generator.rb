@@ -16,6 +16,10 @@ module SkillBench
   module Evaluation
     # Generates an eval (task.md + criteria.json) from a skill's documentation.
     class Generator
+      # A skill-bench.json that `run` refuses.
+      class ConfigError < ArgumentError; end
+      private_constant :ConfigError
+
       # Prompt template used to generate evals from skill documentation via LLM.
       GENERATION_PROMPT = <<~PROMPT
         You are an evaluation designer for a skill-benchmarking tool.
@@ -86,6 +90,9 @@ module SkillBench
         write_eval_files(eval_dir, data['task'], criteria_json)
 
         { success: true, response: { eval_path: eval_dir } }
+      rescue ConfigError => e
+        # The message is the whole report, as in `run`: no log line or backtrace.
+        { success: false, response: { error: { message: e.message } } }
       rescue StandardError => e
         SkillBench::ErrorLogger.log_error(e, 'Evaluation::Generator Error')
         { success: false, response: { error: { message: e.message } } }
@@ -150,7 +157,7 @@ module SkillBench
         return result[:provider] if result[:success]
 
         # The same message as `run`, which adds the prefix in ErrorResponseBuilder.
-        raise ArgumentError, "Configuration error: #{result[:error].message}"
+        raise ConfigError, "Configuration error: #{result[:error].message}"
       end
 
       def mock_generate

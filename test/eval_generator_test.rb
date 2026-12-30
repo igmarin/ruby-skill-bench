@@ -50,8 +50,11 @@ module SkillBench
         File.write('skill-bench.json', content)
         expected = Services::RunnerService.call(eval_name: 'a', skill_names: ['test-skill'])[:response][:error][:message]
 
-        result = Evaluation::Generator.new(skill_name: 'test-skill', eval_name: 'test-skill-eval').call
+        result = nil
+        # The message is the whole report, as in `run`: no log line or backtrace before it.
+        _out, err = capture_io { result = Evaluation::Generator.new(skill_name: 'test-skill', eval_name: 'test-skill-eval').call }
 
+        assert_empty err, content
         refute result[:success], content
         assert_equal expected, result[:response][:error][:message], content
         assert_includes expected, fragment, content
