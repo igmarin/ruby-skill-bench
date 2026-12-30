@@ -229,12 +229,13 @@ skill-bench run --evals-dir evals/my-skill --skill my-skill
 ```
 
 ```text
-FAIL  evals/my-eval
-PASS  evals/stay-out
+FAIL  evals/my-eval — baseline 80; context 80; delta +0
+PASS  evals/stay-out — baseline 80; context 80; delta +0
 
 Summary: 1 passed / 1 failed (2 total)
 ```
 
+- Each line shows the verdict and the totals of that eval. Here `stay-out` passes without a gain because its `minimum_delta` is negative. With `--runs`, the line shows the mean, minimum and maximum of each total.
 - A batch finds every directory with a `task.md`, at any depth, and runs two evals at a time. If the scanned directory itself has a `task.md`, the evals below it are ignored. With `--all` the command then fails, so do not put a `task.md` directly in `evals/`.
 - The same skill applies to every eval. Group evals in one directory per skill if you have several.
 - An eval that cannot be run, for example because of an invalid `follow_ups.json`, is reported as failed with the reason. The other evals still run, and the exit code is 1.
@@ -252,11 +253,29 @@ Summary: 1 passed / 1 failed (2 total)
     "eval_name": "evals/my-eval",
     "delta": 0
   },
-  "cut_off": []
+  "cut_off": [],
+  "evals": [
+    {
+      "eval_name": "evals/my-eval",
+      "verdict": "FAIL",
+      "baseline_total": 80,
+      "context_total": 80,
+      "delta": 0
+    },
+    {
+      "eval_name": "evals/stay-out",
+      "verdict": "PASS",
+      "baseline_total": 80,
+      "context_total": 80,
+      "delta": 0
+    }
+  ]
 }
 ```
 
-When an eval fails with an error, an `errors` list adds its `eval_name` and `message`. With `--runs`, a `runs` list adds the spread for each eval.
+`evals` has one entry per eval. With `--runs`, its totals and delta are the means.
+
+When an eval fails with an error, an `errors` list adds its `eval_name` and `message`. The eval is also in `evals`, with the verdict `FAIL` and `null` for the totals and delta. With `--runs`, a `runs` list adds the spread for each eval.
 
 ### Comparing two variants
 
@@ -395,12 +414,12 @@ If a run fails, `success` is `false` and the cause is in `response.error.message
 <?xml version="1.0"?>
 <testsuite name="SkillBench" tests="1" failures="1">
   <testcase name="my-eval" classname="SkillBench">
-    <failure message="Score: 80">Eval failed</failure>
+    <failure message="Score: 80, threshold: 70, delta: +0, minimum delta: 10, provider: mock">Eval failed</failure>
   </testcase>
 </testsuite>
 ```
 
-Each eval is one test case. The message holds the context score. When a run fails with an error, the failure contains the error message.
+Each eval is one test case. The message of a failure names the context score, threshold, delta, minimum delta and provider. With `--runs`, the score and delta are the means. When a run fails with an error, the failure contains the error message.
 
 ### HTML
 

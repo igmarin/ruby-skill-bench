@@ -9,9 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - The README defines skill, eval, baseline run, context run, dimension, delta, verdict and pack before the Quickstart, and says that the `context` field of `criteria.json` and the `context_mode` setting are not the context run. (#230)
+- `run --all` shows the baseline total, context total and delta of each eval, and the batch JSON has an `evals` list with the verdict and scores of each eval. The other JSON keys are unchanged. (#214)
 
 ### Changed
 - Warn on stderr about unknown top-level and config keys in skill-bench.json, including the home file; suggest similar known keys and never print their values. Unknown keys remain ignored and exit codes are unchanged.
+- A JUnit failure without an error names the context score, threshold, delta, minimum delta and provider. Before, it named only the score, so a missed minimum delta was not visible. Update any tool that matches on the old message, such as `Score: 80`. (#214)
 
 ### Fixed
 - Gemini now uses `base_url` and `request_path`, and Ollama uses `request_path`. Before, they were ignored without a warning, so a Gemini request meant for a gateway went straight to Google, with the key. `GEMINI_BASE_URL`, `SKILL_BENCH_GEMINI_BASE_URL` and `providers.<name>.request_path`, also in the home file, take effect now too. Before you upgrade, remove gateway settings left over from another provider or tool. (#219)

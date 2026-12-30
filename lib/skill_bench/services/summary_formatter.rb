@@ -2,14 +2,15 @@
 
 require 'json'
 require_relative '../delta_report'
+require_relative '../output_formatter'
 
 module SkillBench
   module Services
     # Builds a compact JSON summary of a batch run for CI gating.
     #
     # Surfaces the aggregate pass/fail counts plus rolled-up token and cost
-    # usage and the single worst skill-vs-baseline delta across the batch, so
-    # a CI job can gate on (and archive) one machine-readable artifact.
+    # usage, the single worst skill-vs-baseline delta across the batch and the
+    # verdict and scores of each eval, so a CI job can gate on (and archive) one machine-readable artifact.
     class SummaryFormatter
       # Format an aggregate batch envelope as a pretty JSON summary string.
       #
@@ -37,6 +38,7 @@ module SkillBench
           cost: total_cost,
           worst_delta: worst_delta,
           cut_off: cut_off_evals,
+          evals: evals,
           **failed_with_error,
           **repeated_runs
         )
@@ -51,6 +53,23 @@ module SkillBench
       # @return [Array<String>] Eval names.
       def cut_off_evals
         results.reject { |result| Array(result[:cut_off]).empty? }.map { |result| result[:eval_name] }
+      end
+
+      # Lists the verdict and scores of every eval. The scores of a repeated eval are
+      # means; an eval that failed with an error has none.
+      #
+      # @return [Array<Hash>] One entry per result, in result order.
+      def evals
+        results.map do |result|
+          report = result.dig(:response, :report)
+          {
+            eval_name: valid_text(result[:eval_name]),
+            verdict: SkillBench::OutputFormatter.verdict(result),
+            baseline_total: report&.baseline_total,
+            context_total: report&.context_total,
+            delta: delta_entry(result)&.fetch(:delta)
+          }
+        end
       end
 
       # Lists the evals that failed with an error, such as an invalid file, and why.
@@ -125,12 +144,12 @@ module SkillBench
       end
 
       # Replaces bytes that are not valid UTF-8, which JSON refuses. An error message
-      # can quote them from an invalid file or a provider reply.
+      # can quote them from an invalid file or a provider reply, and a path can hold them.
       #
-      # @param message [String, nil] An error message.
-      # @return [String] The message as valid UTF-8.
-      def valid_text(message)
-        message.to_s.dup.force_encoding(Encoding::UTF_8).scrub
+      # @param text [String, nil] An error message or eval name.
+      # @return [String] The text as valid UTF-8.
+      def valid_text(text)
+        text.to_s.dup.force_encoding(Encoding::UTF_8).scrub
       end
     end
   end
