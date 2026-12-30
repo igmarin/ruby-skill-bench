@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [2.3.0] - 2026-12-30
 
 ### Breaking Changes
-This minor release has one breaking change. It is not held for 3.0 because the refused names wrote outside the project, or into the `skills/` or `evals/` folder itself. Check scripts that call `skill new` or `eval new`.
+This ships in a minor release, not in 3.0, because names with `..` wrote outside the project, and empty or `.` names wrote into the `skills/` or `evals/` folder itself. Some harmless spellings, such as `./x`, are refused too. Check scripts that call `skill new` or `eval new`.
 
 - `skill new` and `eval new` refuse a name that is empty, absolute, contains a backslash or contains a `.` or `..` segment. Before, `skill new ../../x` and `eval new ../../x` wrote outside the project and exited 0, and an absolute path nested silently: `eval new /tmp/x` created `evals/tmp/x`, and `eval new .` wrote `evals/task.md`, which made `run --all` skip every other eval. A relative nested name (`group/my-eval`) and a name like `v1..2` still work. (#212)
 
