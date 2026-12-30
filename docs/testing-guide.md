@@ -252,11 +252,14 @@ Summary: 1 passed / 1 failed (2 total)
     "eval_name": "evals/my-eval",
     "delta": 0
   },
-  "cut_off": []
+  "cut_off": [],
+  "model": "mock",
+  "gem_version": "2.2.2",
+  "schema_version": 1
 }
 ```
 
-When an eval fails with an error, an `errors` list adds its `eval_name` and `message`. With `--runs`, a `runs` list adds the spread for each eval.
+When an eval fails with an error, an `errors` list adds its `eval_name` and `message`. With `--runs`, a `runs` list adds the spread for each eval. `model` is `null` if no eval got as far as using one. `gem_version` and `schema_version` are explained under [JSON](#json).
 
 ### Comparing two variants
 
@@ -357,7 +360,7 @@ Example with invented scores:
 - `BASELINE` is the run without the skill, `CONTEXT` the run with it.
 - Tokens and cost cover the two agents and the judge requests. Cost is an estimate, and shows `—` for a model with no known price.
 - `Cut off at the step limit (max_iterations): baseline` appears under the tokens when that run hit `max_iterations`. The unfinished work was still scored, so do not trust the numbers. Such a run has no `TREND` or `JUDGE` line.
-- `TREND` is the change since the previous recorded run. `JUDGE` shows how much the context total varied over all recorded runs. Both start with the second recorded run. See [Trends file](#trends-file).
+- `TREND` is the change since the previous comparable run. `JUDGE` shows how much the context total varied over the runs of the current version of the skill. After you edit the skill, `TREND` still appears, and `JUDGE` comes back with the second run of the new version. See [Trends file](#trends-file).
 - A dimension goes under `WHAT WENT WELL` when the context run earned 80% or more of its points. The text below it is the judge's reasoning. `ADVICE` repeats your dimension's description.
 
 ### JSON
@@ -370,6 +373,9 @@ skill-bench run my-eval --skill my-skill --format json
 |-----|---------|
 | `success` | The eval ran and was scored. It does not mean PASS. |
 | `eval_name`, `skill_name`, `provider_name` | What was run. |
+| `model` | The model used. `null` when the configuration cannot be used. |
+| `gem_version` | The SkillBench version that wrote the report. |
+| `schema_version` | Version of this JSON format, now `1`. It is not the `schema_version` in the trends file. |
 | `tokens`, `cost` | Agent and judge usage, added up over all runs with `--runs`. `cost` is `null` when the price is unknown. |
 | `cut_off` | `"baseline"` and/or `"context"` if that run hit the step limit. |
 | `response.report.verdict` | `true` for PASS, `false` for FAIL. |
@@ -377,7 +383,7 @@ skill-bench run my-eval --skill my-skill --format json
 | `response.report.criteria` | `pass_threshold` and `minimum_delta` used. |
 | `response.report.deltas`, `baseline_scores`, `context_scores` | One number per dimension. |
 | `response.report.dimensions` | `baseline` and `context` per dimension, each with `score`, `max_score` and `reasoning`. |
-| `response.trend` | Change since the previous run, see [Trends file](#trends-file). `null` on the first run. |
+| `response.trend` | Change since the previous run, see [Trends file](#trends-file). `null` when there is no run to compare with. |
 | `response.baseline_iterations`, `context_iterations` | Each step: `step_number`, `thought`, `tools_used`, `observation_summary`, `tool_log`. With `--runs`, they are inside each entry of `response.runs.results`. |
 | `response.runs` | Only with `--runs` above 1: `requested`, `completed`, `failures`, the `mean`, `min` and `max` of `baseline`, `context` and `delta`, and every run in `results`. |
 
@@ -416,7 +422,7 @@ A single self-contained page for one eval: scores, verdict and iteration timelin
 
 Every scored run, PASS or FAIL, adds an entry to `.skill-bench-trends.json` in the current directory. `--runs` adds one entry with the means, or none if any scored repeat was cut off. Runs that fail with an error or are cut off add nothing. If the file cannot be written, the error goes to stderr and the report has no trend.
 
-From the second recorded run on, the human report prints the trend as `TREND` and `JUDGE` lines (2.2.1 or newer). For the raw values:
+From the second comparable run on, the human report prints the trend as `TREND` and `JUDGE` lines (2.2.1 or newer). For the raw values:
 
 ```bash
 skill-bench run my-eval --skill my-skill --format json | jq '.response.trend'
@@ -434,8 +440,23 @@ skill-bench run my-eval --skill my-skill --format json | jq '.response.trend'
 ```
 
 - The trend values are `improved`, `regressed` or `unchanged`. The two deltas are the point changes since the previous run.
-- `judge_variance` is the `JUDGE` line in the human report. It covers the context totals of all recorded runs of this eval and skill. It includes runs from before you edited the skill, so it mixes noise with real changes. Use `--runs` to measure noise alone.
-- History is matched on the eval and skill exactly as typed. `my-eval` and `evals/my-eval` have separate histories. Batch runs use the path.
+- `judge_variance` is the `JUDGE` line in the human report. It covers the context totals of the comparable runs of the current version of the skill. On the first run after you edit a skill file, `n` is 1, `mean`, `stddev` and `spread` are `null`, and the line is not printed.
+- A run is compared with earlier runs of the same eval directory, skill directories, provider, model and eval files. If one of them changes, even by a space in `task.md`, the next run has no trend. If you change it back, the earlier runs count again.
+- Every file in the eval directory counts, such as `follow_ups.json`, `metadata.json` and `source/`. Hidden files count too, except `.git` and `.DS_Store`. Hidden files of a skill, files that an eval takes from outside its directory and a new SkillBench version do not start a new trend.
+- It does not matter how you type the names: `my-eval`, `evals/my-eval` and `--all` share one history.
+- Entries written by 2.2.2 or older stay in the file but are not compared, because they do not say which provider and model they used.
+- Each entry holds:
+
+  | Key | Content |
+  |-----|---------|
+  | `timestamp` | When the run was recorded. |
+  | `eval_name`, `skill_names` | Directories, relative to the current directory. One outside it is stored as an absolute path. |
+  | `provider`, `model` | What ran the agents and the judge. |
+  | `gem_version`, `schema_version` | The SkillBench version, and the version of the entry format. |
+  | `skill_fingerprint` | SHA-256 over the skill's files, without hidden ones. If the skill directory contains the project, only `SKILL.md` counts. |
+  | `eval_fingerprint` | SHA-256 over the eval's files, without `.git` and `.DS_Store`. If the eval directory contains the project, only `task.md`, `criteria.json`, `follow_ups.json` and `metadata.json` count. |
+  | `verdict`, `baseline_total`, `context_total`, `deltas` | The scores. |
+
 - `.skill-bench-trends.json.bak` is a copy of the previous version, read automatically if the main file is damaged.
 - Add `.skill-bench-trends.json*` to your `.gitignore`, or commit the file if your team wants shared history.
 - Two `skill-bench` processes in the same directory can lose an entry. Run them one after the other.
