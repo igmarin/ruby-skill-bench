@@ -12,14 +12,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The README says what a major version protects: the commands, exit codes, file and output formats, environment variables, GitHub Action and four Ruby constants. Everything else is internal. A test keeps the constants in step with the scripts in `examples/`. (#222)
 - Each new entry in `.skill-bench-trends.json` records the provider, the model, the gem version, a schema version, and fingerprints of the skill files and of the eval files. (#210)
 - `run --format json`, `run --all --format json` and `--summary` include `model`, `gem_version` and `schema_version`. The other keys stay the same. (#210)
+- `run --all` shows the baseline total, context total and delta of each eval, and the batch JSON has an `evals` list with the verdict and scores of each eval. The other JSON keys are unchanged. (#214)
 
 ### Changed
 - Warn on stderr about unknown top-level and config keys in skill-bench.json, including the home file; suggest similar known keys and never print their values. Unknown keys remain ignored and exit codes are unchanged.
 - `ruby` can run inside the Docker container when it is in `allowed_commands`, so the bundled evals with starting code can run their tests. Without Docker it is still refused, even with `allow_host_execution`, and every other command on the blocklist stays blocked. If your config already lists `ruby` in `allowed_commands`, it starts running inside the container after you upgrade; remove it from the list if you do not want that. (#208)
 - Trends start again after the upgrade: the first run of each eval prints no `TREND` line. Entries from 2.2.2 and older do not record the provider, the model or the eval's contents, so a comparison with them could mix two models. They stay in the file, unchanged, and are not used. (#210)
 - The README Quickstart is one numbered path from the install to a first real result. It links to a complete skill, task and criteria to paste before the first run, and no longer says that `run` ends with the verdict line: the judge's feedback follows it. (#227)
+- A JUnit failure without an error names the context score, threshold, delta, minimum delta and provider. Before, it named only the score, so a missed minimum delta was not visible. Update any tool that matches on the old message, such as `Score: 80`. (#214)
 
 ### Fixed
+- A batch run no longer loses its report when an eval path is not UTF-8, for example with a non-ASCII `--evals-dir` under `LC_ALL=C`. Before, the JSON report, and the text lines with `--runs`, ended in an encoding error. JUnit test case names no longer contain control characters or invalid bytes. (#214)
 - `TREND` compares a run only with runs of the same eval and skill directories, provider, model and eval files. Before, it compared mock runs with real ones and one model with another. (#210)
 - `run e1`, `run evals/e1` and `run --all` share one trend history, and so do `--skill s1` and `--skill skills/s1`. Before, each spelling had its own. (#210)
 - `judge_variance` and the `JUDGE` line cover only runs of the current version of the skill. Before, runs from before an edit were counted too. On the first run after an edit, `n` is 1 and `mean`, `stddev` and `spread` are `null`. (#210)

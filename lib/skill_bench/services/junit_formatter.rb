@@ -58,7 +58,7 @@ module SkillBench
       # @param result [Hash] A single-eval result envelope.
       # @return [String] A <testcase> XML fragment.
       def self.testcase(result)
-        name = CGI.escapeHTML(result[:eval_name].to_s)
+        name = CGI.escapeHTML(xml_text(result[:eval_name]))
         children = [failure(result), system_out(result)].compact
         return %(  <testcase name="#{name}" classname="#{CLASSNAME}"/>) if children.empty?
 
@@ -71,7 +71,7 @@ module SkillBench
       private_class_method :testcase
 
       # Renders the <failure> child of a failing result. A run that failed with an error
-      # includes its message instead of an empty score.
+      # includes its message instead of its scores.
       #
       # @param result [Hash] A single-eval result envelope.
       # @return [String, nil] A <failure> XML fragment, or nil when the eval passed.
@@ -84,7 +84,7 @@ module SkillBench
           return %(    <failure message="#{escaped}">#{escaped}</failure>)
         end
 
-        %(    <failure message="Score: #{CGI.escapeHTML(score_for(result).to_s)}">Eval failed</failure>)
+        %(    <failure message="#{CGI.escapeHTML(xml_text(verdict_reason(result)))}">Eval failed</failure>)
       end
       private_class_method :failure
 
@@ -103,12 +103,12 @@ module SkillBench
       end
       private_class_method :system_out
 
-      # Removes characters that XML forbids from a text value.
+      # Reads a value as UTF-8 and removes the control characters that XML forbids.
       #
       # @param value [Object] The value to clean
       # @return [String] The text without forbidden control characters
       def self.xml_text(value)
-        value.to_s.scrub.gsub(/[\x00-\x08\x0B\x0C\x0E-\x1F]/, '')
+        FormattingHelpers.valid_text(value).gsub(/[\x00-\x08\x0B\x0C\x0E-\x1F]/, '')
       end
       private_class_method :xml_text
 
@@ -122,15 +122,25 @@ module SkillBench
       end
       private_class_method :passing?
 
-      # The score reported for a failing eval.
+      # Names the values that decided the verdict of a failing eval.
       #
       # @param result [Hash] A single-eval result envelope.
-      # @return [Object] DeltaReport context_total or legacy :score.
-      def self.score_for(result)
+      # @return [String] Score, thresholds, delta and provider, or only the score of a legacy result.
+      def self.verdict_reason(result)
         report = result.dig(:response, :report)
-        report.respond_to?(:context_total) ? report.context_total : result[:score]
+        return "Score: #{result[:score]}" unless report
+
+        criteria = report.criteria
+        delta = FormattingHelpers.delta_str(FormattingHelpers.total_delta(report))
+        [
+          "Score: #{report.context_total}",
+          "threshold: #{criteria.pass_threshold}",
+          "delta: #{delta}",
+          "minimum delta: #{criteria.minimum_delta}",
+          "provider: #{result[:provider_name]}"
+        ].join(', ')
       end
-      private_class_method :score_for
+      private_class_method :verdict_reason
     end
   end
 end
