@@ -77,6 +77,41 @@ module SkillBench
         assert_includes output, '<failure'
       end
 
+      def test_failure_without_an_error_names_everything_that_decides_the_verdict
+        result = scored_result(baseline: 80, context: 80)
+        expected = '<failure message="Score: 80, threshold: 70, delta: +0, minimum delta: 10, provider: mock">Eval failed</failure>'
+
+        assert_includes JUnitFormatter.format(result), expected
+        assert_includes JUnitFormatter.format_batch({ results: [result] }), expected
+      end
+
+      def test_failure_shows_a_negative_delta
+        output = JUnitFormatter.format(scored_result(baseline: 80, context: 60))
+
+        assert_includes output, 'message="Score: 60, threshold: 70, delta: -20, minimum delta: 10, provider: mock"'
+      end
+
+      def test_failure_escapes_the_provider_name
+        output = JUnitFormatter.format(scored_result(baseline: 80, context: 80, provider_name: %(a<b>&"c"\x00)))
+
+        assert_includes output, 'provider: a&lt;b&gt;&amp;&quot;c&quot;">Eval failed</failure>'
+      end
+
+      def test_format_batch_keeps_the_error_text_of_a_failure
+        result = { success: false, eval_name: 'error-eval', provider_name: 'mock', response: { error: { message: 'boom' } } }
+        output = JUnitFormatter.format_batch({ results: [result] })
+
+        assert_includes output, '<failure message="boom">boom</failure>'
+      end
+
+      def test_eval_name_holds_only_characters_that_xml_accepts
+        result = { success: false, eval_name: "évals/a\x01b\xFF".b, response: { error: { message: 'no file in évals'.b } } }
+        output = JUnitFormatter.format_batch({ results: [result] })
+
+        assert_includes output, "<testcase name=\"évals/ab\uFFFD\""
+        assert_includes output, '<failure message="no file in évals">'
+      end
+
       def test_cut_off_run_is_noted_on_passing_and_failing_cases
         [true, false].each do |verdict|
           result = { success: true, eval_name: 'cut', cut_off: ['context'], response: { report: build_delta_report(verdict: verdict) } }
@@ -124,6 +159,15 @@ module SkillBench
       end
 
       private
+
+      def scored_result(baseline:, context:, provider_name: 'mock')
+        report = DeltaReport.call(
+          baseline: { 'correctness' => { score: baseline, max_score: 100 } },
+          context: { 'correctness' => { score: context, max_score: 100 } },
+          criteria: build_criteria([], nil)
+        ).dig(:response, :delta_report)
+        { success: true, eval_name: 'scored-eval', provider_name: provider_name, response: { report: report } }
+      end
 
       def batch_aggregate
         results = [

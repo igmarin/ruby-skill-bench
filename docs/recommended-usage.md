@@ -68,7 +68,7 @@ The judge reads the task, criteria, final message, diff and tool log. It never s
 - Use facts someone could confirm by reading. "Clean" and "idiomatic" give noisy scores.
 - Say how to split the points. It narrows the room for judgement.
 - Rewrite `test_coverage` and `documentation` too when they do not fit. The defaults mention the skill and YARD.
-- Ask for "the tests pass" only if the agent can run them. `ruby` is always blocked and the Docker image has no project gems. See [commands the agent may run](configuration.md#commands-the-agent-may-run).
+- Ask for "the tests pass" only if the agent can run them. `ruby` needs Docker and an entry in `allowed_commands`, and the Docker image has no project gems. See [commands the agent may run](configuration.md#commands-the-agent-may-run).
 - Put the most points on what the skill is about. A reasonable start is 30 or more for `skill_adherence` when testing one rule, and more on `correctness` for a workflow where the end result matters most. Lower `documentation` and `test_coverage` when the skill does not touch them; all five dimensions must stay.
 
 ## Check that the skill stays out of the way
@@ -102,7 +102,7 @@ If the skill is about interviewing, planning or holding a position, one message 
    ```
 
 4. Change one thing in the skill. If you change the task or criteria as well, you cannot tell what moved the score.
-5. Repeat step 3 and compare. Type the eval and skill names the same way each time, so the [trends file](testing-guide.md#trends-file) lines them up.
+5. Repeat step 3 and compare. The [trends file](testing-guide.md#trends-file) lines the runs up, however you type the eval and skill names.
 
 Stop when the skill passes on your evals and one task you did not use while editing. Tuning a skill against a single eval teaches it that eval.
 
@@ -167,7 +167,7 @@ A score means something only next to another score made the same way. Start a ne
 - **the task, the criteria or the weights;**
 - **the SkillBench version.** Version 2.2.0 changed the baseline prompt and what the judge sees, so run your evals again after upgrading instead of comparing with older scores.
 
-`.skill-bench-trends.json` does not record the provider, model, criteria or version, and mock runs are added to it too. Delete or move it when you start a new series.
+The [trends file](testing-guide.md#trends-file) starts a new series by itself when the provider, the model or a file in the eval directory changes, so mock runs are never compared with real ones. It does not notice a new SkillBench version or a model updated behind the same name. Delete or move `.skill-bench-trends.json` in those cases.
 
 ## Common mistakes
 

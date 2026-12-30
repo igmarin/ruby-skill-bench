@@ -74,6 +74,10 @@ module SkillBench
         systemctl service
         passwd useradd userdel groupadd groupdel
       ].freeze
+
+      # Commands from DANGEROUS_COMMANDS that may run inside the container, if
+      # they are also in `allowed_commands`. They never run on the host.
+      CONTAINER_ONLY_COMMANDS = %w[ruby].freeze
     end
 
     # File Path Configuration

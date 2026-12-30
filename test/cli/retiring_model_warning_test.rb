@@ -113,8 +113,33 @@ module SkillBench
       def test_says_nothing_about_a_config_the_command_itself_refuses
         in_project do
           assert_empty warning_from_file(nil)
-          ['{', '[]', '{}', '{"provider": 5}', '{"provider": "openai", "config": "x"}', "{\"provider\": \"\xFF\"}"].each do |content|
+          ['{', '[]', '{}', '{"provider": 5}', '{"provider": "nope"}', '{"provider": "openai", "config": "x"}',
+           "{\"provider\": \"\xFF\"}"].each do |content|
             assert_empty warning_from_file(content), content.inspect
+          end
+        end
+      end
+
+      def test_a_missing_config_does_not_stop_the_command
+        in_project do
+          out, err, status = skill_bench(%w[eval generate one --name new])
+
+          assert_includes out, 'Generated eval: new'
+          refute_includes err, WARNING
+          assert_equal 0, status.exitstatus, err
+        end
+      end
+
+      # The error comes from the generator, which runs after the warning.
+      def test_an_unusable_config_reaches_the_command
+        in_project do
+          ['{', '{}', '{"provider": "nope"}'].each do |content|
+            File.write('skill-bench.json', content)
+            _out, err, status = skill_bench(%w[eval generate one --name new])
+
+            refute_includes err, WARNING, content
+            assert_includes err, 'Error: Configuration error:', content
+            assert_equal 1, status.exitstatus, content
           end
         end
       end

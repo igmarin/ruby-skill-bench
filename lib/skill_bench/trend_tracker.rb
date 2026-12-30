@@ -2,12 +2,17 @@
 
 require 'time'
 require_relative 'trend_tracker/persistence'
+require_relative 'trend_tracker/run_identity'
 require_relative 'trend_tracker/trend_calculator'
 
 module SkillBench
   # Tracks evaluation results over time and computes trend deltas.
   class TrendTracker
     DEFAULT_HISTORY_FILE = '.skill-bench-trends.json'
+
+    # Version of the entry format. Only entries of the same version are compared, so
+    # raising it starts every trend again. Entries of 2.2.2 and older have none.
+    SCHEMA_VERSION = 1
 
     # @param history_file [String] Path to the history JSON file.
     def initialize(history_file: DEFAULT_HISTORY_FILE)
@@ -16,7 +21,7 @@ module SkillBench
 
     # Records an evaluation result.
     #
-    # @param result [Hash] The evaluation result from EvaluationRunner.
+    # @param result [Hash] The evaluation result, with what was run ({RunIdentity}) as :identity.
     # @param history [Array<Hash>] Pre-loaded history to append to; defaults to a fresh load.
     # @return [Hash] Service response.
     def record(result, history = @persistence.load)
@@ -40,7 +45,7 @@ module SkillBench
 
     # Computes the trend of the given result against the most recent matching history entry.
     #
-    # @param result [Hash] The current evaluation result.
+    # @param result [Hash] The current evaluation result, with :identity as in {#record}.
     # @param history [Array<Hash>] Pre-loaded history to compare against; defaults to a fresh load.
     # @return [Hash, nil] Trend data or nil if no matching history exists.
     def trend_for(result, history = @persistence.load)
@@ -54,8 +59,7 @@ module SkillBench
       report = result.dig(:response, :report)
       {
         timestamp: Time.now.iso8601,
-        eval_name: result[:eval_name],
-        skill_names: result[:skill_names],
+        **result[:identity],
         verdict: report&.verdict,
         baseline_total: report&.baseline_total,
         context_total: report&.context_total,
