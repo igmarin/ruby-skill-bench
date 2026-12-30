@@ -310,10 +310,25 @@ module SkillBench
       end
     end
 
-    def test_a_hidden_file_in_the_eval_does_not_start_a_new_trend
+    # The sandbox copies hidden files, so the agent gets them too.
+    def test_the_eval_fingerprint_covers_the_hidden_files_the_agent_gets
       in_project do
+        FileUtils.mkdir_p('evals/e1/source/.github')
+        seen = [identity]
+        %w[source/.rubocop.yml source/.github/ci.yml].each do |file|
+          File.write("evals/e1/#{file}", 'Edited')
+          seen << identity
+        end
+
+        assert_equal 3, seen.map { |run| run[:eval_fingerprint] }.uniq.size
+      end
+    end
+
+    def test_git_data_and_finder_files_in_the_eval_do_not_start_a_new_trend
+      in_project do
+        FileUtils.mkdir_p('evals/e1/source/.git')
         before = identity[:eval_fingerprint]
-        File.write('evals/e1/.DS_Store', 'junk')
+        %w[.DS_Store source/.DS_Store source/.git/index].each { |file| File.write("evals/e1/#{file}", 'junk') }
 
         assert_equal before, identity[:eval_fingerprint]
       end

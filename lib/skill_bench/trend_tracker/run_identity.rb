@@ -12,6 +12,10 @@ module SkillBench
       # The eval files SkillBench reads itself. They decide what is asked and how it is scored.
       EVAL_FILES = %w[task.md criteria.json follow_ups.json metadata.json].freeze
 
+      # Entries of an eval that do not count: Git data, which the sandbox leaves out, and
+      # the files macOS Finder writes on its own.
+      IGNORED_EVAL_ENTRIES = %w[.git .ds_store].freeze
+
       # The file every skill has.
       SKILL_FILE = 'SKILL.md'
 
@@ -50,7 +54,7 @@ module SkillBench
           gem_version: VERSION,
           schema_version: SCHEMA_VERSION,
           skill_fingerprint: skill_fingerprint,
-          eval_fingerprint: fingerprint(@eval_path, files_of(@eval_path, EVAL_FILES))
+          eval_fingerprint: eval_fingerprint
         }
       end
 
@@ -79,18 +83,32 @@ module SkillBench
         digest_of(digests.uniq.sort)
       end
 
-      # Lists the files of a skill or an eval. Hidden files are left out. In a directory that
+      # @return [String] One digest over the files of the eval. Hidden files count, because the
+      #   sandbox copies them.
+      def eval_fingerprint
+        names = files_of(@eval_path, EVAL_FILES, File::FNM_DOTMATCH)
+        fingerprint(@eval_path, names.reject { |name| ignored?(name) })
+      end
+
+      # @param name [String] A path relative to the eval directory.
+      # @return [Boolean] true when it is, or is inside, one of {IGNORED_EVAL_ENTRIES}.
+      def ignored?(name)
+        name.b.downcase.split('/').intersect?(IGNORED_EVAL_ENTRIES)
+      end
+
+      # Lists the files of a skill or an eval. In a directory that
       # holds the whole project only +own+ counts, or every saved report would look like an edit.
       # A directory that does not exist has none: a pack may list a skill that is not there.
       #
       # @param path [String] The skill or eval directory.
       # @param own [Array<String>] The files that belong to every skill or eval.
+      # @param flags [Integer] Flags for Dir.glob; without them hidden files are left out.
       # @return [Array<String>] Paths relative to the directory.
-      def files_of(path, own)
+      def files_of(path, own, flags = 0)
         return [] unless File.directory?(path)
         return own if project_prefix.start_with?(File.join(File.realpath(path), '').b)
 
-        Dir.glob('**/*', base: path).sort
+        Dir.glob('**/*', flags, base: path).sort
       end
 
       # @param directory [String] Where the files are.
