@@ -104,6 +104,14 @@ module SkillBench
         assert_includes output, '<failure message="boom">boom</failure>'
       end
 
+      def test_eval_name_holds_only_characters_that_xml_accepts
+        result = { success: false, eval_name: "évals/a\x01b\xFF".b, response: { error: { message: 'no file in évals'.b } } }
+        output = JUnitFormatter.format_batch({ results: [result] })
+
+        assert_includes output, "<testcase name=\"évals/ab\uFFFD\""
+        assert_includes output, '<failure message="no file in évals">'
+      end
+
       def test_cut_off_run_is_noted_on_passing_and_failing_cases
         [true, false].each do |verdict|
           result = { success: true, eval_name: 'cut', cut_off: ['context'], response: { report: build_delta_report(verdict: verdict) } }

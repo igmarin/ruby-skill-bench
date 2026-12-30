@@ -58,7 +58,7 @@ module SkillBench
       # @param result [Hash] A single-eval result envelope.
       # @return [String] A <testcase> XML fragment.
       def self.testcase(result)
-        name = CGI.escapeHTML(result[:eval_name].to_s)
+        name = CGI.escapeHTML(xml_text(result[:eval_name]))
         children = [failure(result), system_out(result)].compact
         return %(  <testcase name="#{name}" classname="#{CLASSNAME}"/>) if children.empty?
 
@@ -103,12 +103,12 @@ module SkillBench
       end
       private_class_method :system_out
 
-      # Removes characters that XML forbids from a text value.
+      # Reads a value as UTF-8 and removes the control characters that XML forbids.
       #
       # @param value [Object] The value to clean
       # @return [String] The text without forbidden control characters
       def self.xml_text(value)
-        value.to_s.scrub.gsub(/[\x00-\x08\x0B\x0C\x0E-\x1F]/, '')
+        FormattingHelpers.utf8(value).gsub(/[\x00-\x08\x0B\x0C\x0E-\x1F]/, '')
       end
       private_class_method :xml_text
 
