@@ -3,9 +3,10 @@
 require 'json'
 require 'tmpdir'
 require_relative '../clients/response_parser'
+require_relative '../config'
+require_relative '../services/provider_resolver'
 require_relative '../services/skill_resolver'
 require_relative '../error_logger'
-require_relative '../models/config'
 require_relative '../models/criteria_validator'
 require_relative '../dimension'
 require_relative '../criteria'
@@ -141,11 +142,15 @@ module SkillBench
         parse_generated_json(response[:result])
       end
 
+      # Without a skill-bench.json the generic template is written, as docs/testing-guide.md says.
       def load_provider
-        config = SkillBench::Models::Config.load
-        config.to_provider
-      rescue Errno::ENOENT
-        nil
+        return unless File.exist?(SkillBench::Config::CONFIG_FILENAME)
+
+        result = Services::ProviderResolver.call
+        return result[:provider] if result[:success]
+
+        # The same message as `run`, which adds the prefix in ErrorResponseBuilder.
+        raise ArgumentError, "Configuration error: #{result[:error].message}"
       end
 
       def mock_generate

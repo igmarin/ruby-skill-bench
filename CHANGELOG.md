@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - Gemini now uses `base_url` and `request_path`, and Ollama uses `request_path`. Before, they were ignored without a warning, so a Gemini request meant for a gateway went straight to Google, with the key. `GEMINI_BASE_URL`, `SKILL_BENCH_GEMINI_BASE_URL` and `providers.<name>.request_path`, also in the home file, take effect now too. Before you upgrade, remove gateway settings left over from another provider or tool. (#219)
 - An empty or blank `base_url` or `request_path` counts as unset, so the provider's default address is used. Before, OpenAI and other providers failed on an empty value. (#219)
+- `eval generate` refuses a `skill-bench.json` that `run` refuses, with the same message. Before, a file without a `provider` gave the generic template and reported success. Without a `skill-bench.json`, or with `mock`, it still writes the generic template and makes no request. (#254)
 
 ## [2.2.2] - 2026-12-28
 

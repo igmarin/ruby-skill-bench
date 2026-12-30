@@ -8,6 +8,7 @@ module SkillBench
       @tmp_dir = Dir.mktmpdir('eval_generator_test')
       @original_dir = Dir.pwd
       Dir.chdir(@tmp_dir)
+      forget_config
 
       FileUtils.mkdir_p('skills/test-skill')
       File.write('skills/test-skill/SKILL.md', '# Test Skill\n\nThis skill creates service objects.')
@@ -16,16 +17,11 @@ module SkillBench
     def teardown
       Dir.chdir(@original_dir)
       FileUtils.rm_rf(@tmp_dir)
+      forget_config
     end
 
     def test_generates_eval_from_skill_via_mock_fallback
-      generator = Evaluation::Generator.new(skill_name: 'test-skill', eval_name: 'test-skill-eval')
-
-      result = generator.call
-
-      assert result[:success]
-      assert_path_exists 'evals/test-skill-eval/task.md'
-      assert_path_exists 'evals/test-skill-eval/criteria.json'
+      assert_writes_the_generic_template_without_a_request
 
       criteria = JSON.parse(File.read('evals/test-skill-eval/criteria.json'))
 
@@ -33,6 +29,35 @@ module SkillBench
       assert_equal 5, criteria['dimensions'].size
       assert criteria['pass_threshold']
       assert criteria['minimum_delta']
+    end
+
+    def test_mock_provider_writes_the_generic_template_without_a_request
+      File.write('skill-bench.json', '{"provider": "mock"}')
+
+      assert_writes_the_generic_template_without_a_request
+    end
+
+    def test_an_unusable_config_fails_with_the_message_of_run_and_writes_nothing
+      write_eval_for_run
+      SkillBench::Clients::ProviderRegistry.expects(:for).never
+
+      {
+        '{ "provider": oops' => 'is not valid JSON',
+        '{"max_execution_time": 30}' => 'has no "provider"',
+        '{"provider": "nope"}' => 'Invalid provider name: nope'
+      }.each do |content, fragment|
+        forget_config
+        File.write('skill-bench.json', content)
+        expected = Services::RunnerService.call(eval_name: 'a', skill_names: ['test-skill'])[:response][:error][:message]
+
+        result = Evaluation::Generator.new(skill_name: 'test-skill', eval_name: 'test-skill-eval').call
+
+        refute result[:success], content
+        assert_equal expected, result[:response][:error][:message], content
+        assert_includes expected, fragment, content
+        refute_path_exists 'evals/test-skill-eval', content
+        assert_not_requested :any, /.*/
+      end
     end
 
     def test_generates_eval_from_skill_via_provider_client
@@ -143,6 +168,29 @@ module SkillBench
     end
 
     private
+
+    # The parsed config is cached by path and mtime.
+    def forget_config
+      Models::Config.instance_variable_set(:@loaded, nil)
+    end
+
+    def assert_writes_the_generic_template_without_a_request
+      SkillBench::Clients::ProviderRegistry.expects(:for).never
+
+      result = Evaluation::Generator.new(skill_name: 'test-skill', eval_name: 'test-skill-eval').call
+
+      assert result[:success]
+      assert_equal 'Apply the skill patterns to solve a representative task.', File.read('evals/test-skill-eval/task.md')
+      assert_path_exists 'evals/test-skill-eval/criteria.json'
+      assert_not_requested :any, /.*/
+    end
+
+    def write_eval_for_run
+      FileUtils.mkdir_p('evals/a')
+      File.write('evals/a/task.md', 'Task')
+      File.write('evals/a/criteria.json',
+                 criteria_reply(correctness: 30, skill_adherence: 25, code_quality: 20, test_coverage: 15, documentation: 10))
+    end
 
     def write_existing_eval
       FileUtils.mkdir_p('evals/test-skill-reply')
