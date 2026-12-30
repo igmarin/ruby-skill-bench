@@ -66,7 +66,42 @@ module SkillBench
       end
     end
 
+    # The loader sleeps so that every thread arrives before the first load ends.
+    def test_concurrent_first_reads_share_one_load
+      write_config(@home, {})
+
+      in_project do
+        Config::JsonLoader.expects(:call).with { |_path| sleep(0.05) }.once.returns(empty_load)
+
+        stores = Array.new(4) { Thread.new { Config.store } }.map(&:value)
+
+        assert_equal 1, stores.uniq(&:object_id).size
+      end
+    end
+
+    def test_a_first_read_in_progress_does_not_replace_a_reset
+      write_config(@home, {})
+      loading = Queue.new
+      main = Thread.current
+      slow_in_reader = ->(_path) { Thread.current == main || ((loading << true) && sleep(0.05)) }
+
+      in_project do
+        Config::JsonLoader.stubs(:call).with(&slow_in_reader).returns(empty_load)
+        reader = Thread.new { Config.store }
+        loading.pop
+        Config.reset
+        Config.current_llm_provider = :groq
+        reader.join
+
+        assert_equal :groq, Config.current_llm_provider
+      end
+    end
+
     private
+
+    def empty_load
+      { success: true, response: { config: {} } }
+    end
 
     def write_config(directory, config)
       File.write(File.join(directory, 'skill-bench.json'), JSON.generate(config))

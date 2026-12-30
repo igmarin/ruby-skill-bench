@@ -17,6 +17,10 @@ module SkillBench
     # File name used for local and home evaluator configuration.
     CONFIG_FILENAME = 'skill-bench.json'
 
+    # Only one thread loads the store at a time.
+    STORE_LOCK = Mutex.new
+    private_constant :STORE_LOCK
+
     class << self
       include Config::FacadeReaders
       include Config::FacadeWriters
@@ -28,7 +32,9 @@ module SkillBench
       #
       # @return [Config::Store] configuration state store
       def store
-        @store ||= load_sources(gem_test_run? ? [] : [home_config_path, local_config_path])
+        STORE_LOCK.synchronize do
+          @store ||= load_sources(gem_test_run? ? [] : [home_config_path, local_config_path])
+        end
       end
 
       # Returns the default configuration.
@@ -74,7 +80,7 @@ module SkillBench
       #
       # @return [void]
       def reset
-        @store = load_sources([home_config_path, local_config_path])
+        STORE_LOCK.synchronize { @store = load_sources([home_config_path, local_config_path]) }
       end
 
       # Sets up configuration with a block.
