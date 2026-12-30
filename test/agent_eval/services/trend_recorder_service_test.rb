@@ -9,8 +9,10 @@ module SkillBench
       def setup
         @tmp_dir = Dir.mktmpdir('trend_recorder_test')
         @history_file = File.join(@tmp_dir, 'trends.json')
-        @eval_name = 'test-eval'
-        @skill_names = ['test-skill']
+        @identity = {
+          eval_name: 'evals/test-eval', skill_names: ['skills/test-skill'], provider: 'mock', model: 'mock', gem_version: VERSION,
+          schema_version: TrendTracker::SCHEMA_VERSION, skill_fingerprint: 'skill-1', eval_fingerprint: 'eval-1'
+        }
         @result = {
           success: true,
           response: {
@@ -32,7 +34,7 @@ module SkillBench
         TrendTracker.any_instance.stubs(:trend_for).returns({ delta: 5 })
         TrendTracker.any_instance.stubs(:record).returns({ success: true })
 
-        result = TrendRecorderService.call(@result, @eval_name, @skill_names)
+        result = TrendRecorderService.call(@result, @identity)
 
         assert result[:success]
         assert_equal({ delta: 5 }, result[:trend])
@@ -42,7 +44,7 @@ module SkillBench
         TrendTracker.any_instance.stubs(:trend_for).returns({})
         TrendTracker.any_instance.stubs(:record).returns({ success: false, error: { message: 'Record failed' } })
 
-        result = TrendRecorderService.call(@result, @eval_name, @skill_names)
+        result = TrendRecorderService.call(@result, @identity)
 
         refute result[:success]
         assert_includes result[:response][:error][:message], 'Trend tracking record failed'
@@ -52,7 +54,7 @@ module SkillBench
         TrendTracker.any_instance.stubs(:trend_for).returns({})
         TrendTracker.any_instance.stubs(:record).returns('unexpected')
 
-        result = TrendRecorderService.call(@result, @eval_name, @skill_names)
+        result = TrendRecorderService.call(@result, @identity)
 
         refute result[:success]
         assert_includes result[:response][:error][:message], 'Unexpected record response'
@@ -61,7 +63,7 @@ module SkillBench
       def test_call_handles_standard_error
         TrendTracker.any_instance.stubs(:trend_for).raises(StandardError, 'Trend error')
 
-        result = TrendRecorderService.call(@result, @eval_name, @skill_names)
+        result = TrendRecorderService.call(@result, @identity)
 
         refute result[:success]
         assert_includes result[:response][:error][:message], 'Trend error'
@@ -74,7 +76,7 @@ module SkillBench
           response: { error: { message: 'Specific error' } }
         )
 
-        result = TrendRecorderService.call(@result, @eval_name, @skill_names)
+        result = TrendRecorderService.call(@result, @identity)
 
         refute result[:success]
         assert_includes result[:response][:error][:message], 'Specific error'
@@ -86,7 +88,7 @@ module SkillBench
       def test_call_loads_history_once_and_records_with_trend
         tracker = TrendTracker.new(history_file: @history_file)
         TrendTracker.stubs(:new).returns(tracker)
-        tracker.record(report_result(context_total: 80).merge(eval_name: @eval_name, skill_names: @skill_names))
+        tracker.record(report_result(context_total: 80).merge(identity: @identity))
 
         persistence = tracker.instance_variable_get(:@persistence)
         load_calls = 0
@@ -96,7 +98,7 @@ module SkillBench
           original_load.call
         end
 
-        result = TrendRecorderService.call(report_result(context_total: 95), @eval_name, @skill_names)
+        result = TrendRecorderService.call(report_result(context_total: 95), @identity)
 
         assert result[:success]
         assert_equal :improved, result[:trend][:context_trend]
@@ -116,7 +118,7 @@ module SkillBench
         Dir.chdir(@tmp_dir)
 
         threads = Array.new(8) do |i|
-          Thread.new { TrendRecorderService.call(report_result, "eval-#{i}", @skill_names) }
+          Thread.new { TrendRecorderService.call(report_result, @identity.merge(eval_name: "evals/eval-#{i}")) }
         end
         results = threads.map(&:value)
 
@@ -129,7 +131,90 @@ module SkillBench
         Dir.chdir(original_dir)
       end
 
+      def test_every_spelling_of_an_eval_and_a_skill_shares_one_history
+        in_mock_project do
+          run_cli('e1', '--skill', 's1')
+          run_cli('evals/e1', '--skill', 'skills/s1')
+          run_cli('--all', '--skill', 'skills/s1')
+          entries = JSON.parse(File.read(TrendTracker::DEFAULT_HISTORY_FILE))
+
+          assert_equal 3, entries.size
+          assert_equal([['evals/e1', ['skills/s1']]], entries.map { |entry| entry.values_at('eval_name', 'skill_names') }.uniq)
+
+          json = JSON.parse(run_cli('e1', '--skill', 'skills/s1', '--format', 'json'))
+
+          assert_equal 4, json.dig('response', 'trend', 'judge_variance', 'n')
+          assert_equal %w[e1 skills/s1], json.values_at('eval_name', 'skill_name')
+        end
+      end
+
+      def test_the_first_run_with_another_provider_prints_no_trend
+        in_mock_project do
+          run_cli('e1', '--skill', 's1')
+
+          assert_includes run_cli('e1', '--skill', 's1'), 'TREND:'
+
+          write_config(provider: 'openai', config: { api_key: 'fake-key', model: 'gpt-4o' })
+          stub_scored_run
+          first = run_cli('e1', '--skill', 's1')
+
+          assert_includes first, 'VERDICT:'
+          refute_includes first, 'TREND'
+          assert_includes run_cli('e1', '--skill', 's1'), 'TREND:'
+        end
+      end
+
+      def test_the_first_run_after_the_task_or_the_criteria_change_prints_no_trend
+        in_mock_project do
+          run_cli('e1', '--skill', 's1')
+
+          assert_includes run_cli('e1', '--skill', 's1'), 'TREND:'
+
+          %w[task.md criteria.json].each do |file|
+            File.write("evals/e1/#{file}", "#{File.read("evals/e1/#{file}")}\n")
+            changed = run_cli('e1', '--skill', 's1')
+
+            assert_includes changed, 'VERDICT:'
+            refute_includes changed, 'TREND', file
+          end
+        end
+      end
+
       private
+
+      # Runs the block in a mock-provider project with one eval and one skill.
+      def in_mock_project
+        Dir.chdir(@tmp_dir) do
+          FileUtils.mkdir_p(%w[evals skills/s1])
+          write_config(provider: 'mock', config: {})
+          capture_io { Commands::EvalNew.run(name: 'e1') }
+          File.write('skills/s1/SKILL.md', 'Skill')
+          yield
+        end
+      ensure
+        Models::Config.instance_variable_set(:@loaded, nil)
+        Config.reset
+      end
+
+      def write_config(**config)
+        File.write('skill-bench.json', JSON.generate(config))
+        Models::Config.instance_variable_set(:@loaded, nil)
+      end
+
+      def run_cli(*args)
+        out, err = capture_io { Cli::RunCommand.call(args) }
+
+        refute_includes err, 'Error'
+        out
+      end
+
+      # Stands in for the agents and the judge of a paid provider.
+      def stub_scored_run
+        scores = { 'correctness' => { score: 20, max_score: 30, reasoning: 'Fine' } }
+        report = DeltaReport.call(baseline: scores, context: scores, criteria: Criteria.empty)[:response][:delta_report]
+        AgentSpawnerService.stubs(:call).returns({ result: 'Done', status: :success, usage: {}, iterations: [] })
+        Evaluation::Runner.stubs(:call).returns({ success: true, response: { report: report } })
+      end
 
       def report_result(baseline_total: 30, context_total: 80)
         {

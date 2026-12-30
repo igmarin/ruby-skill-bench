@@ -2,6 +2,8 @@
 
 require 'json'
 require_relative '../delta_report'
+require_relative '../version'
+require_relative 'json_formatter'
 
 module SkillBench
   module Services
@@ -38,13 +40,23 @@ module SkillBench
           worst_delta: worst_delta,
           cut_off: cut_off_evals,
           **failed_with_error,
-          **repeated_runs
+          **repeated_runs,
+          model: model,
+          gem_version: VERSION,
+          schema_version: JsonFormatter::SCHEMA_VERSION
         )
       end
 
       private
 
       attr_reader :results, :summary
+
+      # The model of the batch. All its evals use the same configuration.
+      #
+      # @return [String, nil] The model, or nil when no result has one.
+      def model
+        results.filter_map { |result| result[:model] }.first
+      end
 
       # Names the evals where a run hit the step limit.
       #

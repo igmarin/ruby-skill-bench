@@ -78,6 +78,19 @@ module SkillBench
         assert_match(/API Request failed/, result[:response][:error][:message])
       end
 
+      def test_call_returns_the_provider_error_and_usage_from_a_200_reply
+        stub_request(:post, 'https://api.example.com/v1/chat')
+          .to_return(status: 200, body: { error: { message: 'Quota exceeded' }, usage: { total_tokens: 7 } }.to_json,
+                     headers: { 'Content-Type' => 'application/json' })
+
+        client = @client_class.new(system_prompt: 'test', messages: [], api_key: 'key')
+        result = client.call
+
+        refute result[:success]
+        assert_equal 'API Error: Quota exceeded', result[:response][:error][:message]
+        assert_equal({ 'total_tokens' => 7 }, result[:usage])
+      end
+
       def test_call_handles_missing_message_in_response
         stub_request(:post, 'https://api.example.com/v1/chat')
           .to_return(status: 200, body: { choices: [] }.to_json,
