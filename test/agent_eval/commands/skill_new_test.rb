@@ -157,6 +157,22 @@ module SkillBench
         refute_path_exists 'skills/tmp'
       end
 
+      def test_run_refuses_an_empty_name
+        error = assert_raises(ArgumentError) { SkillNew.run(name: '') }
+
+        assert_match(/Invalid name/, error.message)
+        assert_match(/empty/, error.message)
+        refute_path_exists 'skills/SKILL.md'
+      end
+
+      def test_run_refuses_a_name_with_a_backslash
+        error = assert_raises(ArgumentError) { SkillNew.run(name: '..\..\x') }
+
+        assert_match(/Invalid name/, error.message)
+        assert_match(/backslash/, error.message)
+        refute_path_exists 'skills/..\..\x'
+      end
+
       def test_run_creates_a_nested_skill
         SkillNew.run(name: 'group/my-skill')
 

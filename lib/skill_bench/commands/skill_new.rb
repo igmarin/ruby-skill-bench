@@ -12,8 +12,9 @@ module SkillBench
       # @param template [String] Rails template type (service_object, concern, active_record_model)
       # @param force [Boolean] Whether to overwrite existing files
       # @return [Array<String>] The paths of the files it creates
-      # @raise [ArgumentError] if the name is absolute or has a `..` segment, mode or template is invalid,
-      #   a file exists and force is false, or a symlink leads out of the project
+      # @raise [ArgumentError] if the name is empty, absolute, has a backslash or has a `..` segment,
+      #   mode or template is invalid, a file exists and force is false, or a symlink leads out
+      #   of the project
       def self.run(name:, mode: 'simple', template: 'service_object', force: false)
         validate_name!(name)
         skill_path = File.join('skills', name)
@@ -31,10 +32,14 @@ module SkillBench
         files
       end
 
-      # Refuses a name that is absolute or has a `..` segment, which would write outside skills.
+      # Refuses a name that is empty, has a backslash, is absolute or has a `..`
+      # segment, each of which would write somewhere unintended.
       # @param name [String] The skill name
-      # @raise [ArgumentError] when the name is absolute or a path segment of it is `..`
+      # @raise [ArgumentError] when the name is empty, contains a backslash, is
+      #   absolute or has a `..` segment
       def self.validate_name!(name)
+        raise ArgumentError, "Invalid name: #{name.inspect}. A name may not be empty or contain a backslash." if name.empty? || name.include?('\\')
+
         return unless name.start_with?('/') || name.split('/').include?('..')
 
         raise ArgumentError, "Invalid name: #{name.inspect}. A name may not be absolute or contain a '..' segment."

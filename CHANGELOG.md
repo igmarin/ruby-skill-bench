@@ -17,7 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `skill new` and `eval new` print the path of every file they create, one per line after the `Created skill:` or `Created eval:` line. (#212)
 
 ### Breaking Changes
-- `skill new` and `eval new` refuse a name that is an absolute path or contains a `..` segment. Before, `skill new ../../x` and `eval new ../../x` wrote outside the project and exited 0, and an absolute path nested silently: `eval new /tmp/x` created `evals/tmp/x`. A relative nested name (`group/my-eval`) and a name like `v1..2` still work. (#212)
+- `skill new` and `eval new` refuse a name that is empty, absolute, contains a backslash or contains a `..` segment. Before, `skill new ../../x` and `eval new ../../x` wrote outside the project and exited 0, and an absolute path nested silently: `eval new /tmp/x` created `evals/tmp/x`. A relative nested name (`group/my-eval`) and a name like `v1..2` still work. (#212)
 
 ### Fixed
 - Gemini now uses `base_url` and `request_path`, and Ollama uses `request_path`. Before, they were ignored without a warning, so a Gemini request meant for a gateway went straight to Google, with the key. `GEMINI_BASE_URL`, `SKILL_BENCH_GEMINI_BASE_URL` and `providers.<name>.request_path`, also in the home file, take effect now too. Before you upgrade, remove gateway settings left over from another provider or tool. (#219)
