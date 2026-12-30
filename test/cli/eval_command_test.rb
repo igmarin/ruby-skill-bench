@@ -25,6 +25,15 @@ module SkillBench
         assert_path_exists 'evals/my-eval/criteria.json'
       end
 
+      def test_call_new_prints_every_file_it_creates
+        out, = capture_io { assert_equal 0, EvalCommand.call(%w[new my-eval --runtime=rails]) }
+
+        assert_includes out, 'Created eval: my-eval'
+        assert_includes out, 'evals/my-eval/task.md'
+        assert_includes out, 'evals/my-eval/criteria.json'
+        assert_includes out, 'evals/my-eval/rails_helper.rb'
+      end
+
       def test_call_new_with_runtime
         exit_code = EvalCommand.call(['new', 'my-eval', '--runtime=rails'])
 

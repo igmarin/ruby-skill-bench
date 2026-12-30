@@ -134,6 +134,79 @@ module SkillBench
           refute_path_exists 'skills/my-skill'
         end
       end
+
+      def test_run_refuses_a_name_with_a_dot_dot_segment
+        FileUtils.mkdir_p(File.join(@tmp_dir, 'project', 'skills'))
+        Dir.chdir(File.join(@tmp_dir, 'project'))
+
+        ['../x', '../../x', 'a/../../x'].each do |name|
+          error = assert_raises(ArgumentError) { SkillNew.run(name: name) }
+
+          assert_match(/Invalid name/, error.message)
+          assert_match(/\.\./, error.message)
+        end
+
+        refute_path_exists File.join(@tmp_dir, 'x')
+        refute_path_exists File.join(@tmp_dir, 'project', 'x')
+      end
+
+      def test_run_refuses_an_absolute_path_name
+        error = assert_raises(ArgumentError) { SkillNew.run(name: '/tmp/x') }
+
+        assert_match(/Invalid name/, error.message)
+        refute_path_exists 'skills/tmp'
+      end
+
+      def test_run_refuses_an_empty_name
+        error = assert_raises(ArgumentError) { SkillNew.run(name: '') }
+
+        assert_match(/Invalid name/, error.message)
+        assert_match(/empty/, error.message)
+        refute_path_exists 'skills/SKILL.md'
+      end
+
+      def test_run_refuses_a_name_with_a_backslash
+        error = assert_raises(ArgumentError) { SkillNew.run(name: '..\..\x') }
+
+        assert_match(/Invalid name/, error.message)
+        assert_match(/backslash/, error.message)
+        refute_path_exists 'skills/..\..\x'
+      end
+
+      def test_run_refuses_a_name_with_a_dot_segment
+        ['.', './', './.', './x', 'group/.'].each do |name|
+          error = assert_raises(ArgumentError) { SkillNew.run(name: name) }
+
+          assert_match(/Invalid name/, error.message, name)
+          assert_match(/'\.' or '\.\.'/, error.message, name)
+        end
+
+        refute_path_exists 'skills/SKILL.md'
+        refute_path_exists 'skills/group'
+        refute_path_exists 'skills/x'
+      end
+
+      def test_run_creates_a_nested_skill
+        SkillNew.run(name: 'group/my-skill')
+
+        assert_path_exists 'skills/group/my-skill/SKILL.md'
+      end
+
+      def test_run_accepts_a_name_with_two_dots_inside_it
+        SkillNew.run(name: 'v1..2')
+
+        assert_path_exists 'skills/v1..2/SKILL.md'
+      end
+
+      def test_run_returns_the_files_it_creates
+        assert_equal ['skills/my-simple/SKILL.md'], SkillNew.run(name: 'my-simple')
+
+        assert_equal ['skills/my-advanced/SKILL.md', 'skills/my-advanced/skill.rb'],
+                     SkillNew.run(name: 'my-advanced', mode: 'advanced')
+
+        assert_equal ['skills/my-rails/SKILL.md', 'skills/my-rails/service.rb'],
+                     SkillNew.run(name: 'my-rails', mode: 'rails')
+      end
     end
   end
 end

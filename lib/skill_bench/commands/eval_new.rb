@@ -14,10 +14,12 @@ module SkillBench
       # @param name [String] Eval name
       # @param runtime [String] "ruby" or "rails" (default: ruby)
       # @param force [Boolean] Whether to overwrite existing files
-      # @return [void]
-      # @raise [ArgumentError] if runtime is not in ALLOWED_RUNTIMES, a file exists and force is false,
-      #   or a symlink leads out of the project
+      # @return [Array<String>] The paths of the files it creates
+      # @raise [ArgumentError] if the name is empty, absolute, has a backslash or has a `.` or `..` segment,
+      #   runtime is not in ALLOWED_RUNTIMES, a file exists and force is false, or a symlink leads out
+      #   of the project
       def self.run(name:, runtime: 'ruby', force: false)
+        validate_name!(name)
         raise ArgumentError, "Unsupported runtime '#{runtime}'. Allowed: #{ALLOWED_RUNTIMES.join(', ')}" unless ALLOWED_RUNTIMES.include?(runtime)
 
         eval_path = File.join('evals', name)
@@ -27,26 +29,44 @@ module SkillBench
 
         ProjectFile.check!(*targets)
 
-        create_task_md(eval_path, name)
-        create_criteria_json(eval_path, runtime)
-        create_rails_files(eval_path, name) if runtime == 'rails'
+        files = [create_task_md(eval_path, name), create_criteria_json(eval_path, runtime)]
+        files << create_rails_files(eval_path, name) if runtime == 'rails'
+        files
       end
+
+      # Refuses a name that is empty, has a backslash, is absolute or has a `.` or
+      # `..` segment, each of which would write somewhere unintended.
+      # @param name [String] The eval name
+      # @raise [ArgumentError] when the name is empty, contains a backslash, is
+      #   absolute or has a `.` or `..` segment
+      def self.validate_name!(name)
+        raise ArgumentError, "Invalid name: #{name.inspect}. A name may not be empty or contain a backslash." if name.empty? || name.include?('\\')
+
+        return unless name.start_with?('/') || name.split('/').intersect?(['.', '..'])
+
+        raise ArgumentError, "Invalid name: #{name.inspect}. A name may not be absolute or contain a '.' or '..' segment."
+      end
+      private_class_method :validate_name!
 
       # Create task.md for the eval
       # @param path [String] Eval directory path
       # @param name [String] Eval name
-      # @return [void]
+      # @return [String] The path of the file written
       def self.create_task_md(path, name)
-        ProjectFile.write(File.join(path, 'task.md'), task_template(name))
+        file = File.join(path, 'task.md')
+        ProjectFile.write(file, task_template(name))
+        file
       end
 
       # Create criteria.json for the eval
       # @param path [String] Eval directory path
       # @param runtime [String] Runtime type
-      # @return [void]
+      # @return [String] The path of the file written
       def self.create_criteria_json(path, runtime)
         criteria = default_criteria(runtime)
-        ProjectFile.write(File.join(path, 'criteria.json'), JSON.pretty_generate(criteria))
+        file = File.join(path, 'criteria.json')
+        ProjectFile.write(file, JSON.pretty_generate(criteria))
+        file
       end
 
       # Generate task.md template
@@ -86,9 +106,11 @@ module SkillBench
       # Create Rails-specific files for the eval
       # @param path [String] Eval directory path
       # @param _name [String] Eval name
-      # @return [void]
+      # @return [String] The path of the file written
       def self.create_rails_files(path, _name)
-        ProjectFile.write(File.join(path, 'rails_helper.rb'), "require 'rails_helper'\n")
+        file = File.join(path, 'rails_helper.rb')
+        ProjectFile.write(file, "require 'rails_helper'\n")
+        file
       end
     end
   end

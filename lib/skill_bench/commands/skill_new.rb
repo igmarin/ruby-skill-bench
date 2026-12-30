@@ -11,23 +11,40 @@ module SkillBench
       # @param mode [String] "simple", "advanced", or "rails"
       # @param template [String] Rails template type (service_object, concern, active_record_model)
       # @param force [Boolean] Whether to overwrite existing files
-      # @return [void]
-      # @raise [ArgumentError] if mode or template is invalid, a file exists and force is false,
-      #   or a symlink leads out of the project
+      # @return [Array<String>] The paths of the files it creates
+      # @raise [ArgumentError] if the name is empty, absolute, has a backslash or has a `.` or `..` segment,
+      #   mode or template is invalid, a file exists and force is false, or a symlink leads out
+      #   of the project
       def self.run(name:, mode: 'simple', template: 'service_object', force: false)
+        validate_name!(name)
         skill_path = File.join('skills', name)
         targets = ['SKILL.md', *ruby_file(mode, template)].map { |file| File.join(skill_path, file) }
         existing = targets.select { |path| File.exist?(path) }
         raise ArgumentError, "#{existing.join(', ')} already exists. Use --force to overwrite." if existing.any? && !force
 
         ProjectFile.check!(*targets)
-        create_simple_skill(skill_path, name)
+        files = [create_simple_skill(skill_path, name)]
 
         case mode
-        when 'advanced' then create_advanced_skill(skill_path, name)
-        when 'rails' then create_rails_skill(skill_path, name, template)
+        when 'advanced' then files << create_advanced_skill(skill_path, name)
+        when 'rails' then files << create_rails_skill(skill_path, name, template)
         end
+        files
       end
+
+      # Refuses a name that is empty, has a backslash, is absolute or has a `.` or
+      # `..` segment, each of which would write somewhere unintended.
+      # @param name [String] The skill name
+      # @raise [ArgumentError] when the name is empty, contains a backslash, is
+      #   absolute or has a `.` or `..` segment
+      def self.validate_name!(name)
+        raise ArgumentError, "Invalid name: #{name.inspect}. A name may not be empty or contain a backslash." if name.empty? || name.include?('\\')
+
+        return unless name.start_with?('/') || name.split('/').intersect?(['.', '..'])
+
+        raise ArgumentError, "Invalid name: #{name.inspect}. A name may not be absolute or contain a '.' or '..' segment."
+      end
+      private_class_method :validate_name!
 
       # Names the Ruby file a mode writes next to SKILL.md.
       # @param mode [String] "simple", "advanced", or "rails"
@@ -58,17 +75,21 @@ module SkillBench
       # Create a simple skill with SKILL.md
       # @param path [String] Skill directory path
       # @param name [String] Skill name
-      # @return [void]
+      # @return [String] The path of the file written
       def self.create_simple_skill(path, name)
-        ProjectFile.write(File.join(path, 'SKILL.md'), simple_skill_template(name))
+        file = File.join(path, 'SKILL.md')
+        ProjectFile.write(file, simple_skill_template(name))
+        file
       end
 
       # Create an advanced skill with Ruby class
       # @param path [String] Skill directory path
       # @param name [String] Skill name
-      # @return [void]
+      # @return [String] The path of the file written
       def self.create_advanced_skill(path, name)
-        ProjectFile.write(File.join(path, 'skill.rb'), advanced_skill_template(name))
+        file = File.join(path, 'skill.rb')
+        ProjectFile.write(file, advanced_skill_template(name))
+        file
       end
 
       # Generate simple skill template
@@ -128,7 +149,7 @@ module SkillBench
       # @param path [String] Skill directory path
       # @param name [String] Skill name
       # @param template [String] Template type (service_object, concern, active_record_model)
-      # @return [void]
+      # @return [String] The path of the file written
       def self.create_rails_skill(path, name, template)
         file_name = rails_file(template)
 
@@ -136,7 +157,9 @@ module SkillBench
         # not pull it (and its dependencies) in at boot.
         require_relative '../rails/skill_templates'
         content = Rails::SkillTemplates.public_send(template.to_sym, name)
-        ProjectFile.write(File.join(path, file_name), content)
+        file = File.join(path, file_name)
+        ProjectFile.write(file, content)
+        file
       end
     end
   end
