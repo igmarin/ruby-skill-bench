@@ -8,9 +8,9 @@ module SkillBench
     module OutputLimit
       # Returns the text to show for output of which only the start was kept.
       #
-      # Output within the limit is returned as it is. Longer output loses any bytes
-      # that are not UTF-8, such as a character split by the cut, and gets a last
-      # line with the original size.
+      # Output within the limit is returned as it is. Longer output loses a character
+      # split by the cut, has its other bytes that are not UTF-8 replaced by U+FFFD,
+      # and gets a last line with the original size.
       #
       # @param head [String, nil] The first bytes, at most `MAX_OUTPUT_BYTES`; nil when there were none.
       # @param size [Integer] The original size in bytes.
@@ -20,7 +20,8 @@ module SkillBench
         limit = Constants::Tools::MAX_OUTPUT_BYTES
         return text.force_encoding(Encoding.default_external) if size <= limit
 
-        kept = text.force_encoding(Encoding::UTF_8).scrub('')
+        # A split character is the last thing scrub replaces.
+        kept = text.force_encoding(Encoding::UTF_8).scrub.delete_suffix("\uFFFD")
         "#{kept}\n[truncated: first #{limit} of #{size} bytes shown]".force_encoding(Encoding.default_external)
       end
     end
