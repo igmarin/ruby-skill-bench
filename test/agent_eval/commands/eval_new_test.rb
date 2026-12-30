@@ -82,6 +82,15 @@ module SkillBench
         assert_path_exists 'evals/v1..2/task.md'
       end
 
+      def test_run_returns_the_files_it_creates
+        assert_equal ['evals/my-eval/task.md', 'evals/my-eval/criteria.json'],
+                     EvalNew.run(name: 'my-eval')
+
+        assert_equal ['evals/my-rails-eval/task.md', 'evals/my-rails-eval/criteria.json',
+                      'evals/my-rails-eval/rails_helper.rb'],
+                     EvalNew.run(name: 'my-rails-eval', runtime: 'rails')
+      end
+
       def test_run_refuses_to_overwrite_and_writes_nothing
         FileUtils.mkdir_p('evals/my-eval')
         File.write('evals/my-eval/criteria.json', 'mine')

@@ -60,8 +60,9 @@ module SkillBench
             name = argv.shift
             return error_missing('eval name is required') unless name
 
-            Commands::EvalNew.run(name: name, **options_parser.options)
+            files = Commands::EvalNew.run(name: name, **options_parser.options)
             puts "Created eval: #{name}"
+            puts files
             0
           end
         end

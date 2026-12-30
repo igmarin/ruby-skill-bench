@@ -55,8 +55,9 @@ module SkillBench
         name = argv.shift
         return error_missing_name unless name
 
-        Commands::SkillNew.run(name: name, **options)
+        files = Commands::SkillNew.run(name: name, **options)
         puts "Created skill: #{name}"
+        puts files
         0
       rescue SkillBench::HelpRequested
         0

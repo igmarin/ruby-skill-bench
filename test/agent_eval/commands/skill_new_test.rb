@@ -168,6 +168,16 @@ module SkillBench
 
         assert_path_exists 'skills/v1..2/SKILL.md'
       end
+
+      def test_run_returns_the_files_it_creates
+        assert_equal ['skills/my-simple/SKILL.md'], SkillNew.run(name: 'my-simple')
+
+        assert_equal ['skills/my-advanced/SKILL.md', 'skills/my-advanced/skill.rb'],
+                     SkillNew.run(name: 'my-advanced', mode: 'advanced')
+
+        assert_equal ['skills/my-rails/SKILL.md', 'skills/my-rails/service.rb'],
+                     SkillNew.run(name: 'my-rails', mode: 'rails')
+      end
     end
   end
 end

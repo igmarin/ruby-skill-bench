@@ -24,6 +24,14 @@ module SkillBench
         assert_path_exists 'skills/my-skill/SKILL.md'
       end
 
+      def test_call_new_prints_every_file_it_creates
+        out, = capture_io { assert_equal 0, SkillCommand.call(%w[new my-skill --mode=advanced]) }
+
+        assert_includes out, 'Created skill: my-skill'
+        assert_includes out, 'skills/my-skill/SKILL.md'
+        assert_includes out, 'skills/my-skill/skill.rb'
+      end
+
       def test_call_new_with_mode
         exit_code = SkillCommand.call(['new', 'my-skill', '--mode=advanced'])
 
