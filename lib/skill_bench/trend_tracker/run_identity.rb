@@ -81,10 +81,12 @@ module SkillBench
 
       # Lists the files of a skill. Hidden files are left out. In a directory that holds the
       # whole project only SKILL.md counts, or every saved report would look like an edit.
+      # A directory that does not exist has none: a pack may list a skill that is not there.
       #
       # @param path [String] The skill directory.
       # @return [Array<String>] Paths relative to the skill directory.
       def skill_files(path)
+        return [] unless File.directory?(path)
         return [SKILL_FILE] if project_prefix.start_with?(File.join(File.realpath(path), '').b)
 
         Dir.glob('**/*', base: path).sort

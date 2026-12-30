@@ -272,6 +272,13 @@ module SkillBench
       end
     end
 
+    # A pack may list a skill whose directory is not there. The run still scores the others.
+    def test_a_skill_directory_that_does_not_exist_does_not_stop_the_run
+      in_project do
+        assert_match(/\A\h{64}\z/, identity(skill_path: 'skills/gone')[:skill_fingerprint])
+      end
+    end
+
     def test_a_skill_that_contains_the_project_is_fingerprinted_by_its_skill_file
       in_project do
         File.write('SKILL.md', 'Root skill')
