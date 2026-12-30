@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - The README defines skill, eval, baseline run, context run, dimension, delta, verdict and pack before the Quickstart, and says that the `context` field of `criteria.json` and the `context_mode` setting are not the context run. (#230)
+- The README says what a major version protects: the commands, exit codes, file and output formats, environment variables, GitHub Action and four Ruby constants. Everything else is internal. A test keeps the constants in step with the scripts in `examples/`. (#222)
 - Each new entry in `.skill-bench-trends.json` records the provider, the model, the gem version, a schema version, and fingerprints of the skill files and of the eval files. (#210)
 - `run --format json`, `run --all --format json` and `--summary` include `model`, `gem_version` and `schema_version`. The other keys stay the same. (#210)
 
