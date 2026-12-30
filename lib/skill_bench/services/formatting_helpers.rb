@@ -44,6 +44,15 @@ module SkillBench
         "#{text[0...max_length]}..."
       end
 
+      # Reads a value as UTF-8 and replaces the bytes that are not valid. A path or an
+      # error message can be marked as another encoding, or hold any bytes.
+      #
+      # @param value [Object] The value to read.
+      # @return [String] The value as valid UTF-8.
+      def utf8(value)
+        value.to_s.dup.force_encoding(Encoding::UTF_8).scrub
+      end
+
       # Describes the runs of a result that hit the step limit.
       #
       # @param result [Hash] Eval result envelope; reads :cut_off.

@@ -32,6 +32,15 @@ module SkillBench
         )
       end
 
+      # A directory given on the command line under LC_ALL=C is not marked as UTF-8.
+      def test_human_output_accepts_an_eval_name_that_is_not_marked_as_utf8
+        batch = aggregate(failed: 0)
+        batch[:results].first[:eval_name] = 'évals/e1'.b
+        out, = capture_io { BatchResultPrinter.call(batch) }
+
+        assert_equal 'PASS  évals/e1 — baseline 30; context 80; delta +50', out.lines(chomp: true).first
+      end
+
       def test_human_output_keeps_the_spread_of_a_repeated_eval
         batch = aggregate(failed: 0)
         batch[:results].first[:response][:runs] = {
