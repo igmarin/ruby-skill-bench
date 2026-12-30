@@ -271,7 +271,7 @@ Summary: 1 passed / 1 failed (2 total)
     }
   ],
   "model": "mock",
-  "gem_version": "2.2.2",
+  "gem_version": "2.3.0",
   "schema_version": 1
 }
 ```
