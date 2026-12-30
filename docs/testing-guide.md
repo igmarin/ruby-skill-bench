@@ -389,6 +389,8 @@ skill-bench run my-eval --skill my-skill --format json | jq '.response.report.to
 
 If a run fails, `success` is `false` and the cause is in `response.error.message`. If the eval or skill cannot be loaded, nothing is written to stdout and the error goes to stderr.
 
+If the provider cuts off or filters a model's reply, the run fails with `Model stopped: <reason>` and adds nothing to the trends file. A judge reply is first asked for once more, except with Anthropic.
+
 ### JUnit XML
 
 ```xml

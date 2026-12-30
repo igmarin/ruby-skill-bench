@@ -7,6 +7,9 @@ module SkillBench
     # Parses LLM provider responses and extracts messages and usage data.
     # Handles JSON parsing, message extraction, and validation.
     class ResponseParser
+      # Finish reasons of a reply that the provider cut off or filtered.
+      CUT_OFF_REASONS = %w[length content_filter model_length error insufficient_system_resource].freeze
+
       # Parses the response body into a Hash.
       #
       # @param response [Faraday::Response] The HTTP response
@@ -114,6 +117,19 @@ module SkillBench
         return nil unless choices&.any?
 
         choices.first[:message] || choices.first['message']
+      end
+
+      # Tells why an OpenAI-compatible reply was cut off.
+      #
+      # @param body [Hash] The parsed response body
+      # @return [String, nil] The finish reason of the first choice if it is one of
+      #   {CUT_OFF_REASONS}, otherwise nil
+      def self.cut_off_reason(body)
+        choices = body[:choices] || body['choices']
+        return nil unless choices&.any?
+
+        reason = choices.first[:finish_reason] || choices.first['finish_reason']
+        reason if CUT_OFF_REASONS.include?(reason)
       end
 
       # Extracts usage data from an OpenAI-compatible response.
