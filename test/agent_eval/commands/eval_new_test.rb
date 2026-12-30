@@ -85,6 +85,19 @@ module SkillBench
         refute_path_exists 'evals/..\..\x'
       end
 
+      def test_run_refuses_a_name_with_a_dot_segment
+        ['.', './', './.', './x', 'group/.'].each do |name|
+          error = assert_raises(ArgumentError) { EvalNew.run(name: name) }
+
+          assert_match(/Invalid name/, error.message, name)
+          assert_match(/'\.' or '\.\.'/, error.message, name)
+        end
+
+        refute_path_exists 'evals/task.md'
+        refute_path_exists 'evals/group'
+        refute_path_exists 'evals/x'
+      end
+
       def test_run_creates_a_nested_eval
         EvalNew.run(name: 'group/my-eval')
 

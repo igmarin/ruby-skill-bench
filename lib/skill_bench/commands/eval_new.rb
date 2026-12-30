@@ -15,7 +15,7 @@ module SkillBench
       # @param runtime [String] "ruby" or "rails" (default: ruby)
       # @param force [Boolean] Whether to overwrite existing files
       # @return [Array<String>] The paths of the files it creates
-      # @raise [ArgumentError] if the name is empty, absolute, has a backslash or has a `..` segment,
+      # @raise [ArgumentError] if the name is empty, absolute, has a backslash or has a `.` or `..` segment,
       #   runtime is not in ALLOWED_RUNTIMES, a file exists and force is false, or a symlink leads out
       #   of the project
       def self.run(name:, runtime: 'ruby', force: false)
@@ -34,17 +34,17 @@ module SkillBench
         files
       end
 
-      # Refuses a name that is empty, has a backslash, is absolute or has a `..`
-      # segment, each of which would write somewhere unintended.
+      # Refuses a name that is empty, has a backslash, is absolute or has a `.` or
+      # `..` segment, each of which would write somewhere unintended.
       # @param name [String] The eval name
       # @raise [ArgumentError] when the name is empty, contains a backslash, is
-      #   absolute or has a `..` segment
+      #   absolute or has a `.` or `..` segment
       def self.validate_name!(name)
         raise ArgumentError, "Invalid name: #{name.inspect}. A name may not be empty or contain a backslash." if name.empty? || name.include?('\\')
 
-        return unless name.start_with?('/') || name.split('/').include?('..')
+        return unless name.start_with?('/') || name.split('/').intersect?(['.', '..'])
 
-        raise ArgumentError, "Invalid name: #{name.inspect}. A name may not be absolute or contain a '..' segment."
+        raise ArgumentError, "Invalid name: #{name.inspect}. A name may not be absolute or contain a '.' or '..' segment."
       end
       private_class_method :validate_name!
 

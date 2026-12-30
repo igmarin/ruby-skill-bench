@@ -23,7 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A JUnit failure without an error names the context score, threshold, delta, minimum delta and provider. Before, it named only the score, so a missed minimum delta was not visible. Update any tool that matches on the old message, such as `Score: 80`. (#214)
 
 ### Breaking Changes
-- `skill new` and `eval new` refuse a name that is empty, absolute, contains a backslash or contains a `..` segment. Before, `skill new ../../x` and `eval new ../../x` wrote outside the project and exited 0, and an absolute path nested silently: `eval new /tmp/x` created `evals/tmp/x`. A relative nested name (`group/my-eval`) and a name like `v1..2` still work. (#212)
+- `skill new` and `eval new` refuse a name that is empty, absolute, contains a backslash or contains a `.` or `..` segment. Before, `skill new ../../x` and `eval new ../../x` wrote outside the project and exited 0, and an absolute path nested silently: `eval new /tmp/x` created `evals/tmp/x`, and `eval new .` wrote `evals/task.md`, which made `run --all` skip every other eval. A relative nested name (`group/my-eval`) and a name like `v1..2` still work. (#212)
 
 ### Fixed
 - A batch run no longer loses its report when an eval path is not UTF-8, for example with a non-ASCII `--evals-dir` under `LC_ALL=C`. Before, the JSON report, and the text lines with `--runs`, ended in an encoding error. JUnit test case names no longer contain control characters or invalid bytes. (#214)

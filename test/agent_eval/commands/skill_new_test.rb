@@ -173,6 +173,19 @@ module SkillBench
         refute_path_exists 'skills/..\..\x'
       end
 
+      def test_run_refuses_a_name_with_a_dot_segment
+        ['.', './', './.', './x', 'group/.'].each do |name|
+          error = assert_raises(ArgumentError) { SkillNew.run(name: name) }
+
+          assert_match(/Invalid name/, error.message, name)
+          assert_match(/'\.' or '\.\.'/, error.message, name)
+        end
+
+        refute_path_exists 'skills/SKILL.md'
+        refute_path_exists 'skills/group'
+        refute_path_exists 'skills/x'
+      end
+
       def test_run_creates_a_nested_skill
         SkillNew.run(name: 'group/my-skill')
 
