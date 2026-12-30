@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - Warn on stderr about unknown top-level and config keys in skill-bench.json, including the home file; suggest similar known keys and never print their values. Unknown keys remain ignored and exit codes are unchanged.
+- The README Quickstart is one numbered path from the install to a first real result. It links to a complete skill, task and criteria to paste before the first run, and no longer says that `run` ends with the verdict line: the judge's feedback follows it. (#227)
 
 ### Fixed
 - Gemini now uses `base_url` and `request_path`, and Ollama uses `request_path`. Before, they were ignored without a warning, so a Gemini request meant for a gateway went straight to Google, with the key. `GEMINI_BASE_URL`, `SKILL_BENCH_GEMINI_BASE_URL` and `providers.<name>.request_path`, also in the home file, take effect now too. Before you upgrade, remove gateway settings left over from another provider or tool. (#219)

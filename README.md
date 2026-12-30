@@ -7,16 +7,6 @@
 
 Ruby Skill Bench tells you whether a skill (a `SKILL.md` file of instructions for an AI coding agent) improves the agent's work. It gives the agent the same task twice, once without the skill and once with it. A judge model then scores each result separately against criteria you write. The report shows both scores, the difference, and a PASS or FAIL. The tool is a Ruby gem, but the tasks and skills can be about any language.
 
-## Install
-
-You need Ruby 3.3 or newer.
-
-```bash
-gem install ruby-skill-bench
-```
-
-With Bundler, add `gem 'ruby-skill-bench'` to your `Gemfile` and put `bundle exec` before each command below.
-
 ## Terms
 
 - **Skill**: a `SKILL.md` file of instructions for an AI coding agent, kept under `skills/<name>/`.
@@ -32,20 +22,52 @@ Two similar names are not the context run: the `context` field of `criteria.json
 
 ## Quickstart
 
-### 1. Try it offline
+Steps 1 to 4 are free, and once the gem is installed they work offline. Step 5 gives the first real result: it needs an API key and costs money.
+
+### 1. Install
+
+You need Ruby 3.3 or newer.
+
+```bash
+gem install ruby-skill-bench
+```
+
+With Bundler, add `gem 'ruby-skill-bench'` to your `Gemfile` and put `bundle exec` before each command below.
+
+### 2. Create a project
 
 This needs no API key and no network. Run it in an empty directory:
 
 ```bash
 mkdir skill-bench-demo && cd skill-bench-demo
 skill-bench init --mock
-skill-bench skill new my-service
-skill-bench eval new my-first-eval
-skill-bench validate --criteria evals/my-first-eval/criteria.json
-skill-bench run my-first-eval --skill my-service
+skill-bench skill new service-result
+skill-bench eval new user-registration
 ```
 
-The last command ends like this and exits with code 1:
+You now have these files:
+
+| File | Purpose |
+|------|---------|
+| `skill-bench.json` | Provider and settings |
+| `skills/service-result/SKILL.md` | The skill under test |
+| `evals/user-registration/task.md` | The prompt both runs receive |
+| `evals/user-registration/criteria.json` | What the judge scores, and the pass limits |
+
+`skill new` and `eval new` do not overwrite existing files unless you add `--force`.
+
+### 3. Replace the placeholders
+
+`skill new` and `eval new` write placeholder text, which is not worth scoring. The first eval guide has a [complete skill, task and criteria](docs/first-eval-guide.md#2-write-the-skill) for the files you just created. Paste the three blocks that start with `cat >` from its steps 2, 3 and 4 into your shell. Skip the `skill new` and `eval new` commands there, because you already ran them.
+
+### 4. Check it offline
+
+```bash
+skill-bench validate --criteria evals/user-registration/criteria.json
+skill-bench run user-registration --skill service-result
+```
+
+The report of the last command includes these lines. The judge's feedback follows them, and the command exits with code 1:
 
 ```text
   TOTAL                       80/100    80/100      +0
@@ -55,28 +77,15 @@ The last command ends like this and exits with code 1:
 
 That FAIL is expected. The mock provider gives both runs the same fixed score. It checks that your files load and shows you the report, but it does not measure a skill.
 
-You now have these files:
+### 5. Run it with a real model
 
-| File | Purpose |
-|------|---------|
-| `skill-bench.json` | Provider and settings |
-| `skills/my-service/SKILL.md` | The skill under test |
-| `evals/my-first-eval/task.md` | The prompt both runs receive |
-| `evals/my-first-eval/criteria.json` | What the judge scores, and the pass limits |
-
-`skill new` and `eval new` do not overwrite existing files unless you add `--force`.
-
-### 2. Run it with a real model
-
-First replace the placeholder text in `SKILL.md` and `task.md`. The [first eval guide](docs/first-eval-guide.md) has a complete example to paste.
-
-Then switch the provider and set its key. This example uses OpenAI:
+Switch the provider and set its key. This example uses OpenAI:
 
 ```bash
 skill-bench init --openai --force
 export SKILL_BENCH_OPENAI_API_KEY=your-api-key
-skill-bench validate --criteria evals/my-first-eval/criteria.json
-skill-bench run my-first-eval --skill my-service
+skill-bench validate --criteria evals/user-registration/criteria.json
+skill-bench run user-registration --skill service-result
 ```
 
 Each run makes paid calls: two agent runs, each with several model calls, and two judge calls. A judge is asked once more if its reply cannot be read.
