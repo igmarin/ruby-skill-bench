@@ -20,10 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Trends start again after the upgrade: the first run of each eval prints no `TREND` line. Entries from 2.2.2 and older do not record the provider, the model or the eval's contents, so a comparison with them could mix two models. They stay in the file, unchanged, and are not used. (#210)
 - The README Quickstart is one numbered path from the install to a first real result. It links to a complete skill, task and criteria to paste before the first run, and no longer says that `run` ends with the verdict line: the judge's feedback follows it. (#227)
 - `skill new` and `eval new` print the path of every file they create, one per line after the `Created skill:` or `Created eval:` line. (#212)
+- A JUnit failure without an error names the context score, threshold, delta, minimum delta and provider. Before, it named only the score, so a missed minimum delta was not visible. Update any tool that matches on the old message, such as `Score: 80`. (#214)
 
 ### Breaking Changes
 - `skill new` and `eval new` refuse a name that is empty, absolute, contains a backslash or contains a `..` segment. Before, `skill new ../../x` and `eval new ../../x` wrote outside the project and exited 0, and an absolute path nested silently: `eval new /tmp/x` created `evals/tmp/x`. A relative nested name (`group/my-eval`) and a name like `v1..2` still work. (#212)
-- A JUnit failure without an error names the context score, threshold, delta, minimum delta and provider. Before, it named only the score, so a missed minimum delta was not visible. Update any tool that matches on the old message, such as `Score: 80`. (#214)
 
 ### Fixed
 - A batch run no longer loses its report when an eval path is not UTF-8, for example with a non-ASCII `--evals-dir` under `LC_ALL=C`. Before, the JSON report, and the text lines with `--runs`, ended in an encoding error. JUnit test case names no longer contain control characters or invalid bytes. (#214)
