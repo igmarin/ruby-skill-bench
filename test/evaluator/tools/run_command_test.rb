@@ -64,13 +64,14 @@ module SkillBench
         Dir.mktmpdir do |dir|
           working_dir = Pathname.new(dir).expand_path
           container_id = 'mock-container-id'
+          SkillBench::Config.max_execution_time = 7
 
           # Stub the spawn/watchdog seam to verify the docker invocation is built
           # correctly without requiring a real Docker daemon.
           status = mock('Process::Status')
           status.stubs(:exitstatus).returns(0)
           RunCommand.expects(:capture)
-                    .with(['docker', 'exec', '-w', '/sandbox', container_id, 'echo', 'test'], { pgroup: true }, SkillBench::Config.max_execution_time)
+                    .with(['docker', 'exec', '-w', '/sandbox', container_id, 'timeout', '-k', '2', '7', 'echo', 'test'], { pgroup: true }, 7)
                     .returns(['test', '', status])
 
           result = nil
@@ -171,6 +172,85 @@ module SkillBench
         end
       end
 
+      def test_background_process_holding_stdout_cannot_outlast_the_limit
+        Dir.mktmpdir do |dir|
+          started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+          result = run_script(dir, "sleep 30 &\necho $! > pid\n", limit: 1)
+          elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
+          pid = Integer(File.read(File.join(dir, 'pid')))
+
+          assert_equal 'Error: Command execution timed out after 1 seconds.', result
+          assert_operator elapsed, :<, 4
+          assert eventually { !process_alive?(pid) }, 'the background process must be gone'
+        end
+      end
+
+      def test_timeout_leaves_no_process_of_the_group_even_when_term_is_ignored
+        # The second script exits on TERM itself; only its child ignores the signal.
+        ["trap '' TERM\nsleep 30 &\nwait\n", "(trap '' TERM; sleep 30) &\nwait\n"].each do |body|
+          Dir.mktmpdir do |dir|
+            result = run_script(dir, "echo $$ > pgid\n#{body}", limit: 1)
+            pgid = Integer(File.read(File.join(dir, 'pgid')))
+
+            assert_equal 'Error: Command execution timed out after 1 seconds.', result
+            assert eventually { `pgrep -g #{pgid}`.empty? }, 'no process of the group may be left'
+          end
+        end
+      end
+
+      def test_background_process_that_does_not_hold_the_output_is_not_a_timeout
+        Dir.mktmpdir do |dir|
+          result = run_script(dir, "sleep 5 >/dev/null 2>&1 &\necho $! > pid\necho done\n", limit: 3)
+
+          assert_equal "Exit Status: 0\nSTDOUT:\ndone\n\nSTDERR:\n\n", result
+        ensure
+          Process.kill('KILL', Integer(File.read(File.join(dir, 'pid'))))
+        end
+      end
+
+      def test_stdout_and_stderr_each_keep_their_first_50000_bytes
+        Dir.mktmpdir do |dir|
+          File.write(File.join(dir, 'out'), 'x' * 60_000)
+          File.write(File.join(dir, 'err'), 'y' * 70_000)
+
+          result = run_script(dir, "cat out\ncat err >&2\nexit 3\n")
+
+          assert_equal <<~RESULT, result
+            Exit Status: 3
+            STDOUT:
+            #{'x' * 50_000}
+            [truncated: first 50000 of 60000 bytes shown]
+            STDERR:
+            #{'y' * 50_000}
+            [truncated: first 50000 of 70000 bytes shown]
+          RESULT
+        end
+      end
+
+      def test_output_up_to_the_limit_is_unchanged
+        ["h\u00e9llo \u2713\n", 'x' * 50_000].each do |text|
+          Dir.mktmpdir do |dir|
+            File.write(File.join(dir, 'out'), text)
+
+            result = run_script(dir, "cat out\n")
+
+            assert_equal "Exit Status: 0\nSTDOUT:\n#{text}\nSTDERR:\n\n", result
+            assert_equal Encoding.default_external, result.encoding
+          end
+        end
+      end
+
+      def test_a_cut_inside_a_character_leaves_valid_utf8
+        Dir.mktmpdir do |dir|
+          File.write(File.join(dir, 'out'), "#{'x' * 49_999}\u00e9\u00e9")
+
+          result = run_script(dir, "cat out\n")
+
+          assert_predicate result, :valid_encoding?
+          assert_includes result, "STDOUT:\n#{'x' * 49_999}\n[truncated: first 50000 of 50003 bytes shown]\n"
+        end
+      end
+
       def test_host_commands_do_not_inherit_git_variables
         SkillBench::Config.stubs(:allowed_commands).returns(%w[env])
         SkillBench::Config.stubs(:allow_host_execution).returns(true)
@@ -211,6 +291,32 @@ module SkillBench
             )
           end
         end
+      end
+
+      private
+
+      # Runs a shell script as an allowed command on the host, in +dir+.
+      def run_script(dir, body, limit: 30)
+        script = File.join(dir, 'script')
+        File.write(script, "#!/bin/sh\n#{body}")
+        File.chmod(0o755, script)
+        SkillBench::Config.allow_host_execution = true
+        SkillBench::Config.allowed_commands = [script]
+        SkillBench::Config.max_execution_time = limit
+        RunCommand.call(script, Pathname.new(dir))
+      end
+
+      # An orphan stays visible until init reaps it, so allow it one second.
+      def eventually
+        20.times { yield ? (return true) : sleep(0.05) }
+        yield
+      end
+
+      def process_alive?(pid)
+        Process.kill(0, pid)
+        true
+      rescue Errno::ESRCH
+        false
       end
     end
   end

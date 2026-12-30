@@ -50,7 +50,7 @@ Where each part runs:
 - **No silent fallback to your machine.** Without Docker, `run_command` refuses to run until you set `allow_host_execution`.
 - **Container settings.** No network, most privileges removed, and your own user ID, which is root if you run SkillBench as root. See [docs/docker.md](docs/docker.md#container-settings).
 - **HTTPS for keys.** SkillBench refuses a `base_url` or `endpoint` that uses plain `http` to a host other than localhost, unless you set `allow_insecure_base_url`. See the limits below.
-- **Limits.** Each command has a time limit (30 seconds by default) and each agent a step limit (25 by default).
+- **Limits.** Each command has a time limit (30 seconds by default), which covers the command and the wait for its output. Each agent has a step limit (25 by default). The model gets at most the first 50,000 bytes of a command's stdout, of its stderr, and of a file it reads.
 
 ### What it does not protect against
 
@@ -58,7 +58,10 @@ Where each part runs:
 - **Allowed commands that run other commands.** The checks look at the first word only. Allowing `rake`, `rspec`, `bundle`, `make`, `find`, `env` or `git` in effect gives the agent a shell. The blocklist matches exact names, so an allowed `/bin/sh` is not blocked. `command_argument_constraints` makes misuse harder but does not prevent it.
 - **Commands on your machine.** With `allow_host_execution` and no Docker, commands run as your user. They can read your files, use the network, and see your environment variables, including API keys.
 - **Every way to send a key over plain `http`.** The check does not cover a full URL in `request_path`. Use `https` there.
-- **Heavy use of resources.** Containers have no memory, CPU or process limits. A command that starts background processes can run past its time limit.
+- **Heavy use of resources.** Containers have no memory, CPU or process limits. The time limit does not stop:
+  - on your machine, a process that moves to its own process group or session;
+  - on your machine, a background process that does not hold the output open, when its command ends in time;
+  - in a container, a background process whose command has ended. It can run until the container stops, at the end of that agent's run.
 - **Background processes.** An allowed command that keeps running can get past the symlink check of the file tools.
 - **Data sent to the provider.** The task, the skill, the scoring criteria, the files the agent reads or changes, and the output of its commands go to the provider you configured. Do not put secrets in an eval.
 - **Eval and skill paths.** `run` accepts any path as the eval directory. Skill paths must be inside your project or `skill_sources`, but symlinks in them are followed, and `--pack` reads other directories. A skill can therefore send a file from elsewhere on your machine to the provider.

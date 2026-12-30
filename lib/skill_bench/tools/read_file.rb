@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'base'
+require_relative 'output_limit'
 require_relative '../error_logger'
 
 module SkillBench
@@ -26,7 +27,7 @@ module SkillBench
         }
       end
 
-      # Reads the contents of a file.
+      # Reads the contents of a file, up to the size limit of {OutputLimit}.
       #
       # @param path [String] The relative path to the file.
       # @param working_dir_path [Pathname] The working directory to resolve the path against.
@@ -39,7 +40,7 @@ module SkillBench
         return 'Error: File not found' unless target.exist? && target.file?
         return 'Error: File is not readable' unless target.readable?
 
-        target.read
+        OutputLimit.cut(target.read(Constants::Tools::MAX_OUTPUT_BYTES), target.size)
       rescue ArgumentError
         raise
       rescue StandardError => e

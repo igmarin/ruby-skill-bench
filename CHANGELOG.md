@@ -12,10 +12,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - Warn on stderr about unknown top-level and config keys in skill-bench.json, including the home file; suggest similar known keys and never print their values. Unknown keys remain ignored and exit codes are unchanged.
+- `run_command` returns the first 50,000 bytes of stdout and the first 50,000 bytes of stderr, and `read_file` the first 50,000 bytes of a file. A line with the word `truncated` gives the original size. Before, one noisy command or large file was sent to the model in full, on every later step. (#218)
 
 ### Fixed
 - Gemini now uses `base_url` and `request_path`, and Ollama uses `request_path`. Before, they were ignored without a warning, so a Gemini request meant for a gateway went straight to Google, with the key. `GEMINI_BASE_URL`, `SKILL_BENCH_GEMINI_BASE_URL` and `providers.<name>.request_path`, also in the home file, take effect now too. Before you upgrade, remove gateway settings left over from another provider or tool. (#219)
 - An empty or blank `base_url` or `request_path` counts as unset, so the provider's default address is used. Before, OpenAI and other providers failed on an empty value. (#219)
+- `max_execution_time` now covers a command's output too, so a background process that holds the output open no longer makes a command run past the limit. On a timeout, every process in the command's process group is stopped, and in a container the command has the same time limit inside the container. (#218)
 
 ## [2.2.2] - 2026-12-28
 

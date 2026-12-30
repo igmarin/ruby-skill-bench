@@ -15,6 +15,8 @@ Only commands the agent runs through `run_command` go to the container. The agen
 
 A container starts for each agent, even if you allow no commands.
 
+Each command starts through `timeout` inside the container, with the value of [`max_execution_time`](configuration.md#keys-in-skill-benchjson), so a command that runs too long is stopped there too. A background process left by a command that has ended runs until the container stops.
+
 ## What is in the image
 
 | Item | Value |

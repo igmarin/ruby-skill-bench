@@ -45,7 +45,7 @@ Top level:
 | `provider` | required | The provider for the agents and the judge. See [Providers](#providers). |
 | `config` | `{}` | Settings for that provider. See the next table. |
 | `providers` | `{}` | Extra settings, keyed by provider name. Rarely needed. See [URLs, endpoints and regions](#urls-endpoints-and-regions). |
-| `max_execution_time` | `30` | Seconds one agent command may run. |
+| `max_execution_time` | `30` | Seconds one agent command may run, including the wait for its output. |
 | `allowed_commands` | none | Commands the agent may run. |
 | `allow_host_execution` | `false` | Lets those commands run on your machine when Docker is not active. |
 | `command_argument_constraints` | `{}` | Arguments to refuse, per command. |
@@ -243,6 +243,15 @@ A command runs only if it passes these checks, in this order:
 
 There is no shell, so pipes, `&&` and `$VARS` do not work.
 
+The agent gets the first 50,000 bytes of a command's stdout and the first 50,000 bytes of its stderr. The same limit applies to each file it reads. When something is cut, a line such as `[truncated: first 50000 of 60000 bytes shown]` gives the original size. There is no setting for this limit.
+
+`max_execution_time` covers the command and its output, so a background process that holds the output open causes a timeout. On your machine, a timeout stops the command and every process in its process group. In a container, the command has the same time limit inside the container. The limit does not stop:
+
+- on your machine, a process that moves to its own process group or session, or a background process that does not hold the output open when its command ends in time;
+- in a container, a background process whose command has ended. It can run until the container stops, at the end of that agent's run.
+
+See the [threat model](https://github.com/igmarin/ruby-skill-bench/blob/main/SECURITY.md#what-it-does-not-protect-against).
+
 Both name checks look at the first word only. Allowing `bundle`, `rake`, `find`, `env` or `git` lets the agent run almost anything through them. Leave `allowed_commands` out unless the eval needs a command.
 
 ## Finding skills
@@ -408,4 +417,4 @@ The next messages go to the agent as the result of its command. They do not stop
 | `Command '...' is not permitted` | Add that command to `allowed_commands`. |
 | `Command '...' is blocked for security reasons` | It is on the blocklist and cannot be allowed. |
 | `Command execution refused: no sandbox isolation is active ...` | Start Docker, or accept the risk of `allow_host_execution`. |
-| `Command execution timed out after 30 seconds` | Raise `max_execution_time`. |
+| `Command execution timed out after 30 seconds` | Raise `max_execution_time`. If the command itself is fast, it may have left a background process that holds its output open. |

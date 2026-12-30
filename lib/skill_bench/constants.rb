@@ -61,6 +61,8 @@ module SkillBench
 
     # Tool Execution Configuration
     module Tools
+      MAX_OUTPUT_BYTES = 50_000 # Bytes kept of a command's stdout, of its stderr, and of a file read
+
       DANGEROUS_COMMANDS = %w[
         bash sh zsh fish dash ksh csh tcsh
         python python3 python2 ruby perl node

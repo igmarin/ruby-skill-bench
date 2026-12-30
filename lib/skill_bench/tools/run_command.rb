@@ -5,6 +5,7 @@ require 'shellwords'
 require_relative '../config'
 require_relative '../constants'
 require_relative '../error_logger'
+require_relative 'output_limit'
 
 module SkillBench
   module Tools
@@ -29,6 +30,9 @@ module SkillBench
       # Seconds to wait after SIGTERM before escalating to SIGKILL when a command
       # exceeds its execution deadline.
       TERM_GRACE_PERIOD = 2
+
+      # Seconds to wait for the process group to disappear after SIGKILL.
+      KILL_GRACE_PERIOD = 0.5
 
       # Variables that point git at a repository. A git hook sets some of them, and
       # the agent's git would then change that repository instead of the sandbox.
@@ -138,7 +142,7 @@ module SkillBench
       # @return [String] Formatted exit status, STDOUT, and STDERR, or a timeout message.
       def self.execute(argv, working_dir_path, container_id)
         max_time = SkillBench::Config.max_execution_time
-        command, spawn_opts = resolve_invocation(argv, working_dir_path, container_id)
+        command, spawn_opts = resolve_invocation(argv, working_dir_path, container_id, max_time)
         result = capture(command, spawn_opts, max_time)
         return "Error: Command execution timed out after #{max_time} seconds." if result == :timed_out
 
@@ -168,62 +172,115 @@ module SkillBench
       # execution. Both run in their own process group (`pgroup: true`) so the
       # watchdog can kill the whole group on timeout.
       #
+      # That group holds only the `docker exec` client when a container is used, so
+      # there the command starts through `timeout`, which stops it inside.
+      #
       # @param argv [Array<String>] The tokenized command and arguments.
       # @param working_dir_path [Pathname] The host directory for host execution.
       # @param container_id [String, nil] The Docker container ID for isolated execution.
+      # @param max_time [Numeric] Maximum execution time in seconds.
       # @return [Array(Array, Hash)] The full command array, led by an environment hash on the host, and spawn options.
-      def self.resolve_invocation(argv, working_dir_path, container_id)
-        return [['docker', 'exec', '-w', '/sandbox', container_id, *argv], { pgroup: true }] if container_id
+      def self.resolve_invocation(argv, working_dir_path, container_id, max_time)
+        if container_id
+          time_limit = ['timeout', '-k', TERM_GRACE_PERIOD.to_s, max_time.to_s]
+          return [['docker', 'exec', '-w', '/sandbox', container_id, *time_limit, *argv], { pgroup: true }]
+        end
 
         [[GIT_REPOSITORY_VARIABLES.to_h { |name| [name, nil] }, *argv], { chdir: working_dir_path.to_s, pgroup: true }]
       end
       private_class_method :resolve_invocation
 
       # Spawns the command, draining STDOUT/STDERR on separate threads so a chatty
-      # or hung child never deadlocks the reader, and enforces the deadline with a
-      # watchdog that kills the process group when the command overruns.
+      # or hung child never deadlocks the reader. One deadline covers the command
+      # and its output: a background process that holds the output open after the
+      # command has exited is a timeout too, and the process group is stopped.
       #
       # @param command [Array] The command array from {.resolve_invocation} (no shell).
       # @param spawn_opts [Hash] Options passed to the spawner (includes `pgroup`).
-      # @param max_time [Integer] Maximum execution time in seconds.
-      # @return [Array(String, String, Process::Status), Symbol] STDOUT, STDERR, and
-      #   status on completion, or `:timed_out` when the deadline is exceeded.
+      # @param max_time [Numeric] Maximum execution time in seconds.
+      # @return [Array(String, String, Process::Status), Symbol] STDOUT, STDERR (each
+      #   cut to the size limit), and status on completion, or `:timed_out` when the
+      #   deadline is exceeded.
       def self.capture(command, spawn_opts, max_time)
+        deadline = monotonic_now + max_time
         Open3.popen3(*command, **spawn_opts) do |stdin, stdout, stderr, wait_thr|
           stdin.close
-          readers = [Thread.new { stdout.read }, Thread.new { stderr.read }]
-          completed = wait_thr.join(max_time)
-          terminate_process_group(wait_thr) unless completed
-          stdout_str, stderr_str = readers.map(&:value)
-          completed ? [stdout_str, stderr_str, wait_thr.value] : :timed_out
+          readers = [stdout, stderr].map { |io| Thread.new { read_limited(io) } }
+          completed = [wait_thr, *readers].all? { |thread| thread.join([deadline - monotonic_now, 0].max) }
+          next [*readers.map(&:value), wait_thr.value] if completed
+
+          terminate_process_group(wait_thr.pid)
+          # A process that left the group can still hold the pipes, so do not wait
+          # for their end. Stop the readers before popen3 closes the pipes.
+          readers.each(&:kill).each(&:join)
+          :timed_out
         end
       end
       private_class_method :capture
 
-      # Terminates the command's entire process group: SIGTERM first, then SIGKILL
-      # after a short grace period if it has not exited. Signalling the negated
-      # process group id reaches the command and any children it forked.
+      # Reads a stream to its end but keeps only the start, so that the command
+      # never blocks on a full pipe and its output does not fill the memory.
       #
-      # @param wait_thr [Process::Waiter] The wait thread for the spawned process group leader.
+      # @param io [IO] The stream to read.
+      # @return [String] The output, cut to the size limit.
+      def self.read_limited(io)
+        head = io.read(Constants::Tools::MAX_OUTPUT_BYTES)
+        discarded = IO.copy_stream(io, File::NULL)
+        OutputLimit.cut(head, head.to_s.bytesize + discarded)
+      end
+      private_class_method :read_limited
+
+      # Terminates the command's entire process group: SIGTERM first, then SIGKILL
+      # if any process of the group is left after a short grace period. The command
+      # itself may have exited long before the processes it started.
+      #
+      # @param pgid [Integer] The process group id (pid of the command).
       # @return [void]
-      def self.terminate_process_group(wait_thr)
-        pgid = wait_thr.pid
+      def self.terminate_process_group(pgid)
         signal_group('TERM', pgid)
-        signal_group('KILL', pgid) unless wait_thr.join(TERM_GRACE_PERIOD)
+        return if group_gone_within?(TERM_GRACE_PERIOD, pgid)
+
+        signal_group('KILL', pgid)
+        group_gone_within?(KILL_GRACE_PERIOD, pgid)
       end
       private_class_method :terminate_process_group
 
-      # Sends a signal to a whole process group, ignoring an already-exited group.
+      # Waits until no process of the group is left, for a limited time.
       #
-      # @param signal [String] The signal name (e.g. "TERM", "KILL").
+      # @param seconds [Numeric] The longest time to wait.
+      # @param pgid [Integer] The process group id.
+      # @return [Boolean] true when the group is gone.
+      def self.group_gone_within?(seconds, pgid)
+        deadline = monotonic_now + seconds
+        while signal_group(0, pgid)
+          return false if monotonic_now >= deadline
+
+          sleep(0.05)
+        end
+        true
+      end
+      private_class_method :group_gone_within?
+
+      # Sends a signal to a whole process group. Signalling the negated process
+      # group id reaches the command and any children it forked.
+      #
+      # @param signal [String, Integer] The signal name (e.g. "TERM", "KILL"), or 0 to only check the group.
       # @param pgid [Integer] The process group id (leader pid) to signal.
-      # @return [void]
+      # @return [Boolean] false when the group has no process that can be signalled:
+      #   it is gone (ESRCH), or on macOS only zombies are left (EPERM).
       def self.signal_group(signal, pgid)
         Process.kill(signal, -pgid)
-      rescue Errno::ESRCH
-        nil
+        true
+      rescue Errno::ESRCH, Errno::EPERM
+        false
       end
       private_class_method :signal_group
+
+      # @return [Float] Seconds on a clock that never jumps.
+      def self.monotonic_now
+        Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      end
+      private_class_method :monotonic_now
 
       # Emits a single warning that the command will run un-isolated on the host,
       # honoring the test-suite stderr suppression convention.
