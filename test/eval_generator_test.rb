@@ -63,6 +63,25 @@ module SkillBench
       end
     end
 
+    # A link that leads nowhere, or to itself, is a broken config, not a missing one.
+    def test_a_broken_config_link_fails_with_the_message_of_run_and_writes_nothing
+      write_eval_for_run
+
+      %w[missing.json skill-bench.json].each do |target|
+        forget_config
+        FileUtils.rm_f('skill-bench.json')
+        File.symlink(target, 'skill-bench.json')
+        expected = Services::RunnerService.call(eval_name: 'a', skill_names: ['test-skill'])[:response][:error][:message]
+
+        result = nil
+        capture_io { result = Evaluation::Generator.new(skill_name: 'test-skill', eval_name: 'test-skill-eval').call }
+
+        refute result[:success], target
+        assert_equal expected, result[:response][:error][:message], target
+        refute_path_exists 'evals/test-skill-eval', target
+      end
+    end
+
     def test_generates_eval_from_skill_via_provider_client
       generator = Evaluation::Generator.new(skill_name: 'test-skill', eval_name: 'test-skill-client')
 

@@ -151,7 +151,9 @@ module SkillBench
 
       # Without a skill-bench.json the generic template is written, as docs/testing-guide.md says.
       def load_provider
-        return unless File.exist?(SkillBench::Config::CONFIG_FILENAME)
+        # A broken link is not a missing file: `run` refuses it, so ask the resolver.
+        config_file = SkillBench::Config::CONFIG_FILENAME
+        return unless File.exist?(config_file) || File.symlink?(config_file)
 
         result = Services::ProviderResolver.call
         return result[:provider] if result[:success]
