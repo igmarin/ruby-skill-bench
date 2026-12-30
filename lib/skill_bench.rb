@@ -90,6 +90,7 @@ require_relative 'skill_bench/history_recorder/summary_service'
 # Trend tracking
 require_relative 'skill_bench/trend_tracker'
 require_relative 'skill_bench/trend_tracker/persistence'
+require_relative 'skill_bench/trend_tracker/run_identity'
 require_relative 'skill_bench/trend_tracker/trend_calculator'
 
 # Migration utilities

@@ -81,7 +81,55 @@ class JudgeTest < Minitest::Test
     SkillBench::Services::ResponseCache.clear
   end
 
+  def test_call_asks_once_more_after_a_cut_off_reply
+    request = stub_openai(['length', '{"dimen'], ['stop', judge_json])
+
+    result = judge_with(:openai)
+
+    assert result[:success]
+    assert_equal 28, result[:response][:judge_response].dimensions['correctness'][:score]
+    assert_equal [{ 'total_tokens' => 15 }] * 2, result[:judge_usage]
+    assert_requested request, times: 2
+  end
+
+  def test_call_fails_when_both_replies_are_cut_off
+    request = stub_openai(['length', '{"dimen'])
+
+    result = judge_with(:openai)
+
+    refute result[:success]
+    assert_equal 'Model stopped: length', result[:response][:error][:message]
+    assert_equal [{ 'total_tokens' => 15 }] * 2, result[:judge_usage]
+    refute result.key?(:finish_reason)
+    assert_requested request, times: 2
+  end
+
+  def test_call_does_not_ask_again_after_a_cut_off_anthropic_reply
+    body = { content: [{ type: 'text', text: '{"dimen' }], stop_reason: 'max_tokens', usage: { input_tokens: 10, output_tokens: 5 } }
+    request = stub_request(:post, 'https://api.anthropic.com/v1/messages')
+              .to_return(status: 200, body: body.to_json, headers: { 'Content-Type' => 'application/json' })
+
+    result = judge_with(:anthropic)
+
+    refute result[:success]
+    assert_equal 'Model stopped: max_tokens', result[:response][:error][:message]
+    assert_requested request, times: 1
+  end
+
   private
+
+  def judge_with(provider)
+    SkillBench::Judge::Judge.call(prompt: 'prompt', client_params: { provider: provider, api_key: 'k' })
+  end
+
+  # Answers with each [finish reason, content] pair in turn; the last one repeats.
+  def stub_openai(*replies)
+    responses = replies.map do |reason, content|
+      body = { choices: [{ finish_reason: reason, message: { role: 'assistant', content: content } }], usage: { total_tokens: 15 } }
+      { status: 200, body: body.to_json, headers: { 'Content-Type' => 'application/json' } }
+    end
+    stub_request(:post, 'https://api.openai.com/v1/chat/completions').to_return(*responses)
+  end
 
   def reply(content, tokens)
     { success: true, usage: { total_tokens: tokens }, response: { message: { 'content' => content } } }

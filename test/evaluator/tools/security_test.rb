@@ -55,6 +55,65 @@ module SkillBench
         assert_match(/test content/, result)
       end
 
+      # The path is inside the working directory, so the containment check would
+      # accept it: only the absolute-path check refuses it.
+      def test_read_file_refuses_an_absolute_path
+        target = @working_dir.join('file.txt')
+        target.write('original')
+
+        error = assert_raises(ArgumentError) { ReadFile.call(target.to_s, @working_dir) }
+
+        assert_equal 'Absolute paths are not allowed', error.message
+        assert_only_original_file(target)
+      end
+
+      def test_write_file_refuses_an_absolute_path
+        path = @working_dir.join('file.txt').to_s
+
+        error = assert_raises(ArgumentError) { WriteFile.call(path, 'content', @working_dir) }
+
+        assert_equal 'Absolute paths are not allowed', error.message
+        assert_empty @working_dir.children
+      end
+
+      def test_read_file_refuses_a_backslash
+        target = @working_dir.join('dir\\file.txt')
+        target.write('original')
+
+        error = assert_raises(ArgumentError) { ReadFile.call('dir\\file.txt', @working_dir) }
+
+        assert_equal 'Path traversal attempt: dir\\file.txt', error.message
+        assert_only_original_file(target)
+      end
+
+      def test_write_file_refuses_a_backslash
+        error = assert_raises(ArgumentError) { WriteFile.call('dir\\file.txt', 'content', @working_dir) }
+
+        assert_equal 'Backslashes are not allowed in path: dir\\file.txt', error.message
+        assert_empty @working_dir.children
+      end
+
+      # ReadFile returns this refusal instead of raising it.
+      def test_read_file_refuses_an_invalid_character
+        target = @working_dir.join('bad;name.txt')
+        target.write('original')
+
+        result = ReadFile.call('bad;name.txt', @working_dir)
+
+        assert_equal(
+          'Error: Invalid path. Allowed characters are letters, numbers, dot, underscore, hyphen, and slash.',
+          result
+        )
+        assert_only_original_file(target)
+      end
+
+      def test_write_file_refuses_an_invalid_character
+        error = assert_raises(ArgumentError) { WriteFile.call('bad;name.txt', 'content', @working_dir) }
+
+        assert_equal 'Invalid characters in path: bad;name.txt', error.message
+        assert_empty @working_dir.children
+      end
+
       def test_secure_path_prevents_prefix_bypass
         # Base path: /tmp/sandbox
         # Requested path: ../sandbox-escaped/file.txt
@@ -106,6 +165,14 @@ module SkillBench
           Base.send(:secure_path, 'safe_dir/broken_link/file.txt', @working_dir)
         end
         assert_match(/Dangling symlink/, error.message)
+      end
+
+      private
+
+      # Asserts that +target+ is the only entry and still has its first content.
+      def assert_only_original_file(target)
+        assert_equal [target], @working_dir.children
+        assert_equal 'original', target.read
       end
     end
   end

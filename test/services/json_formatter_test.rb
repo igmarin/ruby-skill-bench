@@ -63,7 +63,7 @@ module SkillBench
         parsed = JSON.parse(JsonFormatter.format(delta_report_result))
         report = parsed['response']['report']
 
-        assert_equal %w[success eval_name response tokens cost], parsed.keys
+        assert_equal %w[success eval_name response tokens cost model gem_version schema_version], parsed.keys
         refute report['verdict']
         assert_equal 20, report['baseline_total']
         assert_equal 25, report['context_total']
@@ -71,6 +71,37 @@ module SkillBench
         assert_equal({ 'pass_threshold' => 70, 'minimum_delta' => 10 }, report['criteria'])
         assert_equal({ 'score' => 20, 'max_score' => 30, 'reasoning' => 'No tests' }, report['dimensions']['correctness']['baseline'])
         assert_equal({ 'score' => 25, 'max_score' => 30, 'reasoning' => 'Has tests' }, report['dimensions']['correctness']['context'])
+      end
+
+      def test_format_adds_the_model_and_the_versions
+        parsed = JSON.parse(JsonFormatter.format({ eval_name: 'e', model: 'gpt-6-luna' }))
+
+        assert_equal ['gpt-6-luna', VERSION, JsonFormatter::SCHEMA_VERSION], parsed.values_at('model', 'gem_version', 'schema_version')
+        assert_kind_of Integer, parsed['schema_version']
+      end
+
+      def test_format_writes_a_null_model_when_there_is_none
+        parsed = JSON.parse(JsonFormatter.format({ eval_name: 'e' }))
+
+        assert parsed.key?('model')
+        assert_nil parsed['model']
+      end
+
+      def test_every_key_of_2_2_2_keeps_its_name_and_type
+        result = delta_report_result
+        result[:response].merge!(trend: nil, baseline_iterations: [], context_iterations: [])
+        result.merge!(skill_name: 's', provider_name: 'openai', cut_off: [], cost: 0.01, model: 'gpt-6-luna',
+                      tokens: { prompt_tokens: 1, completion_tokens: 2, total_tokens: 3 })
+        parsed = JSON.parse(JsonFormatter.format(result))
+        types = {
+          'success' => TrueClass, 'eval_name' => String, 'skill_name' => String, 'provider_name' => String,
+          'tokens' => Hash, 'cost' => Float, 'cut_off' => Array, 'response' => Hash
+        }
+
+        assert_equal types, parsed.slice(*types.keys).transform_values(&:class)
+        assert_equal %w[gem_version model schema_version], (parsed.keys - types.keys).sort
+        assert_equal %w[report trend baseline_iterations context_iterations], parsed['response'].keys
+        assert_equal({ 'prompt_tokens' => 1, 'completion_tokens' => 2, 'total_tokens' => 3 }, parsed['tokens'])
       end
 
       private
