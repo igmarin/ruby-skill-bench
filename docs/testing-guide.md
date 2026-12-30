@@ -519,7 +519,7 @@ jobs:
       SKILL_BENCH_ANTHROPIC_API_KEY: ${{ secrets.SKILL_BENCH_ANTHROPIC_API_KEY }}
     steps:
       - uses: actions/checkout@v4
-      - uses: igmarin/ruby-skill-bench@v2.2.2
+      - uses: igmarin/ruby-skill-bench@v2.3.0
         with:
           evals-dir: evals
           skill: my-skill
@@ -532,7 +532,7 @@ jobs:
 | `skill` | empty | Skill for every eval. Required in practice, also with a pack. |
 | `format` | `junit` | `human`, `json` or `junit`. |
 | `ruby-version` | `3.3` | Ruby to install. |
-| `version` | empty | Gem version to install, for example `2.2.2`. Empty installs the newest 2.x from 2.2 on (action v2.2.2 or newer). The input needs v2.2.1 or newer. |
+| `version` | empty | Gem version to install, for example `2.3.0`. Empty installs the newest 2.x from 2.2 on (action v2.2.2 or newer). The input needs v2.2.1 or newer. |
 | `args` | empty | Extra options, for example `--runs 3`. |
 
 - Pin a [release tag](https://github.com/igmarin/ruby-skill-bench/tags) or a commit. The tag fixes the action only. To fix the gem too, set `version`; otherwise a new 2.x release can change your results.
