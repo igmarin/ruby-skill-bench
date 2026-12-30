@@ -242,6 +242,19 @@ module SkillBench
         end
       end
 
+      def test_a_command_that_leaves_its_process_group_is_stopped_at_the_limit
+        Dir.mktmpdir do |dir|
+          leave = 'Process.setpgid(0, Process.getpgid(Process.ppid)); sleep 10'
+          started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+          result = run_script(dir, "echo $$ > pid\nexec '#{RbConfig.ruby}' --disable-gems -e '#{leave}'\n", limit: 1)
+          elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
+
+          assert_equal 'Error: Command execution timed out after 1 seconds.', result
+          assert_operator elapsed, :<, 4
+          refute process_alive?(Integer(File.read(File.join(dir, 'pid')))), 'the command must be gone'
+        end
+      end
+
       def test_stdout_and_stderr_each_keep_their_first_50000_bytes
         Dir.mktmpdir do |dir|
           File.write(File.join(dir, 'out'), 'x' * 60_000)

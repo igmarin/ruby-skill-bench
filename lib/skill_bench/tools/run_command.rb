@@ -210,6 +210,7 @@ module SkillBench
           next [*readers.map(&:value), wait_thr.value] if completed
 
           terminate_process_group(wait_thr.pid)
+          kill_command(wait_thr)
           # A process that left the group can still hold the pipes, so do not wait
           # for their end. Stop the readers before popen3 closes the pipes.
           readers.each(&:kill).each(&:join)
@@ -244,6 +245,18 @@ module SkillBench
         group_gone_within?(KILL_GRACE_PERIOD, pgid)
       end
       private_class_method :terminate_process_group
+
+      # Kills the command itself if it still runs. A command that moved to another
+      # process group gets no group signal, and popen3 waits for it before it returns.
+      #
+      # @param wait_thr [Process::Waiter] The wait thread of the command.
+      # @return [void]
+      def self.kill_command(wait_thr)
+        Process.kill('KILL', wait_thr.pid) if wait_thr.alive?
+      rescue Errno::ESRCH, Errno::EPERM
+        nil
+      end
+      private_class_method :kill_command
 
       # Waits until no process of the group is left, for a limited time.
       #
