@@ -59,7 +59,7 @@ Where each part runs:
 - **Commands on your machine.** With `allow_host_execution` and no Docker, commands run as your user. They can read your files, use the network, and see your environment variables, including API keys.
 - **Every way to send a key over plain `http`.** The check does not cover a full URL in `request_path`. Use `https` there.
 - **Heavy use of resources.** Containers have no memory, CPU or process limits. The time limit does not stop:
-  - on your machine, a process that moves to its own process group or session;
+  - on your machine, a process started by the command that moves to its own process group or session;
   - on your machine, a background process that does not hold the output open, when its command ends in time;
   - in a container, a background process whose command has ended. It can run until the container stops, at the end of that agent's run.
 - **Background processes.** An allowed command that keeps running can get past the symlink check of the file tools.

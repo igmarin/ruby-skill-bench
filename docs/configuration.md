@@ -247,7 +247,7 @@ The agent gets the first 50,000 bytes of a command's stdout and the first 50,000
 
 `max_execution_time` covers the command and its output, so a background process that holds the output open causes a timeout. On your machine, a timeout stops the command and every process in its process group. In a container, the command has the same time limit inside the container. The limit does not stop:
 
-- on your machine, a process that moves to its own process group or session, or a background process that does not hold the output open when its command ends in time;
+- on your machine, a process started by the command that moves to its own process group or session, or a background process that does not hold the output open when its command ends in time;
 - in a container, a background process whose command has ended. It can run until the container stops, at the end of that agent's run.
 
 See the [threat model](https://github.com/igmarin/ruby-skill-bench/blob/main/SECURITY.md#what-it-does-not-protect-against).
