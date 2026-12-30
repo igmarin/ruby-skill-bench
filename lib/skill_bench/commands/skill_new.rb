@@ -12,7 +12,7 @@ module SkillBench
       # @param template [String] Rails template type (service_object, concern, active_record_model)
       # @param force [Boolean] Whether to overwrite existing files
       # @return [void]
-      # @raise [ArgumentError] if the name has a `..` segment, mode or template is invalid,
+      # @raise [ArgumentError] if the name is absolute or has a `..` segment, mode or template is invalid,
       #   a file exists and force is false, or a symlink leads out of the project
       def self.run(name:, mode: 'simple', template: 'service_object', force: false)
         validate_name!(name)
@@ -30,13 +30,13 @@ module SkillBench
         end
       end
 
-      # Refuses a name with a `..` segment, which would write outside skills.
+      # Refuses a name that is absolute or has a `..` segment, which would write outside skills.
       # @param name [String] The skill name
-      # @raise [ArgumentError] when a path segment of the name is `..`
+      # @raise [ArgumentError] when the name is absolute or a path segment of it is `..`
       def self.validate_name!(name)
-        return unless name.split('/').include?('..')
+        return unless name.start_with?('/') || name.split('/').include?('..')
 
-        raise ArgumentError, "Invalid name: #{name.inspect}. A name may not contain a '..' segment."
+        raise ArgumentError, "Invalid name: #{name.inspect}. A name may not be absolute or contain a '..' segment."
       end
       private_class_method :validate_name!
 

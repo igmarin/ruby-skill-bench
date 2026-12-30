@@ -62,6 +62,13 @@ module SkillBench
         refute_path_exists File.join(@tmp_dir, 'project', 'x')
       end
 
+      def test_run_refuses_an_absolute_path_name
+        error = assert_raises(ArgumentError) { EvalNew.run(name: '/tmp/x') }
+
+        assert_match(/Invalid name/, error.message)
+        refute_path_exists 'evals/tmp'
+      end
+
       def test_run_refuses_to_overwrite_and_writes_nothing
         FileUtils.mkdir_p('evals/my-eval')
         File.write('evals/my-eval/criteria.json', 'mine')

@@ -149,6 +149,13 @@ module SkillBench
         refute_path_exists File.join(@tmp_dir, 'x')
         refute_path_exists File.join(@tmp_dir, 'project', 'x')
       end
+
+      def test_run_refuses_an_absolute_path_name
+        error = assert_raises(ArgumentError) { SkillNew.run(name: '/tmp/x') }
+
+        assert_match(/Invalid name/, error.message)
+        refute_path_exists 'skills/tmp'
+      end
     end
   end
 end
