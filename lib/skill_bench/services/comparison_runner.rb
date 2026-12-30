@@ -2,7 +2,6 @@
 
 require_relative 'variant_resolver'
 require_relative 'runner_service'
-require_relative 'trend_recorder_service'
 
 module SkillBench
   module Services
@@ -59,11 +58,7 @@ module SkillBench
       def run_variant(variant, skill_paths)
         return RunnerService.call(eval_name: @eval_path, skill_names: skill_paths) unless variant[:type] == :pack
 
-        RunnerService.new(
-          eval_name: @eval_path, skill_names: [@skill_name], pack: variant[:name], registry_manifest: @manifest_path,
-          # Recorded by path: both packs have the same skill name and must not share a history.
-          trend_recorder: ->(result, eval_name, _skill_names) { TrendRecorderService.call(result, eval_name, skill_paths) }
-        ).call
+        RunnerService.call(eval_name: @eval_path, skill_names: [@skill_name], pack: variant[:name], registry_manifest: @manifest_path)
       end
     end
   end

@@ -16,20 +16,17 @@ module SkillBench
       # Records evaluation results and computes trends.
       #
       # @param result [Hash] The evaluation result from Evaluation::Runner
-      # @param eval_name [String] Name of the eval
-      # @param skill_names [Array<String>] Names of the skills
+      # @param identity [Hash] What was run, from {TrendTracker::RunIdentity}
       # @return [Hash] Result with success status and trend data
-      def self.call(result, eval_name, skill_names)
-        new(result, eval_name, skill_names).call
+      def self.call(result, identity)
+        new(result, identity).call
       end
 
       # @param result [Hash] The evaluation result from Evaluation::Runner
-      # @param eval_name [String] Name of the eval
-      # @param skill_names [Array<String>] Names of the skills
-      def initialize(result, eval_name, skill_names)
+      # @param identity [Hash] What was run, from {TrendTracker::RunIdentity}
+      def initialize(result, identity)
         @result = result
-        @eval_name = eval_name
-        @skill_names = skill_names
+        @identity = identity
       end
 
       # Records evaluation results and computes trends.
@@ -40,7 +37,7 @@ module SkillBench
       # @return [Hash] Result with success status and trend data
       def call
         tracker = TrendTracker.new
-        enriched = @result.merge(eval_name: @eval_name, skill_names: @skill_names)
+        enriched = @result.merge(identity: @identity)
         trend, record_result = record_atomically(tracker, enriched)
 
         record_success = record_result.is_a?(Hash) && record_result[:success]
@@ -54,7 +51,7 @@ module SkillBench
                     end
           SkillBench::ErrorLogger.log_error(
             StandardError.new(message),
-            "Trend tracking record failed for eval #{@eval_name}"
+            "Trend tracking record failed for eval #{@identity[:eval_name]}"
           )
           return {
             success: false,
@@ -80,7 +77,7 @@ module SkillBench
       # per run and reused for both the trend computation and the append.
       #
       # @param tracker [SkillBench::TrendTracker] The trend tracker
-      # @param enriched [Hash] Result enriched with eval_name and skill_names
+      # @param enriched [Hash] Result enriched with the identity of the run
       # @return [Array(Hash, Hash)] The computed trend and the record result
       def record_atomically(tracker, enriched)
         WRITE_MUTEX.synchronize do
