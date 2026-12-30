@@ -14,7 +14,7 @@ class SandboxDockerLiveTest < Minitest::Test
     @source_dir = Dir.mktmpdir('skill_bench_live_docker_')
     File.write(File.join(@source_dir, 'probe.txt'), "hello-live\n")
     SkillBench::Config.reset
-    SkillBench::Config.allowed_commands = %w[echo cat true]
+    SkillBench::Config.allowed_commands = %w[echo cat true sleep]
     SkillBench::Config.allow_host_execution = false
   end
 
@@ -50,7 +50,28 @@ class SandboxDockerLiveTest < Minitest::Test
     assert_nil container_running(container_id), 'container should be removed after the sandbox exits'
   end
 
+  def test_timeout_stops_the_process_inside_the_container
+    SkillBench::Config.max_execution_time = 1
+
+    SkillBench::Execution::Sandbox.run(@source_dir) do |sandbox|
+      result = SkillBench::Tools::RunCommand.call('sleep 30', Pathname.new(sandbox.path), sandbox.container_id)
+
+      assert_equal 'Error: Command execution timed out after 1 seconds.', result
+      50.times { container_processes(sandbox.container_id).include?('sleep 30') ? sleep(0.1) : break }
+
+      processes = container_processes(sandbox.container_id)
+
+      assert_includes processes, 'sleep infinity'
+      refute_includes processes, 'sleep 30'
+    end
+  end
+
   private
+
+  def container_processes(container_id)
+    out, _err, _status = Open3.capture3('docker', 'top', container_id)
+    out
+  end
 
   # Returns 'true' or 'false', or nil when the container does not exist.
   def container_running(container_id)
