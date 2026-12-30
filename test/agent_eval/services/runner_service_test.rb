@@ -33,6 +33,7 @@ module SkillBench
         FileUtils.rm_rf(@tmp_dir)
         ENV.clear
         ENV.update(@original_env)
+        super # webmock/minitest resets the recorded requests here
       end
 
       def test_call_returns_result_for_mock_provider
@@ -84,7 +85,7 @@ module SkillBench
         assert result[:success]
         assert_equal 'test-eval', result[:eval_name]
         assert_equal 'test-skill', result[:skill_name]
-        assert_equal 'mock', result[:provider_name]
+        assert_equal %w[mock mock], result.values_at(:provider_name, :model)
       end
 
       def test_success_result_includes_tokens_and_cost_for_mock
@@ -475,6 +476,22 @@ module SkillBench
         assert_equal ['baseline'], JSON.parse(SkillBench::OutputFormatter.format(result, format: :json))['cut_off']
       end
 
+      def test_an_edit_during_a_run_is_not_credited_to_that_run
+        write_openai_config
+        stub_judges
+        fingerprint = -> { JSON.parse(File.read('.skill-bench-trends.json')).last['skill_fingerprint'] }
+        stub_client { final_reply('Done') }
+        RunnerService.call(eval_name: 'test-eval', skill_names: ['test-skill'])
+        before = fingerprint.call
+        stub_client do
+          File.write(File.join(@skill_dir, 'SKILL.md'), 'Edited')
+          final_reply('Done')
+        end
+        RunnerService.call(eval_name: 'test-eval', skill_names: ['test-skill'])
+
+        assert_equal before, fingerprint.call
+      end
+
       # A partial score in the history would skew the next run's comparison.
       def test_cut_off_run_stays_out_of_the_trend_history
         write_openai_config
@@ -527,6 +544,7 @@ module SkillBench
           assert_equal 3000, result[:tokens][:total_tokens]
           assert_in_delta 2 * CostCalculator.call(**paid, model: 'gpt-4o'), result[:cost], 1e-9
         end
+        assert_equal(['gpt-4o', 'gpt-4o', 'gpt-4o', nil], [judge_failure, agent_failure, empty_skill, config_failure].map { |result| result.fetch(:model) })
         [empty_skill, config_failure].each { |result| assert_equal 0, result[:tokens][:total_tokens] }
       end
 

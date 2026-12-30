@@ -127,11 +127,13 @@ module SkillBench
 
     private
 
-    def build_complete_result(baseline_total: 30, context_total: 80, eval_name: 'test-eval', skill_names: ['test-skill'])
+    def build_complete_result(baseline_total: 30, context_total: 80, **identity)
       {
         success: true,
-        eval_name: eval_name,
-        skill_names: skill_names,
+        identity: {
+          eval_name: 'test-eval', skill_names: ['test-skill'], provider: 'mock', model: 'mock', gem_version: VERSION,
+          schema_version: TrendTracker::SCHEMA_VERSION, skill_fingerprint: 'skill-1', eval_fingerprint: 'eval-1', **identity
+        },
         response: {
           report: FakeReport.new(
             verdict: true,

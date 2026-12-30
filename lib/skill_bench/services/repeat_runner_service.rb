@@ -13,10 +13,6 @@ module SkillBench
     # than a single one. The merged result has the shape of a single
     # {RunnerService} result, plus `response[:runs]`.
     class RepeatRunnerService
-      # Stands in for {TrendRecorderService} during a repeat: the trend history
-      # gets one entry with the mean, not one per repeat.
-      SKIP_TREND = ->(_result, _eval_name, _skill_names) { { success: true, trend: nil } }
-
       # Runs an eval the requested number of times.
       #
       # One run is handed to {RunnerService} untouched. Every other argument is
@@ -38,6 +34,7 @@ module SkillBench
         @runs = runs
         @options = options
         @crashes = {}
+        @identity = nil
       end
 
       # Runs every repeat and merges the results.
@@ -58,10 +55,17 @@ module SkillBench
       private
 
       def attempt(number)
-        runner = RunnerService.new(**@options, trend_recorder: SKIP_TREND)
+        runner = RunnerService.new(**@options, trend_recorder: method(:keep_identity))
         # A cached reply from an earlier repeat would hide the spread.
         result = ResponseCache.bypass { run_once(runner, number) }
         { run: number, **result, **runner.usage }
+      end
+
+      # Stands in for {TrendRecorderService} during a repeat: the trend history
+      # gets one entry with the mean, under the identity of the first scored repeat.
+      def keep_identity(_result, identity)
+        @identity ||= identity
+        RunnerService::NOT_RECORDED
       end
 
       def run_once(runner, number)
@@ -100,14 +104,14 @@ module SkillBench
       def record_trend(report, completed)
         return if completed.any? { |result| result[:cut_off].any? }
 
-        TrendRecorderService.call({ response: { report: report } }, @options[:eval_name], @options[:skill_names])[:trend]
+        TrendRecorderService.call({ response: { report: report } }, @identity)[:trend]
       end
 
       def envelope(attempts, first, **response)
         costs = attempts.filter_map { |result| result[:cost] }
         {
           success: response.key?(:report),
-          **first.slice(:eval_name, :skill_name, :provider_name),
+          **first.slice(:eval_name, :skill_name, :provider_name, :model),
           tokens: attempts.map { |result| result[:tokens] }.reduce { |total, usage| total.merge(usage) { |_key, left, right| left + right } },
           cost: costs.empty? ? nil : costs.sum.round(6),
           # A side is flagged when any judged repeat was cut off; `runs[:results]` says which.

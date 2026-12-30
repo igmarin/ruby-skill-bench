@@ -47,6 +47,7 @@ Where each part runs:
 - **Git.** SkillBench compares the agent's work with a copy of the repository that the agent does not work in. It ignores the repository's own git settings, and yours.
 - **File tools.** They reject absolute paths, any path that contains `..`, and symlinks that lead out of the copy.
 - **Commands are off by default.** `run_command` accepts only what you list in `allowed_commands`. Commands start without a shell, so `;`, `|` and `$(...)` are plain text.
+- **A blocklist on top.** Shells, other interpreters, network tools and system tools are refused even if you list them. `ruby` is the one exception, and it needs Docker: it runs only inside the container, and only when it is in `allowed_commands`. Without Docker it is refused, even with `allow_host_execution`.
 - **No silent fallback to your machine.** Without Docker, `run_command` refuses to run until you set `allow_host_execution`.
 - **Container settings.** No network, most privileges removed, and your own user ID, which is root if you run SkillBench as root. See [docs/docker.md](docs/docker.md#container-settings).
 - **HTTPS for keys.** SkillBench refuses a `base_url` or `endpoint` that uses plain `http` to a host other than localhost, unless you set `allow_insecure_base_url`. See the limits below.
@@ -55,7 +56,7 @@ Where each part runs:
 ### What it does not protect against
 
 - **A hostile `skill-bench.json`.** The file in the current directory decides where your API key is sent and which commands may run. Read it before you run SkillBench in a repository you did not write.
-- **Allowed commands that run other commands.** The checks look at the first word only. Allowing `rake`, `rspec`, `bundle`, `make`, `find`, `env` or `git` in effect gives the agent a shell. The blocklist matches exact names, so an allowed `/bin/sh` is not blocked. `command_argument_constraints` makes misuse harder but does not prevent it.
+- **Allowed commands that run other commands.** The checks look at the first word only. Allowing `rake`, `rspec`, `bundle`, `make`, `find`, `env` or `git` in effect gives the agent a shell. So does allowing `ruby`, inside the container: a Ruby script can start any program there, including blocked ones. The blocklist matches exact names, so an allowed `/bin/sh` is not blocked. `command_argument_constraints` makes misuse harder but does not prevent it.
 - **Commands on your machine.** With `allow_host_execution` and no Docker, commands run as your user. They can read your files, use the network, and see your environment variables, including API keys.
 - **Every way to send a key over plain `http`.** The check does not cover a full URL in `request_path`. Use `https` there.
 - **Heavy use of resources.** Containers have no memory, CPU or process limits. A command that starts background processes can run past its time limit.

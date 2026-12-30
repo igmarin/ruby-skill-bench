@@ -44,9 +44,17 @@ module SkillBench
       report&.verdict ? 0 : 1
     end
 
+    # Names the verdict of an eval result, matching its exit code.
+    #
+    # @param result [Hash] Eval result with :pass or :success/:response keys.
+    # @return [String] 'PASS' or 'FAIL'
+    def self.verdict(result)
+      exit_code(result).zero? ? 'PASS' : 'FAIL'
+    end
+
     # Format an aggregate batch result for human output.
     #
-    # Renders one PASS/FAIL line per eval plus a final summary line.
+    # Renders one PASS/FAIL line per eval, with its scores or error, plus a final summary line.
     #
     # @param aggregate [Hash] Aggregate envelope with :results and :summary.
     # @return [String] Human-readable batch summary.
@@ -70,13 +78,36 @@ module SkillBench
     # @param result [Hash] A single-eval result envelope.
     # @return [String] A formatted verdict line.
     def self.batch_result_line(result)
-      status = exit_code(result).zero? ? 'PASS' : 'FAIL'
-      line = "#{status}  #{result[:eval_name]}"
-      runs = result.dig(:response, :runs)
-      detail = runs ? Services::RunSpreadFormatter.summary(runs) : result.dig(:response, :error, :message)
-      [line, detail, Services::FormattingHelpers.cut_off_note(result)].compact.join(' — ')
+      line = "#{verdict(result)}  #{result[:eval_name]}"
+      parts = [line, batch_detail(result), Services::FormattingHelpers.cut_off_note(result)].compact
+      parts.map { |part| Services::FormattingHelpers.valid_text(part) }.join(' — ')
     end
     private_class_method :batch_result_line
+
+    # Describes one eval of a batch: its spread when repeated, else its scores, else its error.
+    #
+    # @param result [Hash] A single-eval result envelope.
+    # @return [String, nil] The detail, or nil when the result has none of them.
+    def self.batch_detail(result)
+      response = result[:response] || {}
+      runs, report = response.values_at(:runs, :report)
+      return Services::RunSpreadFormatter.summary(runs) if runs
+      return batch_scores(report) if report
+
+      response.dig(:error, :message)
+    end
+    private_class_method :batch_detail
+
+    # Formats the totals of a report in the wording of {Services::RunSpreadFormatter.summary}.
+    #
+    # @param report [SkillBench::DeltaReport] The delta report.
+    # @return [String] For example "baseline 30; context 80; delta +50".
+    def self.batch_scores(report)
+      helpers = Services::FormattingHelpers
+      delta = helpers.delta_str(helpers.total_delta(report))
+      "baseline #{report.baseline_total}; context #{report.context_total}; delta #{delta}"
+    end
+    private_class_method :batch_scores
 
     # Builds the trailing summary line for a batch run.
     #

@@ -11,6 +11,7 @@ require_relative 'context_loader_service'
 require_relative 'judge_params_builder'
 require_relative 'error_response_builder'
 require_relative 'trend_recorder_service'
+require_relative '../trend_tracker/run_identity'
 require_relative 'cost_calculator'
 require_relative 'output_formatter'
 require_relative 'skill_blinder'
@@ -20,12 +21,13 @@ module SkillBench
     # Orchestrates the execution of an eval with baseline and context runs.
     # Coordinates multiple services to resolve entities, spawn agents, and evaluate results.
     class RunnerService
-      # Trend result of a cut-off run. Its partial score stays out of the history,
-      # where it would skew the next run's comparison.
+      # Trend result of a run that is not recorded. The partial score of a cut-off run stays
+      # out of the history, where it would skew the next run's comparison.
       NOT_RECORDED = { success: true, trend: nil }.freeze
 
       # Context for evaluation and trend recording
-      EvaluationContext = Struct.new(:evaluation, :skills, :skill_context, :baseline_output, :context_output, :provider, :config, keyword_init: true)
+      EvaluationContext = Struct.new(:evaluation, :skills, :skill_context, :baseline_output, :context_output, :provider, :config, :model, :identity,
+                                     keyword_init: true)
       # Runs an eval with the given parameters.
       #
       # @param eval_name [String] Name or path of the eval to run
@@ -77,14 +79,17 @@ module SkillBench
 
         provider = provider_result[:provider]
         config = provider_result[:config]
+        model = agent_model(config, provider)
 
         skill_context = ContextLoaderService.call(skills)
-        return empty_context_error_result(evaluation, provider) if skill_context.strip.empty?
+        return empty_context_error_result(evaluation, provider, model) if skill_context.strip.empty?
 
+        # Before the agents start, so an edit during the run is not credited to it.
+        identity = TrendTracker::RunIdentity.call(evaluation: evaluation, skills: skills, provider: provider.name, model: model)
         baseline_output, context_output = run_agents_concurrently(evaluation, skills, skill_context, provider, config)
-        count_usage([baseline_output[:usage], context_output[:usage]], config, provider)
-        return agent_error_result(baseline_output, 'baseline', evaluation, provider) if baseline_output[:status] == :error
-        return agent_error_result(context_output, 'context', evaluation, provider) if context_output[:status] == :error
+        count_usage([baseline_output[:usage], context_output[:usage]], model)
+        return agent_error_result(baseline_output, 'baseline', evaluation, provider, model) if baseline_output[:status] == :error
+        return agent_error_result(context_output, 'context', evaluation, provider, model) if context_output[:status] == :error
 
         context = EvaluationContext.new(
           evaluation: evaluation,
@@ -93,7 +98,9 @@ module SkillBench
           baseline_output: baseline_output,
           context_output: context_output,
           provider: provider,
-          config: config
+          config: config,
+          model: model,
+          identity: identity
         )
         evaluate_and_record_trend(context)
       end
@@ -103,27 +110,28 @@ module SkillBench
       attr_reader :eval_name, :skill_names, :pack, :registry_manifest, :trend_recorder
 
       def config_error_result(error, evaluation, provider)
-        with_run_details(ErrorResponseBuilder.config_error(error, evaluation, provider, skill_names))
+        with_run_details(ErrorResponseBuilder.config_error(error, evaluation, provider, skill_names), nil)
       end
 
-      def agent_error_result(result, phase, evaluation, provider)
-        with_run_details(ErrorResponseBuilder.agent_error(result, phase, evaluation, provider, skill_names))
+      def agent_error_result(result, phase, evaluation, provider, model)
+        with_run_details(ErrorResponseBuilder.agent_error(result, phase, evaluation, provider, skill_names), model)
       end
 
-      def empty_context_error_result(evaluation, provider)
-        with_run_details(ErrorResponseBuilder.empty_context_error(evaluation, provider, skill_names))
+      def empty_context_error_result(evaluation, provider, model)
+        with_run_details(ErrorResponseBuilder.empty_context_error(evaluation, provider, skill_names), model)
       end
 
-      def enrich_error_result(result, evaluation, provider)
-        with_run_details(ErrorResponseBuilder.enrich_error(result, evaluation, provider, skill_names))
+      def enrich_error_result(result, evaluation, provider, model)
+        with_run_details(ErrorResponseBuilder.enrich_error(result, evaluation, provider, skill_names), model)
       end
 
-      # Gives an error result the eval name and usage fields of a scored result.
+      # Gives an error result the eval name, model and usage fields of a scored result.
       #
       # @param error_result [Hash] The error result
-      # @return [Hash] The result with :eval_name as typed, :tokens and :cost
-      def with_run_details(error_result)
-        error_result.merge(eval_name: eval_name, **usage)
+      # @param model [String, nil] The model, or nil when the config is unusable
+      # @return [Hash] The result with :eval_name as typed, :model, :tokens and :cost
+      def with_run_details(error_result, model)
+        error_result.merge(eval_name: eval_name, model: model, **usage)
       end
 
       # Runs the baseline and context agents concurrently.
@@ -156,10 +164,10 @@ module SkillBench
       def evaluate_and_record_trend(context)
         evaluation = context.evaluation
         provider = context.provider
-        config = context.config
+        model = context.model
 
         criteria = evaluation.criteria
-        judge_params = JudgeParamsBuilder.call(provider, config)
+        judge_params = JudgeParamsBuilder.call(provider, context.config)
         blinder = SkillBlinder.new(skills: context.skills, task: evaluation.user_messages.join("\n"))
 
         result = Evaluation::Runner.call(
@@ -171,18 +179,19 @@ module SkillBench
           judge_params: judge_params
         )
 
-        count_usage(result[:judge_usage] || [], config, provider)
-        return enrich_error_result(result.except(:judge_usage), evaluation, provider) unless result[:success]
+        count_usage(result[:judge_usage] || [], model)
+        return enrich_error_result(result.except(:judge_usage), evaluation, provider, model) unless result[:success]
 
         cut_off = cut_off_runs(context)
         # A failed trend write is logged by the recorder and does not discard a paid run.
-        trend_result = cut_off.empty? ? trend_recorder.call(result, eval_name, skill_names) : NOT_RECORDED
+        trend_result = cut_off.empty? ? trend_recorder.call(result, context.identity) : NOT_RECORDED
 
         {
           success: true,
           eval_name: eval_name,
           skill_name: skill_names.join(', '),
           provider_name: provider.name,
+          model: model,
           **usage,
           cut_off: cut_off,
           response: result[:response].merge(
@@ -206,12 +215,11 @@ module SkillBench
       # The judge uses the agents' model, so one price covers both.
       #
       # @param usages [Array<Hash, nil>] Usage of agent runs or judge requests.
-      # @param config [Hash, nil] Provider config.
-      # @param provider [Object] The resolved provider.
+      # @param model [String] The model they used.
       # @return [void]
-      def count_usage(usages, config, provider)
+      def count_usage(usages, model)
         tokens = usages.reduce(usage[:tokens]) { |total, used| add_usage(total, used) }
-        @usage = { tokens: tokens, cost: CostCalculator.call(usage: tokens, model: agent_model(config, provider)) }
+        @usage = { tokens: tokens, cost: CostCalculator.call(usage: tokens, model: model) }
       end
 
       # A zeroed token-usage accumulator.
@@ -244,7 +252,7 @@ module SkillBench
         (usage[key] || usage[key.to_s] || 0).to_i
       end
 
-      # Resolves the model name used for pricing from config, falling back to the provider LLM.
+      # Resolves the model name from config, falling back to the provider LLM.
       #
       # @param config [Hash, nil] Provider config.
       # @param provider [Object] The resolved provider.
