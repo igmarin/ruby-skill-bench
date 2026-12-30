@@ -81,6 +81,22 @@ module SkillBench
       assert_equal 'API Key not set for Openai', result.dig(:response, :error, :message)
     end
 
+    # A test suite that uses the gem has Minitest loaded.
+    def test_client_call_in_a_removed_working_directory_with_minitest_loaded
+      script = <<~RUBY
+        require 'minitest'
+        require 'tmpdir'
+        gone = Dir.mktmpdir
+        Dir.chdir(gone)
+        Dir.rmdir(gone)
+        #{CLIENT_CALL}
+      RUBY
+
+      result = Dir.mktmpdir { |project| client_call(project, script) }
+
+      assert_equal 'API Key not set for Openai', result.dig(:response, :error, :message)
+    end
+
     # The loader sleeps so that every thread arrives before the first load ends.
     def test_concurrent_first_reads_share_one_load
       write_config(@home, {})

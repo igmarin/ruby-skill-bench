@@ -194,6 +194,8 @@ module SkillBench
 
       def gem_test_run?
         defined?(Minitest) && File.exist?(File.join(Dir.pwd, 'ruby-skill-bench.gemspec'))
+      rescue Errno::ENOENT
+        false # the working directory was removed
       end
 
       def home_config_path
