@@ -1,0 +1,15 @@
+[
+  {
+    "timestamp": "2026-12-28T10:00:00-06:00",
+    "eval_name": "evals/e1",
+    "skill_names": [
+      "skills/s1"
+    ],
+    "verdict": true,
+    "baseline_total": 32.800000000000004,
+    "context_total": 80.1,
+    "deltas": {
+      "correctness": 16
+    }
+  }
+]
