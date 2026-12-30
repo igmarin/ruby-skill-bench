@@ -68,7 +68,7 @@ The judge reads the task, criteria, final message, diff and tool log. It never s
 - Use facts someone could confirm by reading. "Clean" and "idiomatic" give noisy scores.
 - Say how to split the points. It narrows the room for judgement.
 - Rewrite `test_coverage` and `documentation` too when they do not fit. The defaults mention the skill and YARD.
-- Ask for "the tests pass" only if the agent can run them. `ruby` is always blocked and the Docker image has no project gems. See [commands the agent may run](configuration.md#commands-the-agent-may-run).
+- Ask for "the tests pass" only if the agent can run them. `ruby` needs Docker and an entry in `allowed_commands`, and the Docker image has no project gems. See [commands the agent may run](configuration.md#commands-the-agent-may-run).
 - Put the most points on what the skill is about. A reasonable start is 30 or more for `skill_adherence` when testing one rule, and more on `correctness` for a workflow where the end result matters most. Lower `documentation` and `test_coverage` when the skill does not touch them; all five dimensions must stay.
 
 ## Check that the skill stays out of the way

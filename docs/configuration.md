@@ -236,7 +236,7 @@ While Docker is running, commands always go to the container, and RSpec is [not 
 
 A command runs only if it passes these checks, in this order:
 
-1. **It is not on the blocklist.** Shells, `ruby`, `python`, `node`, `curl`, `sudo` and similar names are refused even if you allow them. A full path such as `/bin/sh` is not caught. The full list is `DANGEROUS_COMMANDS` in [`constants.rb`](https://github.com/igmarin/ruby-skill-bench/blob/main/lib/skill_bench/constants.rb).
+1. **It is not on the blocklist.** Shells, `python`, `node`, `curl`, `sudo` and similar names are refused even if you allow them. `ruby` needs Docker: it runs only inside the container, and only when it is in `allowed_commands`. Without Docker it is refused, even with `allow_host_execution`. A full path such as `/bin/sh` is not caught. The full list is `DANGEROUS_COMMANDS`, and the exception is `CONTAINER_ONLY_COMMANDS`, in [`constants.rb`](https://github.com/igmarin/ruby-skill-bench/blob/main/lib/skill_bench/constants.rb).
 2. **It is in `allowed_commands`.**
 3. **No argument contains a text listed for it in `command_argument_constraints`.** The text can match anywhere in the argument, so `-r` would also refuse `spec/my-rails_spec.rb`.
 4. **It has somewhere to run.** With Docker running, that is a [container without network or project gems](docker.md). Without Docker, it is your machine, and only if `allow_host_execution` is `true`.
@@ -250,7 +250,7 @@ There is no shell, so pipes, `&&` and `$VARS` do not work.
 
 See the [threat model](https://github.com/igmarin/ruby-skill-bench/blob/main/SECURITY.md#what-it-does-not-protect-against).
 
-Both name checks look at the first word only. Allowing `bundle`, `rake`, `find`, `env` or `git` lets the agent run almost anything through them. Leave `allowed_commands` out unless the eval needs a command.
+Both name checks look at the first word only. Allowing `ruby`, `bundle`, `rake`, `find`, `env` or `git` lets the agent run almost anything through them. Leave `allowed_commands` out unless the eval needs a command.
 
 ## Finding skills
 
@@ -413,6 +413,6 @@ The next messages go to the agent as the result of its command. They do not stop
 |---|---|
 | `No allowed commands configured` | Add `allowed_commands` if the eval needs commands. |
 | `Command '...' is not permitted` | Add that command to `allowed_commands`. |
-| `Command '...' is blocked for security reasons` | It is on the blocklist and cannot be allowed. |
+| `Command '...' is blocked for security reasons` | It is on the blocklist and cannot be allowed. For `ruby`, start Docker: it runs only in the container. |
 | `Command execution refused: no sandbox isolation is active ...` | Start Docker, or accept the risk of `allow_host_execution`. |
 | `Command execution timed out after 30 seconds` | Raise `max_execution_time`. If the command itself is fast, it may have left a background process that holds its output open. |

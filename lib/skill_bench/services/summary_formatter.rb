@@ -2,7 +2,9 @@
 
 require 'json'
 require_relative '../delta_report'
+require_relative '../output_formatter'
 require_relative '../version'
+require_relative 'formatting_helpers'
 require_relative 'json_formatter'
 
 module SkillBench
@@ -10,8 +12,8 @@ module SkillBench
     # Builds a compact JSON summary of a batch run for CI gating.
     #
     # Surfaces the aggregate pass/fail counts plus rolled-up token and cost
-    # usage and the single worst skill-vs-baseline delta across the batch, so
-    # a CI job can gate on (and archive) one machine-readable artifact.
+    # usage, the single worst skill-vs-baseline delta across the batch and the
+    # verdict and scores of each eval, so a CI job can gate on (and archive) one machine-readable artifact.
     class SummaryFormatter
       # Format an aggregate batch envelope as a pretty JSON summary string.
       #
@@ -39,6 +41,7 @@ module SkillBench
           cost: total_cost,
           worst_delta: worst_delta,
           cut_off: cut_off_evals,
+          evals: evals,
           **failed_with_error,
           **repeated_runs,
           model: model,
@@ -62,7 +65,24 @@ module SkillBench
       #
       # @return [Array<String>] Eval names.
       def cut_off_evals
-        results.reject { |result| Array(result[:cut_off]).empty? }.map { |result| result[:eval_name] }
+        results.reject { |result| Array(result[:cut_off]).empty? }.map { |result| eval_name(result) }
+      end
+
+      # Lists the verdict and scores of every eval. The scores of a repeated eval are
+      # means; an eval that failed with an error has none.
+      #
+      # @return [Array<Hash>] One entry per result, in result order.
+      def evals
+        results.map do |result|
+          report = result.dig(:response, :report)
+          {
+            eval_name: eval_name(result),
+            verdict: SkillBench::OutputFormatter.verdict(result),
+            baseline_total: report&.baseline_total,
+            context_total: report&.context_total,
+            delta: delta_entry(result)&.fetch(:delta)
+          }
+        end
       end
 
       # Lists the evals that failed with an error, such as an invalid file, and why.
@@ -71,7 +91,7 @@ module SkillBench
       def failed_with_error
         entries = results.filter_map do |result|
           message = result.dig(:response, :error, :message)
-          { eval_name: result[:eval_name], message: valid_text(message) } if message
+          { eval_name: eval_name(result), message: FormattingHelpers.valid_text(message) } if message
         end
         entries.empty? ? {} : { errors: entries }
       end
@@ -118,7 +138,7 @@ module SkillBench
         return nil unless report.respond_to?(:context_total) && report.respond_to?(:baseline_total)
 
         mean_delta = result.dig(:response, :runs, :delta, :mean)
-        { eval_name: result[:eval_name], delta: mean_delta || (report.context_total - report.baseline_total).round(DeltaReport::PRECISION) }
+        { eval_name: eval_name(result), delta: mean_delta || (report.context_total - report.baseline_total).round(DeltaReport::PRECISION) }
       end
 
       # Lists the spread and failures of every repeated eval.
@@ -130,19 +150,19 @@ module SkillBench
           runs = result.dig(:response, :runs)
           next unless runs
 
-          failures = Array(runs[:failures]).map { |failure| failure.merge(message: valid_text(failure[:message])) }
-          { eval_name: result[:eval_name], **runs.except(:results), failures: failures }
+          failures = Array(runs[:failures]).map { |failure| failure.merge(message: FormattingHelpers.valid_text(failure[:message])) }
+          { eval_name: eval_name(result), **runs.except(:results), failures: failures }
         end
         entries.empty? ? {} : { runs: entries }
       end
 
-      # Replaces bytes that are not valid UTF-8, which JSON refuses. An error message
-      # can quote them from an invalid file or a provider reply.
+      # The eval name as JSON accepts it: a path can hold bytes that are not valid UTF-8.
       #
-      # @param message [String, nil] An error message.
-      # @return [String] The message as valid UTF-8.
-      def valid_text(message)
-        message.to_s.dup.force_encoding(Encoding::UTF_8).scrub
+      # @param result [Hash] A single-eval result envelope.
+      # @return [String, nil] The name, or nil when the result has none.
+      def eval_name(result)
+        name = result[:eval_name]
+        name && FormattingHelpers.valid_text(name)
       end
     end
   end

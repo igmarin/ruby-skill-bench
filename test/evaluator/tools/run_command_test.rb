@@ -6,6 +6,22 @@ module SkillBench
   module Tools
     # Tests for SkillBench::Tools::RunCommand
     class RunCommandTest < Minitest::Test
+      # The 2.2.2 blocklist without `ruby`. Written out, so that removing a name
+      # from DANGEROUS_COMMANDS fails a test.
+      ALWAYS_BLOCKED = %w[
+        bash sh zsh fish dash ksh csh tcsh
+        python python3 python2 perl node
+        php lua tcl wish
+        curl wget nc ncat socat
+        eval exec
+        sudo su doas
+        chmod chown mount umount
+        dd mkfs fdisk parted
+        insmod rmmod modprobe
+        systemctl service
+        passwd useradd userdel groupadd groupdel
+      ].freeze
+
       def setup
         # Reset config to allow echo command
         SkillBench::Config.reset
@@ -83,6 +99,55 @@ module SkillBench
           assert_match(/Exit Status: 0/, result)
           # Container execution is isolated: no host-execution warning is emitted.
           assert_empty err
+        end
+      end
+
+      def test_call_runs_allowed_ruby_in_container
+        SkillBench::Config.allowed_commands = %w[ruby]
+        container_id = 'mock-container-id'
+        status = mock('Process::Status')
+        status.stubs(:exitstatus).returns(0)
+        RunCommand.expects(:capture)
+                  .with(['docker', 'exec', '-w', '/sandbox', container_id, 'timeout', '-k', '2', SkillBench::Config.max_execution_time.to_s,
+                         'ruby', 'discount_test.rb'], { pgroup: true }, SkillBench::Config.max_execution_time)
+                  .returns(['1 runs, 0 failures', '', status])
+
+        result = RunCommand.call('ruby discount_test.rb', Pathname.new('/unused'), container_id)
+
+        assert_match(/Exit Status: 0/, result)
+        assert_match(/STDOUT:\n1 runs, 0 failures/, result)
+      end
+
+      def test_call_blocks_allowed_ruby_without_container
+        SkillBench::Config.allowed_commands = %w[ruby]
+        Open3.expects(:popen3).never
+
+        [false, true].each do |host_execution|
+          SkillBench::Config.allow_host_execution = host_execution
+
+          result = RunCommand.call('ruby discount_test.rb', Pathname.new('/unused'))
+
+          assert_equal "Error: Command 'ruby' is blocked for security reasons.", result, "allow_host_execution: #{host_execution}"
+        end
+      end
+
+      def test_call_refuses_ruby_in_container_when_not_allowed
+        Open3.expects(:popen3).never
+
+        result = RunCommand.call('ruby discount_test.rb', Pathname.new('/unused'), 'mock-container-id')
+
+        assert_equal "Error: Command 'ruby' is not permitted.", result
+      end
+
+      def test_call_blocks_the_rest_of_the_blocklist_with_and_without_container
+        SkillBench::Config.allowed_commands = ALWAYS_BLOCKED
+        SkillBench::Config.allow_host_execution = true
+        Open3.expects(:popen3).never
+
+        ALWAYS_BLOCKED.product([nil, 'mock-container-id']).each do |command, container_id|
+          result = RunCommand.call("#{command} argument", Pathname.new('/unused'), container_id)
+
+          assert_equal "Error: Command '#{command}' is blocked for security reasons.", result, "#{command}, container: #{container_id.inspect}"
         end
       end
 
